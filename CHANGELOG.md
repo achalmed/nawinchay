@@ -6,6 +6,8 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Added
 
+- 2026-11-19 · La Guía, más técnicas: revisar lo subrayado, palabras desconocidas (con las buscadas en «Definir») y leer en
+  inglés u otra lengua (reconoce el inglés); el botón «Guía» de la barra de la selección y Anotar › Guía (Ctrl+Alt+E).
 - 2026-11-19 · La lectura guiada por prompt: la pestaña «Guía» (Ctrl+Alt+6) con el tipo de documento, doce técnicas de
   antes, durante y después de leer y la unidad (pasaje, hoja, sección o capítulo, obra) numerada por párrafos; «Copiar el
   prompt» (Ctrl+Alt+G) de `prompts/15 lectura guiada`, «Pegar lo de la IA» y las sesiones en el diario; «Lo que sigue»

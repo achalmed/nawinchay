@@ -214,6 +214,13 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
     acciones.registrar("anotar.definir", "&Definir la palabra", "accessories-dictionary", "Ctrl+Alt+D", "Anotar", habilitada=False,
                        al_disparar=lambda *_: definidor.definir(),
                        descripcion="En los diccionarios StarDict de KOReader; sin ellos, en el DLE de la RAE o en Wikipedia")
+    for clave, texto, icono, atajo in (("explicar", "Guía: e&xplicar el pasaje", "help-hint", "Ctrl+Alt+E"),
+                                       ("vocabulario", "Guía: las &palabras desconocidas", "accessories-dictionary", None),
+                                       ("otra_lengua", "Guía: leer en &inglés u otra lengua", "preferences-desktop-locale", None),
+                                       ("parrafo", "Guía: este pá&rrafo (predecir, preguntar, aclarar)", "view-list-text", None)):
+        acciones.registrar(f"guia.{clave}", texto, icono, atajo, "Anotar", habilitada=False,
+                           al_disparar=lambda *_, c=clave: guia.rapida(c),
+                           descripcion="Copia el prompt de esa técnica sobre el pasaje seleccionado; la Guía queda a la vista para pegar la respuesta")
     acciones.registrar("anotar.copiar", "&Copiar el pasaje con su página", "edit-copy", "Ctrl+Shift+C", "Anotar", habilitada=False,
                        al_disparar=pedir("copiar"))
     # --- Lectura (la base)
@@ -239,7 +246,7 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
         ("&Archivo", ["archivo.abrir", "archivo.cerrar", "|", "archivo.okular", "archivo.carpeta", "|", "app.salir"]),
         ("&Ver", [f"ver.{n}" for n, *_r in VISTAS] + ["|"] + [f"ver.panel.{n}" for n, _t in PANELES] + ["ver.solo_hoja", "|", "ver.letra_mas", "ver.letra_menos", "|", "ventana.pantalla_completa"]),
         ("&Ir", ["ir.siguiente", "ir.anterior", "ir.hoja", "|", "ir.buscar"]),
-        ("A&notar", ["anotar.resaltar", "|"] + [f"anotar.{c}" for c, *_r in INTENCIONES] + ["|", "anotar.nota", "anotar.fichar", "anotar.definir", "anotar.copiar"]),
+        ("A&notar", ["anotar.resaltar", "|"] + [f"anotar.{c}" for c, *_r in INTENCIONES] + ["|", "anotar.nota", "anotar.fichar", "anotar.definir", "anotar.copiar", "|"] + [f"guia.{c}" for c in ("explicar", "vocabulario", "otra_lengua", "parrafo")]),
         ("&Lectura", ["base.simular", "base.volcar", "base.releer", "|", "base.auto", "|", "guia.copiar", "guia.pegar"]),
         ("&Herramientas", ["ventana.paleta"]),
         ("A&justes", ["app.ajustes"]),
@@ -270,6 +277,8 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
         acciones.habilitar("anotar.fichar", lector.haySeleccion)
         acciones.habilitar("anotar.definir", lector.haySeleccion)
         acciones.habilitar("anotar.copiar", lector.haySeleccion)
+        for c in ("explicar", "vocabulario", "otra_lengua", "parrafo"):
+            acciones.habilitar(f"guia.{c}", lector.haySeleccion)
         acciones.marcar("ver.solo_hoja", lector.soloHoja)
         acciones.marcar("base.auto", lector.volcarSolo)
         for n, *_r in VISTAS:
@@ -293,6 +302,7 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
     fichador.aviso.connect(espacio.aviso)
     estudio.aviso.connect(espacio.aviso)
     guia.aviso.connect(espacio.aviso)
+    definidor.consultada.connect(guia.registrarConsulta)
     guia.irAPanel.connect(lambda n: (espacio.fijarPanel(n), espacio.pedir.emit("panel", {})))
     biblioteca.recargar()
     disponibilidad()

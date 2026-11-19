@@ -14,7 +14,7 @@ from nawinchay_app import guia as gu
 def test_catalogo_ordenado_por_momento_y_sin_claves_repetidas():
     cat = gu.catalogo()
     claves = [t["clave"] for t in cat]
-    assert len(claves) == len(set(claves)) == 12
+    assert len(claves) == len(set(claves)) == 15
     orden = [m for m, _t in gu.MOMENTOS]
     assert [orden.index(t["momento"]) for t in cat] == sorted(orden.index(t["momento"]) for t in cat)
     for t in cat:
@@ -190,4 +190,41 @@ def test_panel_capitulo_del_epub_con_parrafos(app, libros, repo):
     g.elegirTecnica("cierre")
     unidad, texto, _gl = g.armar_unidad()
     assert unidad["clave"] == "obra" and texto.startswith("Índice:")
+    lector.cerrar()
+
+
+# ------------------------------------------------------------------------------------------- lengua, consultas, rápidas
+def test_lengua_del_texto():
+    en = "The results show that practice testing is one of the most effective strategies for students, and that rereading is not."
+    es = "Los resultados muestran que la práctica de evocación es una de las estrategias más eficaces para los estudiantes y que releer no lo es."
+    assert gu.lengua(en) == "inglés" and gu.lengua(es) == "español" and gu.lengua("Hola") == ""
+    e = gu.paquete(tecnica_clave="otra_lengua", perfil_clave="", obra={}, unidad={"clave": "hoja"}, texto=en, idioma="inglés",
+                   consultadas=[{"palabra": "rereading", "lugar": "p. 14"}])
+    assert "Lengua del texto: inglés" in e and "rereading (p. 14)" in e
+
+
+def test_consultas_en_el_diario(libros):
+    d = an.Diario.abrir(an.identificar(libros["epub"]))
+    s = gu.Sesiones(d)
+    s.consultar("  costo de  oportunidad ", "cap. 1")
+    s.consultar("costo de oportunidad", "cap. 1")                  # la misma, seguida, no se repite
+    assert [c["palabra"] for c in gu.Sesiones(an.Diario.abrir(d.libro)).consultadas] == ["costo de oportunidad"]
+
+
+def test_rapida_desde_la_seleccion(app, libros, repo):
+    from PySide6.QtGui import QGuiApplication
+    lector, _e, g = _guia(app)
+    paneles = []
+    g.irAPanel.connect(paneles.append)
+    assert lector.abrir(str(libros["pdf"]))
+    s = lector._pdf.buscar(3, "el rendimiento llega después del gasto")
+    lector._sel = dict(s, hoja=3)
+    lector.seleccionCambiada.emit()
+    g.registrarConsulta("rendimiento")
+    g.rapida("vocabulario")
+    p = QGuiApplication.clipboard().text()
+    assert g.tecnica == "vocabulario" and g.unidad == "seleccion" and paneles == ["guia"]
+    assert "el rendimiento llega después del gasto" in p and "rendimiento (p. 45)" in p
+    g.rapida("cierre")                                             # no es de las rápidas: no hace nada
+    assert g.tecnica == "vocabulario"
     lector.cerrar()

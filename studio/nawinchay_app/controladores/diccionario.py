@@ -11,6 +11,7 @@ from nawinchay_app import diccionario
 class Definidor(QObject):
     cambiado = Signal()
     pedirDialogo = Signal()
+    consultada = Signal(str)            # la palabra buscada: la Guía la recuerda para la técnica de vocabulario
 
     def __init__(self, lector, parent=None):
         super().__init__(parent)
@@ -26,6 +27,7 @@ class Definidor(QObject):
         if not self.lector.haySeleccion:
             return
         self._r = diccionario.definir(self.lector.seleccionTexto)
+        self.consultada.emit(self.lector.seleccionTexto)
         self.cambiado.emit()
         self.pedirDialogo.emit()
 

@@ -239,11 +239,13 @@ class Guia(QObject):
     def texto_prompt(self) -> dict:
         unidad, texto, glosas = self.armar_unidad()
         pasada = self.estudio.textoCurso if self.estudio else ""
+        idioma = gu.lengua(texto)
         entrada = gu.paquete(tecnica_clave=self._tecnica, perfil_clave=self.perfil, obra=self._obra(), unidad=unidad, texto=texto,
                              glosas=glosas, escrito_por_quien_lee=self.propio, pasada=pasada,
-                             sesiones_previas=self._sesiones.lista if self._sesiones else [])
+                             sesiones_previas=self._sesiones.lista if self._sesiones else [], idioma=idioma,
+                             consultadas=self._sesiones.consultadas if self._sesiones else [])
         r = gu.prompt(self._tecnica, self.perfil, entrada)
-        r["unidad"] = unidad
+        r["unidad"], r["idioma"] = unidad, idioma
         return r
 
     @Slot()
@@ -257,7 +259,27 @@ class Guia(QObject):
         t = gu.tecnica(self._tecnica)
         falta = "" if self.propio.strip() or self._tecnica in ("sesion", "fichar") else " Escriba antes lo suyo: la IA se lo pedirá primero."
         sin_repo = "" if r["fuente"] else " (sin el repo de prompts: va la versión breve)"
+        if r["idioma"] not in ("", "español") and self._tecnica not in ("otra_lengua", "vocabulario"):
+            falta += f" El texto está en {r['idioma'] if r['idioma'] != 'otra' else 'otra lengua'}: «Leer en inglés u otra lengua» lo acompaña mejor."
         self.aviso.emit(f"Prompt copiado: «{t['titulo']}» sobre {r['unidad']['nombre']}{sin_repo}. Péguelo en la IA.{falta}", "pista")
+
+    @Slot(str)
+    def rapida(self, clave: str) -> None:
+        """Desde la selección: la técnica sobre el pasaje seleccionado, copiada de una vez, y el panel Guía a la vista."""
+        if clave not in gu.RAPIDAS:
+            return
+        self.elegirTecnica(clave)
+        if self.lector.haySeleccion:
+            self.elegirUnidad("seleccion")
+        self.copiarPrompt()
+        self.irAPanel.emit("guia")
+
+    @Slot(str)
+    def registrarConsulta(self, palabra: str) -> None:
+        if not self._sesiones or not self.lector.abierto:
+            return
+        lugar = self._lugar(int(self.lector._sel["hoja"])) if (self.lector._pdf and self.lector._sel) else (self.lector.tituloCapitulo or "")
+        self._sesiones.consultar(palabra, lugar)
 
     @Slot()
     def pegarDeLaIa(self) -> None:

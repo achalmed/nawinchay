@@ -199,3 +199,20 @@ tipo de documento, con sustento científico y dentro del flujo de conocimiento.
 - **Pestaña nueva al final** (Ctrl+Alt+6) para no mover los atajos de las otras; con seis pestañas, «Pasadas» se recorta
   en el margen angosto.
 
+### §2.7 Subrayar, vocabulario y otra lengua; la Guía desde la selección (2026-11-19)
+
+Pedido del autor: que la guía ayude a decidir qué subrayar y qué no, las palabras desconocidas y sus definiciones y la
+traducción de lecturas en inglés, con la bibliografía revisada a detalle y buscada en internet si no está.
+
+- **Tres técnicas más** (`prompts/15 lectura guiada/prompt_12` a `14`), en el momento «mientras lee». Revisar lo
+  subrayado trabaja sobre las glosas que ya viajan en el paquete: quien lee subraya primero y la IA revisa (la
+  evidencia pide marcar después de leer, con límite y con entrenamiento).
+- **Las palabras buscadas con «Definir»** quedan en `diario.estudio["guia"]["consultadas"]` (palabra, lugar, fecha; la
+  misma seguida no se repite) y viajan en el paquete; la técnica de vocabulario parte de ellas.
+- **La lengua del texto** se reconoce por sus palabras más frecuentes (`guia.lengua`: inglés, español u otra); el paquete
+  la dice y «Copiar» sugiere la técnica de otra lengua si se eligió otra. No traduce por su cuenta: la traducción es
+  de la técnica, después del intento de quien lee.
+- **Desde la selección**: el botón «Guía» de la barra de anotar y Anotar › Guía copian de una vez explicar (Ctrl+Alt+E),
+  palabras, otra lengua o párrafo a párrafo sobre el pasaje seleccionado y dejan el panel Guía a la vista para pegar la
+  respuesta (`Guia.rapida`). La conversación sigue en el chat; Ñawinchay prepara y guarda, no conversa (§1.5).
+

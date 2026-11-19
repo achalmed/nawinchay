@@ -32,6 +32,9 @@ from nawinchay_app import entorno
 CARPETA = "15 lectura guiada"
 LIMITE = 40_000                 # caracteres de la unidad que viajan (≈ 10 000 palabras); lo demás se pide por partes
 MAX_SESIONES = 200
+RAPIDAS = ("explicar", "vocabulario", "otra_lengua", "parrafo")      # las que se piden desde la selección
+EN = frozenset("the and of to in is that for are with as this be by on not or which from it an at was were these their".split())
+ES = frozenset("el la de que y en los las del se por con para una es su al lo como más pero sus le ya o fue este".split())
 ARTICULO = re.compile(r"^\s*(?:Art[íi]culo|ART[ÍI]CULO|Art\.)\s+\d")   # el comienzo de un artículo de una norma
 
 MOMENTOS = (("antes", "Antes de leer"), ("durante", "Mientras lee"), ("despues", "Después de leer"), ("cierre", "Al cerrar la obra"))
@@ -55,6 +58,15 @@ TECNICAS = (
      "Los términos que le parecen clave", "Anote cada concepto en su pasaje (Alt+4) y cada dato (Alt+3).", "glosas"),
     ("explicar", "durante", "Explicación por niveles (después de intentarlo)", "prompt_06_explicacion_por_niveles",
      ("seleccion", "hoja"), "Su intento de explicación: qué cree que significa", "Vuelva a explicarlo sin mirar; si aún cojea, márquelo como duda.", "glosas"),
+    ("subrayado", "durante", "Revisar lo que subrayé: qué sí, qué no y qué faltó", "prompt_12_revisar_lo_subrayado",
+     ("hoja", "seccion", "seleccion"), "Para qué lee; y subraye antes (Alt+1 a Alt+5): la IA revisa lo suyo",
+     "Quite lo que sobra, cambie la intención que convenga y marque lo que faltó, con su porqué en la nota.", "glosas"),
+    ("vocabulario", "durante", "Palabras desconocidas: inferir, definir y aprender", "prompt_13_palabras_desconocidas",
+     ("seleccion", "hoja", "seccion"), "Las palabras que no conoce y lo que cree que significan por el contexto",
+     "Cada término clave, como glosa «concepto» con su definición en sus palabras; los que quiera aprender, al repaso.", "glosas"),
+    ("otra_lengua", "durante", "Leer en inglés u otra lengua: comprender, glosar y traducir", "prompt_14_leer_en_otra_lengua",
+     ("seleccion", "hoja", "seccion"), "Lo que entendió del pasaje, en español, aunque sea poco",
+     "Cite siempre el original; su versión en español va como paráfrasis o «traducción propia».", "glosas"),
     ("recuperar", "despues", "Recordar sin mirar y autoevaluarse", "prompt_07_recuperacion_y_autoevaluacion",
      ("seccion", "hoja", "obra"), "Todo lo que recuerda, sin mirar el texto", "Lo que no recordó, vuelva a leerlo; lo esencial, a una ficha para el repaso.", "repaso"),
     ("resumen", "despues", "Resumen propio y explicar a otro", "prompt_08_resumen_y_explicar_a_otro", ("seccion", "hoja", "obra"),
@@ -115,6 +127,19 @@ def sugerir_perfil(titulo: str, formato: str = "", hojas: int = 0) -> str:
     if formato == "pdf" and 0 < hojas <= 45:
         return "articulo"
     return ""
+
+
+def lengua(texto: str) -> str:
+    """«inglés», «español» u «otra» por las palabras más frecuentes de cada lengua; «» si el texto es muy corto."""
+    palabras = re.findall(r"[a-záéíóúñü]+", texto.lower())[:3000]
+    if len(palabras) < 12:
+        return ""
+    en, es = sum(w in EN for w in palabras), sum(w in ES for w in palabras)
+    if en >= 3 * max(es, 1) and en / len(palabras) > 0.08:
+        return "inglés"
+    if es >= 2 * max(en, 1) and es / len(palabras) > 0.08:
+        return "español"
+    return "otra"
 
 
 def unidades_de(clave: str, formato: str, hay_seleccion: bool) -> list[dict]:
@@ -191,7 +216,8 @@ def recortar(partes: list[str], limite: int = LIMITE) -> tuple[str, str]:
 
 # ------------------------------------------------------------------------------------------------------ el paquete
 def paquete(*, tecnica_clave: str, perfil_clave: str, obra: dict, unidad: dict, texto: str, glosas: list[dict] | None = None,
-            escrito_por_quien_lee: str = "", pasada: str = "", sesiones_previas: list[dict] | None = None) -> str:
+            escrito_por_quien_lee: str = "", pasada: str = "", sesiones_previas: list[dict] | None = None,
+            idioma: str = "", consultadas: list[dict] | None = None) -> str:
     """La entrada que acompaña al prompt. `obra`: titulo, autores, clave, formato, calibre_id. `unidad`: clave, nombre
     (p. ej. «cap. 3, El mercado») y lugar (p. ej. «pp. 45-60»)."""
     t, pf = tecnica(tecnica_clave), perfil(perfil_clave)
@@ -200,6 +226,8 @@ def paquete(*, tecnica_clave: str, perfil_clave: str, obra: dict, unidad: dict, 
               f"Clave para citar: {obra.get('clave') or 'sin clave'}",
               f"Tipo de documento: {pf['titulo'] if pf['clave'] else 'por reconocer'}",
               f"Unidad: {unidad.get('nombre') or unidad.get('clave')}" + (f" ({unidad['lugar']})" if unidad.get("lugar") else "")]
+    if idioma and idioma != "español":
+        lineas.append(f"Lengua del texto: {idioma} (quien lee es hispanohablante: responde en español y cita el original)")
     if pasada:
         lineas.append(f"Pasada en curso: {pasada}")
     previas = [s for s in (sesiones_previas or []) if s.get("tecnica")][-5:]
@@ -217,6 +245,10 @@ def paquete(*, tecnica_clave: str, perfil_clave: str, obra: dict, unidad: dict, 
             lugar = f"p. {g['pagina']}" if g.get("pagina") else (g.get("capitulo") or "")
             nota = f" — nota: {g['nota']}" if g.get("nota") else ""
             lineas.append(f"- [{g.get('intencion') or 'marca'}] «{' '.join(g['texto'].split())[:400]}» ({lugar}){nota}")
+    vistas = [c for c in (consultadas or []) if c.get("palabra")][-40:]
+    if vistas:
+        lineas += ["", "Palabras que quien lee buscó en el diccionario mientras leía (palabra, lugar): "
+                   + "; ".join(f"{c['palabra']} ({c.get('lugar') or 's/l'})" for c in vistas)]
     lineas += ["", "El texto de la unidad (cada parte con su lugar; cita siempre ese lugar):", texto.strip() or "(sin texto: un PDF escaneado sin capa de texto)"]
     return "\n".join(lineas)
 
@@ -277,6 +309,7 @@ class Sesiones:
         g.setdefault("perfil", None)
         g.setdefault("sesiones", [])
         g.setdefault("borrador", {})
+        g.setdefault("consultadas", [])
 
     @property
     def datos(self) -> dict:
@@ -321,6 +354,22 @@ class Sesiones:
         self.datos["borrador"].pop(tecnica_clave, None)
         self.diario.guardar()
         return s
+
+    @property
+    def consultadas(self) -> list[dict]:
+        return list(self.datos.get("consultadas", []))
+
+    def consultar(self, palabra: str, lugar: str = "") -> None:
+        """Una palabra buscada con «Definir»: la técnica de vocabulario la recibe para decidir cuáles aprender."""
+        palabra = " ".join(palabra.split())[:80]
+        if not palabra:
+            return
+        lista = self.datos.setdefault("consultadas", [])
+        if lista and lista[-1].get("palabra") == palabra:
+            return
+        lista.append({"palabra": palabra, "lugar": lugar, "fecha": ahora()})
+        del lista[:-500]
+        self.diario.guardar()
 
     def quitar(self, id_: str) -> bool:
         antes = len(self.datos["sesiones"])

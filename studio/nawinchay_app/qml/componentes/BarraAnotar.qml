@@ -41,6 +41,21 @@ QQC2.Pane {
         QQC2.ToolButton { text: "Definir"; icon.name: "accessories-dictionary"; visible: lector.seleccionTexto.split(" ").length <= 3; onClicked: studio.acciones.accion("anotar.definir").disparar() }
         QQC2.ToolButton { text: "Copiar"; icon.name: "edit-copy"; onClicked: studio.acciones.accion("anotar.copiar").disparar() }
         QQC2.ToolButton {
+            id: botonGuia
+            text: "Guía"
+            icon.name: "help-hint"
+            onClicked: menuGuia.popup(botonGuia, 0, botonGuia.height)
+            QQC2.ToolTip.text: "Copiar el prompt de una técnica sobre este pasaje"
+            QQC2.ToolTip.visible: hovered
+            QQC2.Menu {
+                id: menuGuia
+                QQC2.MenuItem { text: "Explicar el pasaje (después de intentarlo)"; onTriggered: studio.acciones.accion("guia.explicar").disparar() }
+                QQC2.MenuItem { text: "Palabras desconocidas"; onTriggered: studio.acciones.accion("guia.vocabulario").disparar() }
+                QQC2.MenuItem { text: "Leer en inglés u otra lengua"; onTriggered: studio.acciones.accion("guia.otra_lengua").disparar() }
+                QQC2.MenuItem { text: "Este párrafo: predecir, preguntar, aclarar"; onTriggered: studio.acciones.accion("guia.parrafo").disparar() }
+            }
+        }
+        QQC2.ToolButton {
             icon.name: "dialog-close"
             onClicked: lector.limpiarSeleccion()
             Accessible.name: "Soltar la selección"

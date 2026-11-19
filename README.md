@@ -104,6 +104,12 @@ de aplicaciones como «Ñawinchay» y en «Abrir con» de los PDF, EPUB y Markdo
   guiada` con la unidad numerada por párrafos («[p. 45 ¶2]») y lo que ya marcó; «Pegar lo de la IA» trae la respuesta y
   «Guardar la sesión» la deja en el diario del libro, marcada como de la IA y por cotejar. «Lo que sigue» lleva a la
   pestaña que la técnica alimenta (Glosas, Pasadas, Obra, Repaso). No llama a ningún modelo ni escribe en la base.
+  Mientras lee también: **revisar lo que subrayó** (qué sí, qué no y qué faltó, con el criterio para la próxima página),
+  **palabras desconocidas** (inferir, comprobar, definir en el sentido del autor y decidir cuáles aprender; las que buscó
+  con «Definir» viajan solas) y **leer en inglés u otra lengua** (comprender primero, glosar lo que bloquea, traducir lo
+  que siga oscuro y citar el original; Ñawinchay reconoce un texto en inglés y lo avisa). Con un pasaje seleccionado, el
+  botón **Guía** de la barra (o Anotar › Guía, Ctrl+Alt+E para explicar) copia de una vez explicar, palabras, otra lengua
+  o párrafo a párrafo.
 - **Definir** (Ctrl+Alt+D): la palabra en los diccionarios StarDict de KOReader (`~/.config/koreader/data/dict`; hoy
   vacía: los que copie ahí sirven en los dos); sin ellos, el DLE de la RAE o Wikipedia en el navegador.
 
