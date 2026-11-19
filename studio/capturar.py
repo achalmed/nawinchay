@@ -158,6 +158,36 @@ def main() -> int:
             lector.irA.emit(lector.hoja if lector.formato == "pdf" else lector.capitulo, 0.0)
         if args.panel:
             piezas["espacio"].fijarPanel(args.panel)
+            est = piezas["estudio"]
+            if args.panel == "pasadas" and lector.abierto:
+                import time
+                est.corregir(1, 9)
+                est.fijarNota(1, "Tesis: la escuela es inversión; el capítulo siguiente separa la habilidad.")
+                est.terminar(1)
+                est._pasadas.empezar(2, ahora=time.time() - 1421)
+                est._reloj.start()
+                est.fijarNota(2, "El costo incluye lo que se deja de ganar; el crédito no cubre el capital humano.")
+                est.pasadasCambiadas.emit()
+            if args.panel == "obra" and lector.abierto:
+                est.fijarObra("pregunta", "¿Por qué la gente invierte en formarse y qué decide cuánto?")
+                est.fijarObra("metodo", "Teoría de la inversión: valor presente de los ingresos frente al costo.")
+                est.fijarObra("hallazgo", "Se llama inversión en capital humano a todo gasto que eleva la capacidad productiva futura")
+                est.fijarObra("limites", "La habilidad.")
+                est.fijarObra("temas", "retorno de la educación, crédito")
+                est.fijarObra("signo", "positivo")
+            if args.panel == "repaso" and lector.abierto:
+                f = piezas["fichador"]
+                f.tareas = None
+                s = lector._pdf.buscar(3, "el rendimiento llega después del gasto y queda incorporado en quien lo recibe")
+                lector._sel = dict(s, hoja=3)
+                f.blockSignals(True)                  # en la captura, sin el diálogo encima
+                f.preparar("textual")
+                f.fijar("tema", "capital humano")
+                f.simular()
+                f.guardar()
+                f.blockSignals(False)
+                est.recargarRepaso()
+                est.mostrar()
         if args.fichar and lector.abierto:
             s = lector._pdf.buscar(5, "Se invierte mientras el valor presente de los ingresos adicionales")
             lector._sel = dict(s, hoja=5)

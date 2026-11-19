@@ -1,7 +1,7 @@
 // LectorPdf.qml — el PDF hoja tras hoja, pintado por QtPdf (PdfPageImage), con las glosas encima (cada rectángulo en
 // fracciones de la hoja, del color de su intención: un dato de la anotación) y la selección. Arrastrar selecciona: los
 // dos puntos (en puntos del PDF) van a Python, que saca el texto y los rectángulos; la rueda desplaza; Ctrl+rueda acerca.
-// El blanco del papel es del documento.
+// El blanco del papel es del documento (PaginaQtPdf de gui-comun).
 import QtQuick
 import QtQuick.Pdf
 import QtQuick.Layouts
@@ -80,11 +80,20 @@ Item {
                 border.color: Kirigami.Theme.disabledTextColor
                 border.width: 1
 
+                // como PaginaQtPdf de gui-comun (que no se exporta en su qmldir): QtPdf pinta la página sin fondo y
+                // devuelve currentFrame a 0 al cargar; el papel blanco es del documento (lo que da al imprimirse, lo que
+                // muestra Okular) y el fotograma se fija a mano
+                Rectangle { anchors.fill: imagen; color: "white" }
                 PdfPageImage {
+                    id: imagen
+                    function fijar() { if (currentFrame !== hoja.index) currentFrame = hoja.index }
                     anchors.fill: parent
                     anchors.margins: 1
                     document: documento
                     currentFrame: hoja.index
+                    onStatusChanged: fijar()
+                    onDocumentChanged: fijar()
+                    Component.onCompleted: fijar()
                     asynchronous: true
                     sourceSize.width: papel.width * Screen.devicePixelRatio * 1.5
                     sourceSize.height: papel.height * Screen.devicePixelRatio * 1.5

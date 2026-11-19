@@ -57,10 +57,10 @@ Item {
             }
 
             Kirigami.Separator { Layout.fillHeight: true; visible: !raiz.angosto }
-            PanelGlosas {
+            PanelLateral {
                 Layout.fillWidth: false
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 19
-                Layout.maximumWidth: Kirigami.Units.gridUnit * 19
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 21
+                Layout.maximumWidth: Kirigami.Units.gridUnit * 21
                 Layout.fillHeight: true
                 visible: !raiz.angosto
             }
@@ -76,6 +76,6 @@ Item {
         id: cajon
         edge: Qt.BottomEdge
         height: raiz.height * 0.6
-        contentItem: PanelGlosas {}
+        contentItem: PanelLateral {}
     }
 }

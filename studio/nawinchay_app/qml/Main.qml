@@ -66,6 +66,13 @@ VentanaBase {
             }
             Item { Layout.fillWidth: true }
             QQC2.Label {
+                visible: studio.estudio.textoCurso !== ""
+                text: "Pasada " + studio.estudio.textoCurso
+                color: Kirigami.Theme.highlightColor
+                font.features: { "tnum": 1 }
+                TapHandler { onTapped: { espacio.fijarPanel("pasadas"); espacio.fijarVista("lectura") } }
+            }
+            QQC2.Label {
                 visible: lector.abierto && espacio.vista === "lectura"
                 text: lector.lugar
                 elide: Text.ElideRight

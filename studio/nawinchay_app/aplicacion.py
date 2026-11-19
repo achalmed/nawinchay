@@ -21,6 +21,7 @@ from gui_comun.tareas import Tareas
 
 from nawinchay_app.anotaciones import INTENCIONES
 from nawinchay_app.controladores.biblioteca import Biblioteca
+from nawinchay_app.controladores.estudio import Estudio
 from nawinchay_app.controladores.fichador import Fichador
 from nawinchay_app.controladores.lector import Lector
 
@@ -37,6 +38,7 @@ DESCRIPCION = ("El lector del ecosistema: PDF y EPUB con las anotaciones de todo
                "la fuente única de subrayados, notas, progreso y horas, y desde ella vuelve a los demás lectores.")
 ACENTO = "teal"                            # el icono del lanzador: la única marca del studio
 VISTAS = (("biblioteca", "Biblioteca", "bookcase"), ("lectura", "Lectura", "document-preview"))
+PANELES = (("glosas", "Glosas"), ("pasadas", "Pasadas"), ("obra", "Obra"), ("repaso", "Repaso"))
 
 
 def datos_lanzador() -> dict:
@@ -51,6 +53,7 @@ class Espacio(QObject):
     """La vista visible (Biblioteca o Lectura), el resumen de la barra de estado y los avisos hacia la ventana."""
 
     vistaCambiada = Signal()
+    panelCambiado = Signal()
     resumenCambiado = Signal()
     aviso = Signal(str, str)
     pedir = Signal(str, "QVariantMap")
@@ -58,6 +61,7 @@ class Espacio(QObject):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._vista = "biblioteca"
+        self._panel = "glosas"
         self._resumen = ""
 
     @Property(str, notify=vistaCambiada)
@@ -83,6 +87,29 @@ class Espacio(QObject):
         if 0 <= i < len(VISTAS):
             self.fijarVista(VISTAS[i][0])
 
+    @Property(str, notify=panelCambiado)
+    def panel(self):
+        return self._panel
+
+    @Property(int, notify=panelCambiado)
+    def indicePanel(self):
+        return [n for n, _t in PANELES].index(self._panel)
+
+    @Property("QVariantList", constant=True)
+    def paneles(self):
+        return [{"nombre": n, "texto": t} for n, t in PANELES]
+
+    @Slot(str)
+    def fijarPanel(self, nombre: str) -> None:
+        if nombre != self._panel and nombre in [n for n, _t in PANELES]:
+            self._panel = nombre
+            self.panelCambiado.emit()
+
+    @Slot(int)
+    def fijarPanelPorIndice(self, i: int) -> None:
+        if 0 <= i < len(PANELES):
+            self.fijarPanel(PANELES[i][0])
+
     @Property(str, notify=resumenCambiado)
     def resumen(self):
         return self._resumen
@@ -101,6 +128,7 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
     biblioteca = Biblioteca()
     lector = Lector()
     fichador = Fichador(lector, tareas)
+    estudio = Estudio(lector)
     acciones = Acciones()
     acciones.estandar(NOMBRE, paneles=False)
     pedir = lambda que, **datos: (lambda *_: espacio.pedir.emit(que, datos))       # noqa: E731
@@ -130,6 +158,9 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
     acciones.registrar("ver.solo_hoja", "Glosas de esta &hoja", "view-filter", "Ctrl+Shift+H", "Ver", marcable=True,
                        al_disparar=lambda *_: lector.fijarSoloHoja(not lector.soloHoja),
                        descripcion="El margen muestra solo las glosas de la hoja (o el capítulo) que se está leyendo")
+    for i, (nombre, texto) in enumerate(PANELES, start=1):
+        acciones.registrar(f"ver.panel.{nombre}", f"Panel: &{texto}", "view-split-left-right", f"Ctrl+Alt+{i}", "Ver", marcable=True,
+                           al_disparar=lambda *_, n=nombre: (espacio.fijarPanel(n), espacio.fijarVista("lectura") if lector.abierto else None))
     acciones.registrar("ver.letra_mas", "Letra más &grande", "zoom-in", StandardKey.ZoomIn, "Ver",
                        al_disparar=lambda *_: (lector.fijarTamanoLetra(lector.tamanoLetra + 1), espacio.pedir.emit("zoom", {"paso": 1})))
     acciones.registrar("ver.letra_menos", "Letra más &pequeña", "zoom-out", StandardKey.ZoomOut, "Ver",
@@ -168,7 +199,7 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
 
     acciones.definir_menus([
         ("&Archivo", ["archivo.abrir", "archivo.cerrar", "|", "archivo.okular", "archivo.carpeta", "|", "app.salir"]),
-        ("&Ver", [f"ver.{n}" for n, *_r in VISTAS] + ["|", "ver.solo_hoja", "|", "ver.letra_mas", "ver.letra_menos", "|", "ventana.pantalla_completa"]),
+        ("&Ver", [f"ver.{n}" for n, *_r in VISTAS] + ["|"] + [f"ver.panel.{n}" for n, _t in PANELES] + ["ver.solo_hoja", "|", "ver.letra_mas", "ver.letra_menos", "|", "ventana.pantalla_completa"]),
         ("&Ir", ["ir.siguiente", "ir.anterior", "ir.hoja"]),
         ("A&notar", [f"anotar.{c}" for c, *_r in INTENCIONES] + ["|", "anotar.nota", "anotar.fichar", "anotar.copiar"]),
         ("&Lectura", ["base.simular", "base.volcar", "base.releer", "|", "base.auto"]),
@@ -201,6 +232,8 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
         acciones.marcar("base.auto", lector.volcarSolo)
         for n, *_r in VISTAS:
             acciones.marcar(f"ver.{n}", n == espacio.vista)
+        for n, _t in PANELES:
+            acciones.marcar(f"ver.panel.{n}", n == espacio.panel)
 
     def resumen():
         if lector.abierto:
@@ -208,19 +241,21 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
         else:
             espacio.fijarResumen(biblioteca.resumen)
 
-    for senal in (lector.cambiado, lector.seleccionCambiada, lector.glosasCambiadas, lector.baseCambiada, lector.ajustesCambiados, espacio.vistaCambiada):
+    for senal in (lector.cambiado, lector.seleccionCambiada, lector.glosasCambiadas, lector.baseCambiada, lector.ajustesCambiados, espacio.vistaCambiada,
+                  espacio.panelCambiado):
         senal.connect(disponibilidad)
     for senal in (lector.cambiado, lector.posicionCambiada, lector.baseCambiada, biblioteca.cambiado):
         senal.connect(resumen)
     lector.aviso.connect(espacio.aviso)
     biblioteca.aviso.connect(espacio.aviso)
     fichador.aviso.connect(espacio.aviso)
+    estudio.aviso.connect(espacio.aviso)
     biblioteca.recargar()
     disponibilidad()
     resumen()
 
     piezas = dict(consola=consola, tareas=tareas, espacio=espacio, biblioteca=biblioteca, lector=lector, fichador=fichador,
-                  acciones=acciones)
+                  estudio=estudio, acciones=acciones)
     for nombre, objeto in piezas.items():
         app.exponer(nombre, objeto)
     app.exponer("descripcionStudio", DESCRIPCION)

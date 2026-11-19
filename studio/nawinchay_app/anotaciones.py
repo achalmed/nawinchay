@@ -98,6 +98,7 @@ class Diario:
     sesiones: list[dict] = field(default_factory=list)
     volcado: str = ""
     pendiente: bool = False
+    estudio: dict = field(default_factory=dict)      # pasadas, el cronómetro en curso y el borrador de la ficha de obra
 
     @staticmethod
     def ruta_de(libro: Libro) -> Path:
@@ -109,7 +110,8 @@ class Diario:
         if not ruta.is_file():
             return cls(libro)
         d = json.loads(ruta.read_text(encoding="utf-8"))
-        return cls(libro, d.get("anotaciones", []), d.get("progreso", {}), d.get("sesiones", []), d.get("volcado", ""), d.get("pendiente", False))
+        return cls(libro, d.get("anotaciones", []), d.get("progreso", {}), d.get("sesiones", []), d.get("volcado", ""),
+                   d.get("pendiente", False), d.get("estudio", {}))
 
     def guardar(self) -> Path:
         ruta = self.ruta_de(self.libro)
@@ -117,7 +119,7 @@ class Diario:
         datos = {"libro": {"ruta": str(self.libro.ruta), "formato": self.libro.formato, "calibre_id": self.libro.calibre_id,
                            "md5": self.libro.md5, "titulo": self.libro.titulo},
                  "anotaciones": self.anotaciones, "progreso": self.progreso, "sesiones": self.sesiones,
-                 "volcado": self.volcado, "pendiente": self.pendiente}
+                 "volcado": self.volcado, "pendiente": self.pendiente, "estudio": self.estudio}
         tmp = ruta.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(datos, ensure_ascii=False, indent=1), encoding="utf-8")
         os.replace(tmp, ruta)
