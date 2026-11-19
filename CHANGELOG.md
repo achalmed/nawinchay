@@ -4,6 +4,13 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- 2026-11-19 · La barra de la selección, rediseñada con el tema: las cinco intenciones son chips con su color en un pozo
+  propio (la elegida para Ctrl+H, rellena y con borde; las demás se tiñen al pasar el ratón), las acciones aparte, el
+  cierre es una X monocroma y discreta, y cada ayuda emergente dice su atajo. Se ajusta al ancho: con texto, solo
+  iconos o, en el celular, las intenciones arriba y las acciones abajo.
+
 ### Added
 
 - 2026-11-19 · Lo que el autor encontró al usarlo: seleccionar como en cualquier lector (arrastre en vivo, doble y triple

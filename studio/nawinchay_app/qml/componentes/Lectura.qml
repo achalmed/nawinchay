@@ -56,7 +56,8 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom
                     anchors.bottomMargin: Kirigami.Units.largeSpacing
-                    width: Math.min(Kirigami.Units.gridUnit * 42, parent.width - Kirigami.Units.largeSpacing * 2)
+                    disponible: parent.width - Kirigami.Units.largeSpacing * 2
+                    width: Math.min(implicitWidth, disponible)
                     visible: lector.haySeleccion
                 }
                 QQC2.RoundButton {
