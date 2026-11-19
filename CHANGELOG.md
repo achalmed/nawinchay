@@ -6,6 +6,10 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Added
 
+- 2026-11-19 · La lectura guiada por prompt: la pestaña «Guía» (Ctrl+Alt+6) con el tipo de documento, doce técnicas de
+  antes, durante y después de leer y la unidad (pasaje, hoja, sección o capítulo, obra) numerada por párrafos; «Copiar el
+  prompt» (Ctrl+Alt+G) de `prompts/15 lectura guiada`, «Pegar lo de la IA» y las sesiones en el diario; «Lo que sigue»
+  hacia Glosas, Pasadas, Obra o Repaso.
 - 2026-11-19 · Fase 5, la maqueta aprobada por el autor: la Biblioteca con estantes, colecciones, «Seguir ahí», «Para
   hoy» y buscar en la biblioteca, en lo subrayado y en las fichas; buscar en el libro (Ctrl+F); «Aa»; la intención
   elegida (Ctrl+H); el índice del PDF por títulos; la barra de estado de la base; la barra de abajo en el celular.

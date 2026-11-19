@@ -78,7 +78,7 @@ def main() -> int:
     parser.add_argument("--definir", action="store_true", help="abre «Definir» con una palabra del PDF")
     parser.add_argument("--seleccion", action="store_true", help="deja un pasaje seleccionado (la barra de anotar a la vista)")
     parser.add_argument("--fichar", action="store_true", help="abre «Fichar…» con un pasaje, simulado")
-    parser.add_argument("--panel", default="", help="el panel lateral: glosas · pasadas · obra · repaso · lectura")
+    parser.add_argument("--panel", default="", help="el panel lateral: glosas · pasadas · obra · repaso · lectura · guia")
     parser.add_argument("--aa", action="store_true", help="abre «Aa» (fuente, tamaño, interlineado, columna y fondo) en un EPUB")
     parser.add_argument("--buscar", default="", help="busca ese texto en el libro abierto (la fila de «Buscar»)")
     parser.add_argument("--fondo", default="", help="papel · tema · sepia (el fondo de un libro de flujo)")
@@ -192,6 +192,15 @@ def main() -> int:
                 est.fijarObra("limites", "La habilidad.")
                 est.fijarObra("temas", "retorno de la educación, crédito")
                 est.fijarObra("signo", "positivo")
+            if args.panel == "guia" and lector.abierto:
+                g = piezas["guia"]
+                g.elegirTecnica("parrafo")
+                g.fijarPropio("Dice que estudiar es invertir: se gasta hoy y el rendimiento llega después. No entiendo por qué "
+                              "el costo incluye lo que se deja de ganar.")
+                g._sesiones.guardar(tecnica_clave="antes", perfil_clave="texto", unidad="obra", lugar="índice y comienzo",
+                                    propio="Sé que la educación aumenta los ingresos; espero ver cómo se mide el retorno.")
+                g.sesionesCambiadas.emit()
+                g.cambiado.emit()
             if args.panel == "repaso" and lector.abierto:
                 f = piezas["fichador"]
                 f.tareas = None

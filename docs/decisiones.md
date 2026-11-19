@@ -167,3 +167,31 @@ escribe y la base guarda la `posicion` de un pasaje en un EPUB (esquema 3). De e
   EPUB), se busca por la cita o el texto, como antes. Un pasaje repetido en el capítulo cae donde KOReader lo marcó.
 - **La vuelta** la hace biblioteca-studio (`exportar koreader`, con KOReader cerrado), no Ñawinchay: escribe en
   `metadata.epub.lua` del libro que KOReader ya abrió y le pide paginar y ordenar al abrir (`annotations_externally_modified`).
+
+### §2.6 La lectura guiada por prompt (2026-11-19)
+
+Pedido del autor: prompts que guíen la lectura por párrafos, secciones, capítulos u obra, para entender a fondo,
+identificar y etiquetar conceptos, fichar, explicar por niveles y hacer mapas conceptuales antes de leer, adaptados al
+tipo de documento, con sustento científico y dentro del flujo de conocimiento.
+
+- **Los prompts viven en el repo de prompts** (`15 lectura guiada`, prompts d9e6fe3), como el de la paráfrasis: aquí
+  solo el catálogo (`guia.TECNICAS`, `PERFILES`), como `catalogo.py` de Yachay para `14 estudio`. Una prueba exige que el
+  repo real tenga cada archivo.
+- **No es la familia `14 estudio`**: aquella arma un paquete por unidades «u123» y devuelve un bloque que Qillqa
+  verifica; esta acompaña la lectura en un chat (pregunta, aclara, contrasta) y lo que vuelve no se interpreta: se
+  guarda como texto con su sesión. El estudio a fondo de una parte sigue en Yachay.
+- **Primero lo de quien lee**: cada técnica dice qué escribe la persona antes (lo que sabe, su intento, su resumen, su
+  recuerdo); el prompt se copia igual sin ello, pero la IA lo pide antes de explicar (la recuperación antes que la
+  explicación; principio 7 del flujo). Sin colores ni bloqueos: lo dice la pista de «Copiar».
+- **Los lugares los pone Ñawinchay**: cada párrafo de la unidad viaja como «[p. 45 ¶2]» (PDF, página impresa) o
+  «[cap. 3 ¶7]» (EPUB y Markdown), para que toda afirmación de la IA se pueda cotejar y la persona encuentre el pasaje.
+  Los párrafos del PDF salen de las líneas en blanco o, si no hay, del punto final seguido de una línea larga. Una
+  unidad pasa de 40 000 caracteres solo recortada, con la nota de lo que falta.
+- **La sección de un PDF** es la entrada más honda del índice que contiene la hoja, hasta la siguiente del mismo nivel o
+  más alto; sin índice, la hoja.
+- **Lo de la IA no entra solo a ningún lado**: la sesión (técnica, perfil, unidad, lugar, lo propio, la respuesta con
+  `origen_respuesta: llm`, `verificacion: pendiente`) queda en `diario.estudio["guia"]`; las glosas, las fichas y la ficha
+  de obra las hace la persona con sus herramientas de siempre («Lo que sigue» lleva a ellas).
+- **Pestaña nueva al final** (Ctrl+Alt+6) para no mover los atajos de las otras; con seis pestañas, «Pasadas» se recorta
+  en el margen angosto.
+

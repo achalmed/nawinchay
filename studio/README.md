@@ -39,6 +39,7 @@ QML + Kirigami sobre gui-comun 4.x, con `/usr/bin/python3`. `main.py` no tiene l
 | `nawinchay_app/anotaciones.py` | el libro, el diario, el volcado a la base y las glosas de todos los orígenes |
 | `nawinchay_app/estantes.py` | la Biblioteca sin Qt y solo leyendo: estantes, filas, «Para hoy» y buscar (Calibre, base, escritos, repaso) |
 | `nawinchay_app/motor_markdown.py`, `fichado.py`, `estudio.py`, `diccionario.py` | Markdown; fichar por la puerta; pasadas, ficha de obra y repaso; StarDict |
+| `nawinchay_app/guia.py` | la lectura guiada sin Qt: técnicas y perfiles (los prompts de `prompts/15 lectura guiada`), la unidad numerada por párrafos, el paquete y las sesiones en el diario |
 | `nawinchay_app/muestra.py` | el PDF (con índice), el EPUB y el Markdown de muestra (texto propio) y un Calibre de muestra |
-| `nawinchay_app/controladores/` | `Biblioteca`, `Lector` (el libro abierto), `Fichador`, `Estudio`, `Estadisticas` y `Definidor` |
+| `nawinchay_app/controladores/` | `Biblioteca`, `Lector` (el libro abierto), `Fichador`, `Estudio`, `Guia`, `Estadisticas` y `Definidor` |
 | `nawinchay_app/qml/` | `Main.qml` y `componentes/` (Biblioteca, FilaLibro, ParaHoy, Lectura, BarraLectura, AjustesLectura, LectorPdf, LectorFlujo, los paneles del margen, BarraAnotar, CintaLectura, diálogos) |

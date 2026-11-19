@@ -26,6 +26,8 @@ de subrayados, notas, progreso y horas, y desde ella vuelve a los demás lectore
 
 ![El PDF con su índice, sus glosas y la barra de lectura](docs/figuras/nawinchay-pdf-claro.png)
 
+![La lectura guiada: el documento, la técnica, la unidad y lo que escribe quien lee](docs/figuras/nawinchay-guia.png)
+
 ## Uso
 
 ### Abrirlo
@@ -49,6 +51,7 @@ de aplicaciones como «Ñawinchay» y en «Abrir con» de los PDF, EPUB y Markdo
 5. **Ficha de obra** (Ctrl+Alt+3): las seis preguntas con palabras propias; «Simular» y «Llevar a Yachay».
 6. **Repaso** (Ctrl+Alt+4): las fichas del libro que tocan hoy; «Guardar el repaso» al final.
 7. **Lectura** (Ctrl+Alt+5): las horas de este libro en todos los lectores y las de las últimas 12 semanas.
+8. **Guía** (Ctrl+Alt+6), en cualquier momento: la lectura guiada por prompt (abajo).
 
 ### Qué hace ya (fases 1 a 5)
 
@@ -91,6 +94,16 @@ de aplicaciones como «Ñawinchay» y en «Abrir con» de los PDF, EPUB y Markdo
   del libro; «Llevar a Yachay» simula antes y no pisa una versión más nueva (deja elegir).
 - **Repaso Leitner** (C3.2): las fichas del libro en sus escritos; «La sabía» y «Repasar luego» se simulan hasta
   «Guardar el repaso».
+- **Lectura guiada** (pestaña **Guía**, Ctrl+Alt+6): el tipo de documento (artículo, manual, libro académico o ensayo,
+  norma, sentencia, informe, texto formal; sugerido por el título y recordado por libro), la **técnica** (antes de leer:
+  el plan de la sesión, el vistazo con lo que ya sabe y sus preguntas previas, el mapa conceptual previo; mientras lee:
+  párrafo a párrafo, la sección o el capítulo, conceptos y etiquetas, la explicación por niveles; después: recordar sin
+  mirar, el resumen propio y explicar a otro, el mapa final, qué fichar; y el cierre de la obra) y la **unidad** (el
+  pasaje seleccionado, la hoja, la sección del índice o el capítulo, la obra por su estructura). Usted escribe primero lo
+  suyo (lo que sabe, su intento, su resumen); «Copiar el prompt» (Ctrl+Alt+G) deja el prompt de `prompts/15 lectura
+  guiada` con la unidad numerada por párrafos («[p. 45 ¶2]») y lo que ya marcó; «Pegar lo de la IA» trae la respuesta y
+  «Guardar la sesión» la deja en el diario del libro, marcada como de la IA y por cotejar. «Lo que sigue» lleva a la
+  pestaña que la técnica alimenta (Glosas, Pasadas, Obra, Repaso). No llama a ningún modelo ni escribe en la base.
 - **Definir** (Ctrl+Alt+D): la palabra en los diccionarios StarDict de KOReader (`~/.config/koreader/data/dict`; hoy
   vacía: los que copie ahí sirven en los dos); sin ellos, el DLE de la RAE o Wikipedia en el navegador.
 
@@ -126,7 +139,7 @@ decisiones, maqueta y capturas).
 ### Probar
 
 ```bash
-tests/run.sh                                                     # 47 pruebas, sin pantalla y sin datos reales
+tests/run.sh                                                     # 71 pruebas, sin pantalla y sin datos reales
 /usr/bin/python3 studio/capturar.py salida.png --libro pdf --seleccion    # una captura sobre los libros de muestra
 ```
 

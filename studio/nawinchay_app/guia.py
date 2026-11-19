@@ -1,0 +1,326 @@
+"""nawinchay_app/guia.py — la lectura guiada por prompt, sin Qt: el catálogo de técnicas, el perfil del documento, el
+paquete de la parte que se lee y las sesiones guardadas en el diario del libro.
+
+Los prompts viven en el repo de prompts (`15 lectura guiada/`, uno por técnica y uno por tipo de documento), como el de
+la paráfrasis (`fichado.prompt_parafrasis`): aquí solo se elige cuál, se arma la entrada y se copia limpio para una IA
+externa (`scripts/para_ia_externa.py`, el mismo limpiador de Yachay y Qillqa). Ñawinchay no llama a ningún modelo
+(decisiones §1.5); lo que la persona pega de vuelta queda en el diario con `origen: llm` y no entra a la base de lectura
+ni a una ficha por su cuenta (C3.3, C12.1).
+
+- **Técnicas** (`TECNICAS`): antes, durante y después de leer, y el cierre de la obra. Cada una dice qué unidades admite
+  (el pasaje seleccionado, la hoja, la sección o el capítulo, la obra por su estructura), qué pide a quien lee antes de
+  pedirle nada a la IA (la recuperación va antes que la explicación: Roediger y Karpicke, 2006; principio 7 del flujo) y
+  adónde lleva en el flujo (glosas, fichas, pasadas, ficha de obra, repaso).
+- **Perfiles** (`PERFILES`): cómo cambia la lectura según el documento (artículo, manual, libro académico, norma,
+  sentencia, informe, texto formal). El del libro se recuerda en su diario; `sugerir_perfil` propone uno por el título.
+- **El paquete** (`paquete`): la obra, el perfil, la unidad con sus localizadores («[p. 45]», «[¶3]») para que toda
+  afirmación de la IA tenga su lugar, lo que la persona ya marcó en esa parte y lo que escribió ella.
+- **Sesiones** (`Sesiones`): técnica, unidad, lugar, lo escrito por la persona y lo que devolvió la IA, en
+  `diario.estudio["guia"]`.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import sys
+from datetime import datetime
+from pathlib import Path
+
+from nawinchay_app import entorno
+
+CARPETA = "15 lectura guiada"
+LIMITE = 40_000                 # caracteres de la unidad que viajan (≈ 10 000 palabras); lo demás se pide por partes
+MAX_SESIONES = 200
+
+MOMENTOS = (("antes", "Antes de leer"), ("durante", "Mientras lee"), ("despues", "Después de leer"), ("cierre", "Al cerrar la obra"))
+UNIDADES = (("seleccion", "El pasaje seleccionado"), ("hoja", "Esta hoja"), ("seccion", "Esta sección o capítulo"),
+            ("obra", "La obra por su estructura"))
+
+# (clave, momento, título, archivo del prompt, unidades, qué escribe la persona antes, lo que sigue en el flujo, panel)
+TECNICAS = (
+    ("sesion", "antes", "Plan de la sesión guiada", "prompt_00_sesion_de_lectura_guiada", ("obra", "seccion"),
+     "Para qué lee esto y cuánto tiempo tiene", "Empiece la pasada 1 (Pasadas) y siga la técnica que propone el plan.", "pasadas"),
+    ("antes", "antes", "Vistazo, lo que ya sé y preguntas previas", "prompt_01_antes_de_leer", ("obra", "seccion"),
+     "Lo que ya sabe del tema y lo que espera encontrar", "Lea con sus preguntas a la vista y anote las respuestas como glosas.", "pasadas"),
+    ("mapa_previo", "antes", "Mapa conceptual previo (esqueleto)", "prompt_02_mapa_conceptual_previo", ("obra", "seccion"),
+     "Los conceptos que cree que aparecerán", "Complete el mapa mientras lee; al terminar, «Mapa: del previo al final».", ""),
+    ("parrafo", "durante", "Párrafo a párrafo: predecir, preguntar, aclarar, resumir", "prompt_03_parrafo_a_parrafo",
+     ("seleccion", "hoja", "seccion"), "Con sus palabras, qué dice el párrafo y qué no entiende",
+     "Marque la idea principal (concepto o cita) y lo que siga oscuro (duda).", "glosas"),
+    ("seccion", "durante", "Sección o capítulo: estructura, argumento e idea principal", "prompt_04_seccion_o_capitulo",
+     ("seccion", "hoja"), "La idea principal de la sección, sin mirar", "Anote la tesis de la sección y vuelva a lo que no cuadró.", "glosas"),
+    ("conceptos", "durante", "Conceptos, términos y etiquetas", "prompt_05_conceptos_y_etiquetas", ("seleccion", "hoja", "seccion"),
+     "Los términos que le parecen clave", "Anote cada concepto en su pasaje (Alt+4) y cada dato (Alt+3).", "glosas"),
+    ("explicar", "durante", "Explicación por niveles (después de intentarlo)", "prompt_06_explicacion_por_niveles",
+     ("seleccion", "hoja"), "Su intento de explicación: qué cree que significa", "Vuelva a explicarlo sin mirar; si aún cojea, márquelo como duda.", "glosas"),
+    ("recuperar", "despues", "Recordar sin mirar y autoevaluarse", "prompt_07_recuperacion_y_autoevaluacion",
+     ("seccion", "hoja", "obra"), "Todo lo que recuerda, sin mirar el texto", "Lo que no recordó, vuelva a leerlo; lo esencial, a una ficha para el repaso.", "repaso"),
+    ("resumen", "despues", "Resumen propio y explicar a otro", "prompt_08_resumen_y_explicar_a_otro", ("seccion", "hoja", "obra"),
+     "Su resumen o su explicación para alguien que no leyó", "Corrija su resumen con las páginas que le dio la IA; no copie el suyo.", ""),
+    ("mapa", "despues", "Mapa conceptual: del previo al final", "prompt_09_mapa_conceptual_final", ("seccion", "obra"),
+     "Su mapa (conceptos y enlaces) o lo que cambió del previo", "El mapa de la obra, en Yachay (C3.6); sus enlaces, a las fichas.", ""),
+    ("fichar", "despues", "Qué fichar: citas textuales y paráfrasis", "prompt_10_que_fichar", ("seleccion", "hoja", "seccion"),
+     "Para qué escrito o pregunta ficha", "Seleccione cada pasaje propuesto y «Fichar…» (Ctrl+Alt+F): la página se coteja.", "glosas"),
+    ("cierre", "cierre", "Cierre: ficha de obra, el escrito y el repaso", "prompt_11_cierre_de_la_obra", ("obra",),
+     "Sus respuestas a las seis preguntas de la ficha de obra", "Llévelas a la pestaña Obra con sus palabras y repase en Repaso.", "obra"),
+)
+
+# (clave, título, archivo del perfil, palabras del título que lo sugieren)
+PERFILES = (
+    ("", "Que la IA reconozca el tipo", "", ()),
+    ("articulo", "Artículo científico", "prompt_20_perfil_articulo_cientifico", ("article", "artículo", "journal", "revista", "paper")),
+    ("texto", "Libro de texto o manual", "prompt_21_perfil_libro_de_texto", ("manual", "introducción a", "introduction to", "fundamentos", "principles of", "principios de", "curso de")),
+    ("academico", "Libro académico, tratado o ensayo", "prompt_22_perfil_libro_academico_y_ensayo", ("ensayo", "teoría", "theory", "tratado")),
+    ("norma", "Norma jurídica", "prompt_23_perfil_norma_juridica", ("ley ", "ley n", "decreto", "reglamento", "código", "constitución", "ordenanza", "tuo ")),
+    ("sentencia", "Sentencia, resolución o dictamen", "prompt_24_perfil_sentencia_y_resolucion", ("sentencia", "resolución", "casación", "exp.", "expediente", "dictamen", "stc ")),
+    ("informe", "Informe técnico o de política pública", "prompt_25_perfil_informe_tecnico_y_de_politica", ("informe", "reporte", "report", "memoria anual", "policy", "documento de trabajo", "working paper")),
+    ("formal", "Texto matemático o formal", "prompt_26_perfil_texto_matematico_y_formal", ("matemática", "mathemat", "álgebra", "algebra", "cálculo", "calculus", "análisis real", "topolog", "probabilid", "teorema")),
+)
+
+FALLA_PROMPT = ("Eres un acompañante de lectura. No leas por quien lee: primero pídele lo que pide la entrada («Lo que escribe quien "
+                "lee»), después corrige, completa o discrepa. Toda afirmación sobre el texto lleva su lugar entre corchetes "
+                "(«[p. 45]», «[¶3]»); lo que no está en el texto se marca como tuyo. Técnica pedida: {titulo}.")
+
+
+# ------------------------------------------------------------------------------------------------------ el catálogo
+def tecnica(clave: str) -> dict:
+    for c, momento, titulo, archivo, unidades, pide, sigue, panel in TECNICAS:
+        if c == clave:
+            return {"clave": c, "momento": momento, "titulo": titulo, "archivo": archivo, "unidades": list(unidades), "pide": pide,
+                    "sigue": sigue, "panel": panel}
+    raise KeyError(clave)
+
+
+def catalogo() -> list[dict]:
+    """Las técnicas en su orden, con el nombre de su momento (para agrupar la lista)."""
+    nombres = dict(MOMENTOS)
+    return [dict(tecnica(c), momentoTexto=nombres[m]) for c, m, *_r in TECNICAS]
+
+
+def perfil(clave: str) -> dict:
+    for c, titulo, archivo, _p in PERFILES:
+        if c == clave:
+            return {"clave": c, "titulo": titulo, "archivo": archivo}
+    return {"clave": "", "titulo": PERFILES[0][1], "archivo": ""}
+
+
+def sugerir_perfil(titulo: str, formato: str = "", hojas: int = 0) -> str:
+    """Un perfil propuesto por el título (la persona lo cambia; el del libro se recuerda en su diario)."""
+    t = f" {titulo.lower()} "
+    for c, _t, _a, palabras in PERFILES[1:]:
+        if any(p in t for p in palabras):
+            return c
+    if formato == "pdf" and 0 < hojas <= 45:
+        return "articulo"
+    return ""
+
+
+def unidades_de(clave: str, formato: str, hay_seleccion: bool) -> list[dict]:
+    """Las unidades que admite la técnica y que este libro tiene ahora (un EPUB no tiene hojas; sin selección no hay pasaje)."""
+    admite = tecnica(clave)["unidades"]
+    salida = []
+    for c, texto in UNIDADES:
+        if c not in admite or (c == "seleccion" and not hay_seleccion) or (c == "hoja" and formato != "pdf"):
+            continue
+        salida.append({"clave": c, "texto": "Este capítulo" if (c == "seccion" and formato in ("epub", "md")) else texto})
+    return salida
+
+
+# --------------------------------------------------------------------------------------------------- las unidades
+def seccion_de_pdf(esquema: list[dict], hoja: int, hojas: int) -> tuple[int, int, str]:
+    """La sección del índice del PDF que contiene la hoja: (desde, hasta, título). Se toma la entrada más honda que la
+    contiene; sin índice, la hoja sola."""
+    mejor = None
+    for i, e in enumerate(esquema):
+        if e["hoja"] > hoja:
+            continue
+        siguiente = next((x["hoja"] for x in esquema[i + 1:] if x["nivel"] <= e["nivel"]), hojas + 1)
+        if hoja < siguiente and (mejor is None or e["nivel"] >= mejor[3]):
+            mejor = (e["hoja"], max(e["hoja"], siguiente - 1), e["titulo"], e["nivel"])
+    if not mejor:
+        return hoja, hoja, ""
+    return mejor[0], min(mejor[1], hojas), mejor[2]
+
+
+def parrafos(texto: str) -> list[str]:
+    """Los párrafos de un texto: los bloques del motor de flujo o las líneas en blanco del PDF; si el PDF no deja
+    líneas en blanco, se cortan donde una línea termina en punto y la siguiente empieza en mayúscula."""
+    texto = texto.replace(" ", "\n").replace("\r", "")
+    if "\n\n" in texto.strip():
+        bloques = re.split(r"\n\s*\n", texto)
+    else:
+        bloques, actual = [], []
+        for linea in texto.split("\n"):
+            actual.append(linea)
+            if re.search(r"[.:?!»”)]\s*$", linea) and len(" ".join(actual)) > 200:
+                bloques.append(" ".join(actual))
+                actual = []
+        if actual:
+            bloques.append(" ".join(actual))
+    salida = []
+    for b in bloques:
+        b = re.sub(r"-\n(?=\w)", "", b)
+        b = " ".join(b.split())
+        if b:
+            salida.append(b)
+    return salida
+
+
+def con_parrafos(texto: str, lugar: str = "") -> str:
+    """El texto con cada párrafo numerado («[p. 45 ¶2] …»), para que la IA y quien lee se refieran a lo mismo."""
+    pref = f"{lugar} " if lugar else ""
+    return "\n".join(f"[{pref}¶{i}] {p}" for i, p in enumerate(parrafos(texto), start=1))
+
+
+def recortar(partes: list[str], limite: int = LIMITE) -> tuple[str, str]:
+    """Las partes (una por hoja o por bloque) hasta el límite; (texto, nota de lo que quedó fuera)."""
+    dentro, total = [], 0
+    for i, p in enumerate(partes):
+        if total + len(p) > limite and dentro:
+            return "\n\n".join(dentro), f"[Recortado: faltan {len(partes) - i} de {len(partes)} partes. Pida la siguiente parte cuando termine esta.]"
+        dentro.append(p)
+        total += len(p)
+    return "\n\n".join(dentro), ""
+
+
+# ------------------------------------------------------------------------------------------------------ el paquete
+def paquete(*, tecnica_clave: str, perfil_clave: str, obra: dict, unidad: dict, texto: str, glosas: list[dict] | None = None,
+            escrito_por_quien_lee: str = "", pasada: str = "", sesiones_previas: list[dict] | None = None) -> str:
+    """La entrada que acompaña al prompt. `obra`: titulo, autores, clave, formato, calibre_id. `unidad`: clave, nombre
+    (p. ej. «cap. 3, El mercado») y lugar (p. ej. «pp. 45-60»)."""
+    t, pf = tecnica(tecnica_clave), perfil(perfil_clave)
+    lineas = [f"Técnica: {t['titulo']} ({dict(MOMENTOS)[t['momento']].lower()})",
+              f"Obra: {obra.get('titulo') or 'sin título'}" + (f" — {obra['autores']}" if obra.get("autores") else ""),
+              f"Clave para citar: {obra.get('clave') or 'sin clave'}",
+              f"Tipo de documento: {pf['titulo'] if pf['clave'] else 'por reconocer'}",
+              f"Unidad: {unidad.get('nombre') or unidad.get('clave')}" + (f" ({unidad['lugar']})" if unidad.get("lugar") else "")]
+    if pasada:
+        lineas.append(f"Pasada en curso: {pasada}")
+    previas = [s for s in (sesiones_previas or []) if s.get("tecnica")][-5:]
+    if previas:
+        lineas.append("Sesiones guiadas anteriores de esta obra: "
+                      + "; ".join(f"{tecnica(s['tecnica'])['titulo']} ({s.get('lugar') or s.get('unidad')}, {s.get('fecha', '')[:10]})"
+                                  for s in previas if any(s["tecnica"] == c for c, *_r in TECNICAS)))
+    lineas.append(f"Lo que pide la técnica a quien lee: {t['pide']}.")
+    lineas += ["", "Lo que escribe quien lee (sin mirar el texto, antes de pedir nada):",
+               escrito_por_quien_lee.strip() or "(aún nada: pídeselo antes de explicar o corregir)"]
+    marcas = [g for g in (glosas or []) if g.get("texto")]
+    if marcas:
+        lineas += ["", "Lo que quien lee ya marcó en esta parte (intención, pasaje, lugar, nota):"]
+        for g in marcas[:60]:
+            lugar = f"p. {g['pagina']}" if g.get("pagina") else (g.get("capitulo") or "")
+            nota = f" — nota: {g['nota']}" if g.get("nota") else ""
+            lineas.append(f"- [{g.get('intencion') or 'marca'}] «{' '.join(g['texto'].split())[:400]}» ({lugar}){nota}")
+    lineas += ["", "El texto de la unidad (cada parte con su lugar; cita siempre ese lugar):", texto.strip() or "(sin texto: un PDF escaneado sin capa de texto)"]
+    return "\n".join(lineas)
+
+
+def _repo_prompts() -> Path | None:
+    if os.environ.get("PROMPTS_DIR"):
+        return Path(os.environ["PROMPTS_DIR"])
+    env = entorno.core_env()
+    ruta = getattr(env, "PROMPTS_DIR", None) if env else None
+    return Path(ruta) if ruta else None
+
+
+def _limpio(archivo: Path, repo: Path) -> str:
+    texto = archivo.read_text(encoding="utf-8")
+    try:                                          # la limpieza única de los prompts para una IA que no ve nada nuestro
+        if str(repo / "scripts") not in sys.path:
+            sys.path.insert(0, str(repo / "scripts"))
+        import para_ia_externa  # noqa: E402
+
+        return para_ia_externa.para_ia_externa(texto, repo, anexos=False).strip()
+    except Exception:                             # sin el limpiador, el prompt sin su frontmatter
+        return re.sub(r"\A---\n.*?\n---\n?", "", texto, flags=re.S).strip()
+
+
+def prompt(tecnica_clave: str, perfil_clave: str, entrada: str) -> dict:
+    """{prompt, fuente, perfil}: el prompt de la técnica, el del perfil (si lo hay) y la entrada, listo para pegar."""
+    t, pf = tecnica(tecnica_clave), perfil(perfil_clave)
+    repo = _repo_prompts()
+    cuerpo = fuente = fuente_perfil = ""
+    if repo:
+        archivo = repo / CARPETA / f"{t['archivo']}.md"
+        if archivo.is_file():
+            cuerpo, fuente = _limpio(archivo, repo), f"{CARPETA}/{archivo.name}"
+    if not cuerpo:
+        cuerpo = FALLA_PROMPT.format(titulo=t["titulo"])
+    partes = [cuerpo]
+    if pf["archivo"] and repo:
+        archivo = repo / CARPETA / f"{pf['archivo']}.md"
+        if archivo.is_file():
+            fuente_perfil = f"{CARPETA}/{archivo.name}"
+            partes.append(f"\n\n---\n\nPerfil del documento que se lee ({pf['titulo']}): aplícalo a la técnica de arriba; si discrepan "
+                          f"en cómo se lee este tipo de documento, manda el perfil; en qué entregar, manda la técnica.\n\n{_limpio(archivo, repo)}")
+    partes.append(f"\n\n<entrada>\n{entrada}\n</entrada>\n")
+    return {"prompt": "".join(partes), "fuente": fuente, "perfil": fuente_perfil}
+
+
+# ------------------------------------------------------------------------------------------------------- sesiones
+def ahora() -> str:
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+class Sesiones:
+    """Las sesiones guiadas de un libro, en su diario (`diario.estudio["guia"]`): el perfil elegido y cada sesión."""
+
+    def __init__(self, diario):
+        self.diario = diario
+        g = diario.estudio.setdefault("guia", {})
+        g.setdefault("perfil", None)
+        g.setdefault("sesiones", [])
+        g.setdefault("borrador", {})
+
+    @property
+    def datos(self) -> dict:
+        return self.diario.estudio["guia"]
+
+    @property
+    def perfil(self) -> str | None:
+        return self.datos.get("perfil")
+
+    def fijar_perfil(self, clave: str) -> None:
+        if clave not in [c for c, *_r in PERFILES]:
+            raise ValueError(f"perfil desconocido: {clave}")
+        self.datos["perfil"] = clave
+        self.diario.guardar()
+
+    def borrador(self, tecnica_clave: str) -> str:
+        return self.datos["borrador"].get(tecnica_clave, "")
+
+    def fijar_borrador(self, tecnica_clave: str, texto: str) -> None:
+        if self.datos["borrador"].get(tecnica_clave, "") != texto:
+            self.datos["borrador"][tecnica_clave] = texto
+            self.diario.guardar()
+
+    @property
+    def lista(self) -> list[dict]:
+        return list(self.datos["sesiones"])
+
+    def guardar(self, *, tecnica_clave: str, perfil_clave: str, unidad: str, lugar: str, propio: str, respuesta: str = "",
+                fuente: str = "") -> dict:
+        """Una sesión: lo escrito por quien lee (propio) y, si la hubo, la respuesta de la IA (origen llm, sin cotejar)."""
+        tecnica(tecnica_clave)
+        if not (propio.strip() or respuesta.strip()):
+            raise ValueError("No hay nada que guardar: escriba lo suyo o pegue lo de la IA.")
+        s = {"id": f"g{len(self.datos['sesiones']) + 1}-{datetime.now().strftime('%Y%m%d%H%M%S')}", "fecha": ahora(),
+             "tecnica": tecnica_clave, "perfil": perfil_clave, "unidad": unidad, "lugar": lugar, "propio": propio.strip(),
+             "respuesta": respuesta.strip(), "fuente": fuente}
+        if respuesta.strip():
+            s["origen_respuesta"] = {"autor": "llm", "herramienta": "Un chat de IA externo, con el prompt de la lectura guiada de Ñawinchay",
+                                     "verificacion": "pendiente"}
+        self.datos["sesiones"].append(s)
+        del self.datos["sesiones"][:-MAX_SESIONES]
+        self.datos["borrador"].pop(tecnica_clave, None)
+        self.diario.guardar()
+        return s
+
+    def quitar(self, id_: str) -> bool:
+        antes = len(self.datos["sesiones"])
+        self.datos["sesiones"] = [s for s in self.datos["sesiones"] if s["id"] != id_]
+        if len(self.datos["sesiones"]) != antes:
+            self.diario.guardar()
+            return True
+        return False

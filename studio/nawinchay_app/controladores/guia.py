@@ -1,0 +1,297 @@
+"""controladores/guia.py — el panel «Guía» del libro abierto: la lectura guiada por prompt (la lógica, en `guia.py`).
+
+Se elige la técnica (antes, mientras y después de leer, y el cierre), el tipo de documento y la unidad (el pasaje
+seleccionado, la hoja, la sección o el capítulo, la obra por su estructura); quien lee escribe primero lo suyo (lo que
+sabe, su intento, su resumen: la recuperación antes que la explicación) y «Copiar el prompt» deja en el portapapeles
+el prompt del repo de prompts con su perfil y la unidad con sus lugares. «Pegar lo de la IA» trae la respuesta, que se
+guarda con lo suyo en el diario como sesión, marcada `origen: llm` y por cotejar. «Lo que sigue» lleva al paso del
+flujo que la técnica alimenta (glosas, pasadas, obra, repaso). Nada de esto escribe en la base de lectura.
+"""
+
+from __future__ import annotations
+
+from gui_comun.qt import Property, QObject, Signal, Slot
+from PySide6.QtGui import QGuiApplication
+
+from nawinchay_app import fichado
+from nawinchay_app import guia as gu
+
+COMIENZO_OBRA = 12_000            # caracteres del comienzo de la obra que acompañan al índice
+
+
+class Guia(QObject):
+    cambiado = Signal()
+    sesionesCambiadas = Signal()
+    aviso = Signal(str, str)
+    irAPanel = Signal(str)
+
+    def __init__(self, lector, estudio=None, parent=None):
+        super().__init__(parent)
+        self.lector = lector
+        self.estudio = estudio
+        self._sesiones: gu.Sesiones | None = None
+        self._tecnica = "antes"
+        self._unidad = "obra"
+        self._respuesta = ""
+        self._ultima_fuente = ""
+        lector.cambiado.connect(self._libro_cambiado)
+        lector.seleccionCambiada.connect(self._ajustar_unidad)
+
+    # ------------------------------------------------------------------------------------------------ el libro
+    def _libro_cambiado(self) -> None:
+        d = self.lector._diario
+        self._sesiones = gu.Sesiones(d) if d else None
+        self._respuesta = ""
+        self._ajustar_unidad()
+        self.cambiado.emit()
+        self.sesionesCambiadas.emit()
+
+    def _ajustar_unidad(self) -> None:
+        disponibles = [u["clave"] for u in self.unidades]
+        antes = self._unidad
+        if self.lector.haySeleccion and "seleccion" in disponibles and self._tecnica in ("parrafo", "conceptos", "explicar", "fichar"):
+            self._unidad = "seleccion"
+        elif self._unidad not in disponibles:
+            self._unidad = disponibles[0] if disponibles else ""
+        if antes != self._unidad:
+            self.cambiado.emit()
+
+    # ---------------------------------------------------------------------------------------------- propiedades
+    @Property("QVariantList", constant=True)
+    def tecnicas(self):
+        return gu.catalogo()
+
+    @Property("QVariantList", constant=True)
+    def perfiles(self):
+        return [{"clave": c, "titulo": t} for c, t, *_r in gu.PERFILES]
+
+    @Property(str, notify=cambiado)
+    def tecnica(self):
+        return self._tecnica
+
+    @Property("QVariantMap", notify=cambiado)
+    def tecnicaDatos(self):
+        return gu.tecnica(self._tecnica)
+
+    @Property(str, notify=cambiado)
+    def perfil(self):
+        if not self._sesiones:
+            return ""
+        if self._sesiones.perfil is None:
+            lb = self.lector._libro
+            return gu.sugerir_perfil(lb.titulo if lb else "", self.lector.formato, self.lector.hojas)
+        return self._sesiones.perfil
+
+    @Property(int, notify=cambiado)
+    def indicePerfil(self):
+        return [c for c, *_r in gu.PERFILES].index(self.perfil) if self.perfil in [c for c, *_r in gu.PERFILES] else 0
+
+    @Property(bool, notify=cambiado)
+    def perfilSugerido(self):
+        return bool(self._sesiones and self._sesiones.perfil is None and self.perfil)
+
+    @Property("QVariantList", notify=cambiado)
+    def unidades(self):
+        if not self.lector.abierto:
+            return []
+        return gu.unidades_de(self._tecnica, self.lector.formato, self.lector.haySeleccion)
+
+    @Property(str, notify=cambiado)
+    def unidad(self):
+        return self._unidad
+
+    @Property(int, notify=cambiado)
+    def indiceUnidad(self):
+        claves = [u["clave"] for u in self.unidades]
+        return claves.index(self._unidad) if self._unidad in claves else 0
+
+    @Property(str, notify=cambiado)
+    def propio(self):
+        return self._sesiones.borrador(self._tecnica) if self._sesiones else ""
+
+    @Property(str, notify=cambiado)
+    def respuesta(self):
+        return self._respuesta
+
+    @Property("QVariantList", notify=sesionesCambiadas)
+    def sesiones(self):
+        if not self._sesiones:
+            return []
+        nombres = {c: t for c, _m, t, *_r in gu.TECNICAS}
+        salida = []
+        for s in reversed(self._sesiones.lista):
+            salida.append({"id": s["id"], "titulo": nombres.get(s["tecnica"], s["tecnica"]), "lugar": s.get("lugar") or "",
+                           "fecha": s.get("fecha", "")[:16].replace("T", " "), "propio": s.get("propio", ""),
+                           "respuesta": s.get("respuesta", ""), "ia": bool(s.get("respuesta"))})
+        return salida
+
+    # ---------------------------------------------------------------------------------------------- elegir
+    @Slot(str)
+    def elegirTecnica(self, clave: str) -> None:
+        if clave != self._tecnica and clave in [c for c, *_r in gu.TECNICAS]:
+            self._tecnica = clave
+            self._respuesta = ""
+            self._unidad = ""
+            self._ajustar_unidad()
+            self.cambiado.emit()
+
+    @Slot(str)
+    def elegirPerfil(self, clave: str) -> None:
+        if self._sesiones and clave != self._sesiones.perfil:
+            self._sesiones.fijar_perfil(clave)
+            self.cambiado.emit()
+
+    @Slot(str)
+    def elegirUnidad(self, clave: str) -> None:
+        if clave != self._unidad and clave in [u["clave"] for u in self.unidades]:
+            self._unidad = clave
+            self.cambiado.emit()
+
+    @Slot(str)
+    def fijarPropio(self, texto: str) -> None:
+        if self._sesiones:
+            self._sesiones.fijar_borrador(self._tecnica, texto)
+
+    # ---------------------------------------------------------------------------------------------- la unidad
+    def _obra(self) -> dict:
+        lb = self.lector._libro
+        clave = fichado.clave_bibtex(lb.calibre_id) if lb and lb.calibre_id is not None else ""
+        return {"titulo": lb.titulo if lb else "", "autores": lb.autores if lb else "", "clave": clave,
+                "formato": self.lector.formato, "calibre_id": lb.calibre_id if lb else None}
+
+    def _etiqueta(self, hoja: int) -> str:
+        return self.lector._pdf.etiqueta(hoja)
+
+    def armar_unidad(self) -> tuple[dict, str, list[dict]]:
+        """(unidad, texto con sus lugares, glosas de esa parte) para la unidad elegida."""
+        lr = self.lector
+        todas = lr._glosas
+        u = self._unidad
+        if u == "seleccion" and lr.haySeleccion:
+            sel = lr._sel
+            if lr._pdf:
+                lugar = f"p. {self._etiqueta(int(sel['hoja']))}"
+                glosas = [g for g in todas if g.get("hoja") == int(sel["hoja"])]
+            else:
+                lugar = lr.tituloCapitulo or f"cap. {lr.capitulo}"
+                glosas = [g for g in todas if lr._capitulo_de(g) == lr.capitulo]
+            return {"clave": u, "nombre": "el pasaje seleccionado", "lugar": lugar}, gu.con_parrafos(sel["texto"], lugar), glosas
+        if u == "hoja" and lr._pdf:
+            lugar = f"p. {self._etiqueta(lr.hoja)}"
+            return ({"clave": u, "nombre": f"la hoja {lr.hoja}", "lugar": lugar}, gu.con_parrafos(lr._pdf.texto(lr.hoja), lugar),
+                    [g for g in todas if g.get("hoja") == lr.hoja])
+        if u == "seccion":
+            if lr._pdf:
+                lr.indice                                            # carga el esquema si aún no
+                desde, hasta, titulo = gu.seccion_de_pdf(lr._esquema or [], lr.hoja, lr.hojas)
+                partes = [gu.con_parrafos(lr._pdf.texto(h), f"p. {self._etiqueta(h)}") for h in range(desde, hasta + 1)]
+                texto, nota = gu.recortar(partes)
+                lugar = f"pp. {self._etiqueta(desde)}-{self._etiqueta(hasta)}" if hasta > desde else f"p. {self._etiqueta(desde)}"
+                glosas = [g for g in todas if g.get("hoja") is not None and desde <= g["hoja"] <= hasta]
+                return {"clave": u, "nombre": titulo or "la sección", "lugar": lugar}, (texto + ("\n\n" + nota if nota else "")), glosas
+            n = lr.capitulo
+            lugar = f"cap. {n}"
+            lineas = gu.con_parrafos(lr._mapa_de(n).texto, lugar).split("\n")
+            texto, nota = gu.recortar(lineas)
+            return ({"clave": u, "nombre": lr.tituloCapitulo or f"capítulo {n}", "lugar": lugar}, texto + ("\n\n" + nota if nota else ""),
+                    [g for g in todas if lr._capitulo_de(g) == n])
+        # la obra: su índice y su comienzo
+        indice = [f"{'  ' * (e.get('nivel', 1) - 1)}- {e['titulo']}" + (f" (p. {e['pagina']})" if e.get("pagina") else "")
+                  for e in lr.indice if e.get("seccion") != "Hojas"][:300]
+        comienzo, total = [], 0
+        if lr._pdf:
+            for h in range(1, lr.hojas + 1):
+                t = lr._pdf.texto(h)
+                if t.strip():
+                    comienzo.append(gu.con_parrafos(t, f"p. {self._etiqueta(h)}"))
+                    total += len(t)
+                if total > COMIENZO_OBRA:
+                    break
+        elif lr._epub:
+            for c in lr._epub.capitulos:
+                t = lr._mapa_de(c.indice).texto
+                if t.strip():
+                    comienzo.append(gu.con_parrafos(t[:COMIENZO_OBRA - total], f"cap. {c.indice}"))
+                    total += len(t)
+                if total > COMIENZO_OBRA:
+                    break
+        texto = ("Índice:\n" + ("\n".join(indice) if indice else "(la obra no trae índice)")
+                 + "\n\nEl comienzo de la obra (para el vistazo: no es la obra entera):\n" + "\n\n".join(comienzo))
+        return {"clave": "obra", "nombre": "la obra por su estructura", "lugar": "índice y comienzo"}, texto, todas
+
+    # ------------------------------------------------------------------------------------------- copiar y pegar
+    def texto_prompt(self) -> dict:
+        unidad, texto, glosas = self.armar_unidad()
+        pasada = self.estudio.textoCurso if self.estudio else ""
+        entrada = gu.paquete(tecnica_clave=self._tecnica, perfil_clave=self.perfil, obra=self._obra(), unidad=unidad, texto=texto,
+                             glosas=glosas, escrito_por_quien_lee=self.propio, pasada=pasada,
+                             sesiones_previas=self._sesiones.lista if self._sesiones else [])
+        r = gu.prompt(self._tecnica, self.perfil, entrada)
+        r["unidad"] = unidad
+        return r
+
+    @Slot()
+    def copiarPrompt(self) -> None:
+        if not self.lector.abierto or not self._unidad:
+            self.aviso.emit("Abra un libro y elija la unidad que va a leer.", "pista")
+            return
+        r = self.texto_prompt()
+        self._ultima_fuente = r["fuente"]
+        QGuiApplication.clipboard().setText(r["prompt"])
+        t = gu.tecnica(self._tecnica)
+        falta = "" if self.propio.strip() or self._tecnica in ("sesion", "fichar") else " Escriba antes lo suyo: la IA se lo pedirá primero."
+        sin_repo = "" if r["fuente"] else " (sin el repo de prompts: va la versión breve)"
+        self.aviso.emit(f"Prompt copiado: «{t['titulo']}» sobre {r['unidad']['nombre']}{sin_repo}. Péguelo en la IA.{falta}", "pista")
+
+    @Slot()
+    def pegarDeLaIa(self) -> None:
+        texto = (QGuiApplication.clipboard().text() or "").strip()
+        if not texto:
+            self.aviso.emit("El portapapeles está vacío.", "pista")
+            return
+        if "<entrada>" in texto:
+            self.aviso.emit("Eso es el prompt, no la respuesta: copie lo que devolvió la IA.", "aviso")
+            return
+        self._respuesta = texto
+        self.cambiado.emit()
+        self.aviso.emit("Lo propuso la IA: cotéjelo con las páginas que cita antes de usarlo; no reemplaza su lectura.", "aviso")
+
+    @Slot()
+    def descartarRespuesta(self) -> None:
+        self._respuesta = ""
+        self.cambiado.emit()
+
+    @Slot(str)
+    def guardarSesion(self, propio: str) -> None:
+        if not self._sesiones:
+            return
+        unidad = next((u["texto"] for u in self.unidades if u["clave"] == self._unidad), self._unidad)
+        lugar = self.lector.lugar if self._unidad in ("hoja", "seleccion") else unidad
+        if self._unidad == "seccion" and self.lector._pdf:
+            desde, hasta, titulo = gu.seccion_de_pdf(self.lector._esquema or [], self.lector.hoja, self.lector.hojas)
+            lugar = f"{titulo + ', ' if titulo else ''}pp. {self._etiqueta(desde)}-{self._etiqueta(hasta)}"
+        elif self._unidad == "seccion":
+            lugar = self.lector.tituloCapitulo or f"cap. {self.lector.capitulo}"
+        try:
+            self._sesiones.guardar(tecnica_clave=self._tecnica, perfil_clave=self.perfil, unidad=self._unidad, lugar=lugar,
+                                   propio=propio, respuesta=self._respuesta, fuente=self._ultima_fuente)
+        except ValueError as e:
+            self.aviso.emit(str(e), "pista")
+            return
+        self._respuesta = ""
+        self.cambiado.emit()
+        self.sesionesCambiadas.emit()
+        self.aviso.emit("Sesión guardada en el diario del libro. " + gu.tecnica(self._tecnica)["sigue"], "positivo")
+
+    @Slot(str)
+    def quitarSesion(self, id_: str) -> None:
+        if self._sesiones and self._sesiones.quitar(id_):
+            self.sesionesCambiadas.emit()
+
+    @Slot()
+    def seguir(self) -> None:
+        panel = gu.tecnica(self._tecnica)["panel"]
+        if panel == "pasadas" and self.estudio and not self.estudio.hayCurso:
+            self.estudio.empezar(1)
+        if panel:
+            self.irAPanel.emit(panel)

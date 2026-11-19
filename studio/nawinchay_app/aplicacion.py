@@ -25,6 +25,7 @@ from nawinchay_app.controladores.diccionario import Definidor
 from nawinchay_app.controladores.estadisticas import Estadisticas
 from nawinchay_app.controladores.estudio import Estudio
 from nawinchay_app.controladores.fichador import Fichador
+from nawinchay_app.controladores.guia import Guia
 from nawinchay_app.controladores.lector import Lector
 
 APP_DIR = Path(__file__).resolve().parent
@@ -40,7 +41,7 @@ DESCRIPCION = ("El lector del ecosistema: PDF y EPUB con las anotaciones de todo
                "la fuente única de subrayados, notas, progreso y horas, y desde ella vuelve a los demás lectores.")
 ACENTO = "teal"                            # el icono del lanzador: la única marca del studio
 VISTAS = (("biblioteca", "Biblioteca", "folder-library"), ("lectura", "Lectura", "document-preview"))
-PANELES = (("glosas", "Glosas"), ("pasadas", "Pasadas"), ("obra", "Obra"), ("repaso", "Repaso"), ("lectura", "Lectura"))
+PANELES = (("glosas", "Glosas"), ("pasadas", "Pasadas"), ("obra", "Obra"), ("repaso", "Repaso"), ("lectura", "Lectura"), ("guia", "Guía"))
 
 
 def datos_lanzador() -> dict:
@@ -132,6 +133,7 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
     fichador = Fichador(lector, tareas)
     estudio = Estudio(lector)
     estadisticas = Estadisticas(lector)
+    guia = Guia(lector, estudio)
     definidor = Definidor(lector)
     acciones = Acciones()
     acciones.estandar(NOMBRE, paneles=False)
@@ -224,6 +226,12 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
                        descripcion="Escribe lo anotado aquí en la base de lectura, tras el respaldo verificado de la puerta")
     acciones.registrar("base.releer", "&Releer la base", "view-refresh", "F6", "Lectura", habilitada=False, al_disparar=lambda *_: lector.releerBase(),
                        descripcion="Vuelve a leer las glosas y el progreso de todos los lectores")
+    acciones.registrar("guia.copiar", "Copiar el prompt de la &guía", "edit-copy", "Ctrl+Alt+G", "Lectura", habilitada=False,
+                       al_disparar=lambda *_: guia.copiarPrompt(),
+                       descripcion="La técnica de lectura guiada elegida en el panel Guía, con la unidad y lo escrito por usted")
+    acciones.registrar("guia.pegar", "&Pegar la respuesta de la IA en la guía", "edit-paste", None, "Lectura", habilitada=False,
+                       al_disparar=lambda *_: guia.pegarDeLaIa(),
+                       descripcion="Queda con su sesión en el diario del libro, marcada como de la IA y por cotejar")
     acciones.registrar("base.auto", "Volcar &solo (15 s después de anotar)", "chronometer", None, "Lectura", marcable=True,
                        marcada=lector.volcarSolo, al_disparar=lambda *_: lector.fijarVolcarSolo(not lector.volcarSolo))
 
@@ -232,7 +240,7 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
         ("&Ver", [f"ver.{n}" for n, *_r in VISTAS] + ["|"] + [f"ver.panel.{n}" for n, _t in PANELES] + ["ver.solo_hoja", "|", "ver.letra_mas", "ver.letra_menos", "|", "ventana.pantalla_completa"]),
         ("&Ir", ["ir.siguiente", "ir.anterior", "ir.hoja", "|", "ir.buscar"]),
         ("A&notar", ["anotar.resaltar", "|"] + [f"anotar.{c}" for c, *_r in INTENCIONES] + ["|", "anotar.nota", "anotar.fichar", "anotar.definir", "anotar.copiar"]),
-        ("&Lectura", ["base.simular", "base.volcar", "base.releer", "|", "base.auto"]),
+        ("&Lectura", ["base.simular", "base.volcar", "base.releer", "|", "base.auto", "|", "guia.copiar", "guia.pegar"]),
         ("&Herramientas", ["ventana.paleta"]),
         ("A&justes", ["app.ajustes"]),
         ("Ay&uda", ["app.acerca"]),
@@ -252,6 +260,8 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
         for nombre in ("archivo.cerrar", "archivo.carpeta", "ir.siguiente", "ir.anterior", "ir.hoja", "ir.buscar", "base.simular", "base.releer"):
             acciones.habilitar(nombre, abierto)
         acciones.habilitar("archivo.okular", abierto and lector.formato == "pdf")
+        acciones.habilitar("guia.copiar", abierto)
+        acciones.habilitar("guia.pegar", abierto)
         acciones.habilitar("base.volcar", abierto and lector.pendiente)
         for c, *_r in INTENCIONES:
             acciones.habilitar(f"anotar.{c}", lector.haySeleccion)
@@ -282,12 +292,14 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
     biblioteca.aviso.connect(espacio.aviso)
     fichador.aviso.connect(espacio.aviso)
     estudio.aviso.connect(espacio.aviso)
+    guia.aviso.connect(espacio.aviso)
+    guia.irAPanel.connect(lambda n: (espacio.fijarPanel(n), espacio.pedir.emit("panel", {})))
     biblioteca.recargar()
     disponibilidad()
     resumen()
 
     piezas = dict(consola=consola, tareas=tareas, espacio=espacio, biblioteca=biblioteca, lector=lector, fichador=fichador,
-                  estudio=estudio, estadisticas=estadisticas, definidor=definidor, acciones=acciones)
+                  estudio=estudio, guia=guia, estadisticas=estadisticas, definidor=definidor, acciones=acciones)
     for nombre, objeto in piezas.items():
         app.exponer(nombre, objeto)
     app.exponer("descripcionStudio", DESCRIPCION)

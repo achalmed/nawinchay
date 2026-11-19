@@ -1,5 +1,6 @@
 // PanelLateral.qml — el margen con sus pestañas: Glosas (lo anotado por todos los lectores), Pasadas (C3.4), Obra (la
-// ficha de obra, C3.1), Repaso (Leitner, C3.2) y Lectura (las horas de todos los lectores). Ctrl+Alt+1 a Ctrl+Alt+5.
+// ficha de obra, C3.1), Repaso (Leitner, C3.2), Lectura (las horas de todos los lectores) y Guía (la lectura guiada por prompt).
+// Ctrl+Alt+1 a Ctrl+Alt+6.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
@@ -36,5 +37,6 @@ ColumnLayout {
         PanelObra {}
         PanelRepaso {}
         PanelEstadisticas {}
+        PanelGuia {}
     }
 }
