@@ -187,6 +187,10 @@ tipo de documento, con sustento científico y dentro del flujo de conocimiento.
   «[cap. 3 ¶7]» (EPUB y Markdown), para que toda afirmación de la IA se pueda cotejar y la persona encuentre el pasaje.
   Los párrafos del PDF salen de las líneas en blanco o, si no hay, del punto final seguido de una línea larga. Una
   unidad pasa de 40 000 caracteres solo recortada, con la nota de lo que falta.
+- **Probado con obras reales** (prompts, `docs/historial/pruebas/2026-11-19-lectura-guiada/`): un PDF sin `/PageLabels`
+  se rotula «hoja N», nunca «p. N» (la página impresa de Dunlosky era la 14, no la 3); el guion blando de QtPdf (U+FFFE)
+  se quita; en una norma, cada línea que empieza con «Artículo N» abre párrafo (los numerales de un mismo artículo
+  siguen juntos).
 - **La sección de un PDF** es la entrada más honda del índice que contiene la hoja, hasta la siguiente del mismo nivel o
   más alto; sin índice, la hoja.
 - **Lo de la IA no entra solo a ningún lado**: la sesión (técnica, perfil, unidad, lugar, lo propio, la respuesta con

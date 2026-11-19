@@ -52,6 +52,9 @@ def test_seccion_del_indice_del_pdf():
 def test_parrafos_numerados_con_su_lugar():
     texto = "Primer párrafo con una idea.\n\nSegundo párrafo, con su ejem-\nplo partido.\n"
     assert gu.con_parrafos(texto, "p. 45") == "[p. 45 ¶1] Primer párrafo con una idea.\n[p. 45 ¶2] Segundo párrafo, con su ejemplo partido."
+    assert gu.parrafos("Un estudiante dem￾\nostró que el apren­\ndizaje rinde.") == ["Un estudiante demostró que el aprendizaje rinde."]
+    ley = "Artículo 1.- OBJETO La ley regula\nla publicación.\nArtículo 2.- ÁMBITO Se aplica a todas\nlas entidades.\n"
+    assert [p[:11] for p in gu.parrafos(ley)] == ["Artículo 1.", "Artículo 2."]         # cada artículo abre párrafo
     largo = ("Una línea larga que sigue " * 10).strip() + ".\nOtra línea que empieza y termina.\n"
     assert len(gu.parrafos(largo)) == 2 or len(gu.parrafos(largo)) == 1
     texto, nota = gu.recortar(["a" * 30, "b" * 30, "c" * 30], limite=70)

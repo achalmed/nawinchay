@@ -32,6 +32,7 @@ from nawinchay_app import entorno
 CARPETA = "15 lectura guiada"
 LIMITE = 40_000                 # caracteres de la unidad que viajan (≈ 10 000 palabras); lo demás se pide por partes
 MAX_SESIONES = 200
+ARTICULO = re.compile(r"^\s*(?:Art[íi]culo|ART[ÍI]CULO|Art\.)\s+\d")   # el comienzo de un artículo de una norma
 
 MOMENTOS = (("antes", "Antes de leer"), ("durante", "Mientras lee"), ("despues", "Después de leer"), ("cierre", "Al cerrar la obra"))
 UNIDADES = (("seleccion", "El pasaje seleccionado"), ("hoja", "Esta hoja"), ("seccion", "Esta sección o capítulo"),
@@ -147,11 +148,15 @@ def parrafos(texto: str) -> list[str]:
     """Los párrafos de un texto: los bloques del motor de flujo o las líneas en blanco del PDF; si el PDF no deja
     líneas en blanco, se cortan donde una línea termina en punto y la siguiente empieza en mayúscula."""
     texto = texto.replace(" ", "\n").replace("\r", "")
+    texto = re.sub(r"[­￾]\s*", "", texto)          # el guion blando de corte de línea (QtPdf lo da como U+FFFE)
     if "\n\n" in texto.strip():
         bloques = re.split(r"\n\s*\n", texto)
     else:
         bloques, actual = [], []
         for linea in texto.split("\n"):
+            if ARTICULO.match(linea) and "".join(actual).strip():      # en una norma, cada artículo abre párrafo
+                bloques.append(" ".join(actual))
+                actual = []
             actual.append(linea)
             if re.search(r"[.:?!»”)]\s*$", linea) and len(" ".join(actual)) > 200:
                 bloques.append(" ".join(actual))

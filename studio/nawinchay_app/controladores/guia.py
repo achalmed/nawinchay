@@ -34,6 +34,7 @@ class Guia(QObject):
         self._unidad = "obra"
         self._respuesta = ""
         self._ultima_fuente = ""
+        self._con_etiquetas: bool | None = None
         lector.cambiado.connect(self._libro_cambiado)
         lector.seleccionCambiada.connect(self._ajustar_unidad)
 
@@ -41,6 +42,7 @@ class Guia(QObject):
     def _libro_cambiado(self) -> None:
         d = self.lector._diario
         self._sesiones = gu.Sesiones(d) if d else None
+        self._con_etiquetas = None
         self._respuesta = ""
         self._ajustar_unidad()
         self.cambiado.emit()
@@ -162,6 +164,20 @@ class Guia(QObject):
     def _etiqueta(self, hoja: int) -> str:
         return self.lector._pdf.etiqueta(hoja)
 
+    def _lugar(self, hoja: int) -> str:
+        """El lugar de una hoja como se cita: su página impresa («p. 47») o, si el PDF no las trae, «hoja 3» (para que
+        nadie cite como página lo que es el número de hoja del archivo)."""
+        if self._con_etiquetas is None:
+            self._con_etiquetas = self.lector._pdf.tiene_etiquetas()
+        return f"p. {self._etiqueta(hoja)}" if self._con_etiquetas else f"hoja {hoja}"
+
+    def _rango(self, desde: int, hasta: int) -> str:
+        if desde == hasta:
+            return self._lugar(desde)
+        if self._con_etiquetas:
+            return f"pp. {self._etiqueta(desde)}-{self._etiqueta(hasta)}"
+        return f"hojas {desde}-{hasta}"
+
     def armar_unidad(self) -> tuple[dict, str, list[dict]]:
         """(unidad, texto con sus lugares, glosas de esa parte) para la unidad elegida."""
         lr = self.lector
@@ -170,23 +186,23 @@ class Guia(QObject):
         if u == "seleccion" and lr.haySeleccion:
             sel = lr._sel
             if lr._pdf:
-                lugar = f"p. {self._etiqueta(int(sel['hoja']))}"
+                lugar = self._lugar(int(sel["hoja"]))
                 glosas = [g for g in todas if g.get("hoja") == int(sel["hoja"])]
             else:
                 lugar = lr.tituloCapitulo or f"cap. {lr.capitulo}"
                 glosas = [g for g in todas if lr._capitulo_de(g) == lr.capitulo]
             return {"clave": u, "nombre": "el pasaje seleccionado", "lugar": lugar}, gu.con_parrafos(sel["texto"], lugar), glosas
         if u == "hoja" and lr._pdf:
-            lugar = f"p. {self._etiqueta(lr.hoja)}"
+            lugar = self._lugar(lr.hoja)
             return ({"clave": u, "nombre": f"la hoja {lr.hoja}", "lugar": lugar}, gu.con_parrafos(lr._pdf.texto(lr.hoja), lugar),
                     [g for g in todas if g.get("hoja") == lr.hoja])
         if u == "seccion":
             if lr._pdf:
                 lr.indice                                            # carga el esquema si aún no
                 desde, hasta, titulo = gu.seccion_de_pdf(lr._esquema or [], lr.hoja, lr.hojas)
-                partes = [gu.con_parrafos(lr._pdf.texto(h), f"p. {self._etiqueta(h)}") for h in range(desde, hasta + 1)]
+                partes = [gu.con_parrafos(lr._pdf.texto(h), self._lugar(h)) for h in range(desde, hasta + 1)]
                 texto, nota = gu.recortar(partes)
-                lugar = f"pp. {self._etiqueta(desde)}-{self._etiqueta(hasta)}" if hasta > desde else f"p. {self._etiqueta(desde)}"
+                lugar = self._rango(desde, hasta)
                 glosas = [g for g in todas if g.get("hoja") is not None and desde <= g["hoja"] <= hasta]
                 return {"clave": u, "nombre": titulo or "la sección", "lugar": lugar}, (texto + ("\n\n" + nota if nota else "")), glosas
             n = lr.capitulo
@@ -203,7 +219,7 @@ class Guia(QObject):
             for h in range(1, lr.hojas + 1):
                 t = lr._pdf.texto(h)
                 if t.strip():
-                    comienzo.append(gu.con_parrafos(t, f"p. {self._etiqueta(h)}"))
+                    comienzo.append(gu.con_parrafos(t, self._lugar(h)))
                     total += len(t)
                 if total > COMIENZO_OBRA:
                     break
@@ -269,7 +285,7 @@ class Guia(QObject):
         lugar = self.lector.lugar if self._unidad in ("hoja", "seleccion") else unidad
         if self._unidad == "seccion" and self.lector._pdf:
             desde, hasta, titulo = gu.seccion_de_pdf(self.lector._esquema or [], self.lector.hoja, self.lector.hojas)
-            lugar = f"{titulo + ', ' if titulo else ''}pp. {self._etiqueta(desde)}-{self._etiqueta(hasta)}"
+            lugar = f"{titulo + ', ' if titulo else ''}{self._rango(desde, hasta)}"
         elif self._unidad == "seccion":
             lugar = self.lector.tituloCapitulo or f"cap. {self.lector.capitulo}"
         try:
