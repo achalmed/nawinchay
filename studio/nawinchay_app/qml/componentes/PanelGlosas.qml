@@ -92,6 +92,14 @@ ColumnLayout {
                             Accessible.name: "Nota de la glosa"
                         }
                         QQC2.Label {
+                            visible: glosa.modelData.fichaTexto !== ""
+                            text: glosa.modelData.fichaTexto
+                            color: glosa.modelData.fichaOk ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.neutralTextColor
+                            font: Kirigami.Theme.smallFont
+                            wrapMode: Text.Wrap
+                            Layout.fillWidth: true
+                        }
+                        QQC2.Label {
                             visible: !glosa.modelData.propia && glosa.modelData.nota !== ""
                             text: glosa.modelData.nota
                             wrapMode: Text.Wrap
@@ -110,6 +118,11 @@ ColumnLayout {
                                 Accessible.name: "Intención"
                             }
                             Item { Layout.fillWidth: true }
+                            QQC2.ToolButton {
+                                text: "Fichar"
+                                icon.name: "document-new"
+                                onClicked: studio.fichador.preparar("textual", glosa.modelData.clave)
+                            }
                             QQC2.ToolButton {
                                 visible: !glosa.modelData.propia
                                 text: "Hacerla mía"

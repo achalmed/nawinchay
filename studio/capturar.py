@@ -48,6 +48,16 @@ def preparar_muestra(carpeta: Path) -> dict:
         {"origen_id": "z:1", "calibre_id": 9001, "hoja": 5, "pagina": "47", "texto": "ronda el 60 por ciento",
          "color": "#ff6666", "nota": "Cifra de ejemplo: no citar.", "creada": "2026-11-03T10:00:00Z"}])
     base.importar([koreader, zotero], aplicar=True)
+    # un escrito de muestra que ya declara el libro 9001, y el índice de la biblioteca con su clave (para fichar y citar)
+    d = carpeta / "escritura" / "reports" / "2026-11-19-informe-de-muestra"
+    (d / "fuentes" / "fichas").mkdir(parents=True, exist_ok=True)
+    (d / "proyecto.yaml").write_text("titulo: Informe de muestra sobre capital humano\ntipo: informe\n", encoding="utf-8")
+    (d / "fuentes" / "fuentes.yml").write_text("proyecto: 2026-11-19-informe-de-muestra\nfuentes:\n- calibre_id: 9001\n"
+                                               "  zotero_key: ABCD1234\n  clave_bibtex: muestra2026capital\n  uso: marco\n", encoding="utf-8")
+    indice = carpeta / "estado" / "biblioteca" / "indice.json"
+    indice.parent.mkdir(parents=True, exist_ok=True)
+    import json
+    indice.write_text(json.dumps({"libros": {"9001": {"clave": "muestra2026capital"}, "9002": {"clave": "autora2026metodos"}}}), encoding="utf-8")
     return {"pdf": pdf, "epub": epub}
 
 
@@ -57,6 +67,8 @@ def main() -> int:
     parser.add_argument("--esquema", help="archivo .colors de KDE (relanza con XDG_CONFIG_HOME temporal)")
     parser.add_argument("--libro", default="pdf", help="pdf · epub · ninguno (la biblioteca)")
     parser.add_argument("--seleccion", action="store_true", help="deja un pasaje seleccionado (la barra de anotar a la vista)")
+    parser.add_argument("--fichar", action="store_true", help="abre «Fichar…» con un pasaje, simulado")
+    parser.add_argument("--panel", default="", help="el panel lateral: glosas · pasadas · obra · repaso · lectura")
     parser.add_argument("--ancho", type=int, default=1440)
     parser.add_argument("--alto", type=int, default=900)
     args = parser.parse_args()
@@ -83,6 +95,9 @@ def main() -> int:
         env.update(XDG_CACHE_HOME=str(carpeta / "cache"), XDG_STATE_HOME=str(carpeta / "estado"),
                    LECTURA_DB=str(carpeta / "lectura" / "lectura.sqlite"), NAWINCHAY_DATOS=str(carpeta / "datos"),
                    PUERTA_RESPALDOS=str(carpeta / "respaldos"), NAWINCHAY_CAPTURA=str(carpeta),
+                   WRITING_DIR=str(carpeta / "escritura"), REPASO_DB=str(carpeta / "repaso" / "repaso.sqlite"),
+                   BIBLIOTECA=str(carpeta / "biblioteca"), QIR_BIBLIOTECA=str(carpeta / "biblioteca"),
+                   CALIBRE_DB=str(carpeta / "biblioteca" / "metadata.db"),
                    GUI_COMUN_SIN_NOTIFICACIONES="1", QT_QPA_PLATFORM=os.environ.get("QT_QPA_PLATFORM", "offscreen"))
         env.setdefault("QT_QPA_PLATFORMTHEME", "kde")
         (carpeta / "lectura").mkdir(parents=True, exist_ok=True)
@@ -141,7 +156,15 @@ def main() -> int:
                 lector.seleccionarFlujo(i, f + 40)
         if lector.abierto:
             lector.irA.emit(lector.hoja if lector.formato == "pdf" else lector.capitulo, 0.0)
-        app.capturar(args.salida, espera_ms=1500)
+        if args.panel:
+            piezas["espacio"].fijarPanel(args.panel)
+        if args.fichar and lector.abierto:
+            s = lector._pdf.buscar(5, "Se invierte mientras el valor presente de los ingresos adicionales")
+            lector._sel = dict(s, hoja=5)
+            piezas["fichador"].preparar("textual")
+            piezas["fichador"].fijar("uso", "Definir la decisión de estudiar en el marco teórico")
+            piezas["fichador"].simular()
+        app.capturar(args.salida, espera_ms=2500)
 
     QTimer.singleShot(600, listo)
     codigo = app.app.exec()

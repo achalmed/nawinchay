@@ -157,6 +157,17 @@ class Diario:
         self.guardar()
         return a
 
+    def enlazar_ficha(self, id_: str, ficha: dict) -> dict:
+        """Apunta en la anotación la ficha que salió de ella (archivo, escrito, tipo y estado del cotejo). No cambia la
+        anotación en la base: es un dato del diario."""
+        a = self.buscar(id_)
+        if a is None:
+            raise KeyError(id_)
+        fichas = [f for f in a.get("fichas") or [] if f.get("archivo") != ficha.get("archivo")]
+        a["fichas"] = fichas + [ficha]
+        self.guardar()
+        return a
+
     def quitar(self, id_: str) -> bool:
         antes = len(self.anotaciones)
         self.anotaciones = [a for a in self.anotaciones if a["id"] != id_]
@@ -219,6 +230,11 @@ class Diario:
 
 
 # ------------------------------------------------------------------------------------------------- lo que se muestra
+def _sin_volcar(a: dict, diario: Diario) -> bool:
+    """Lo propio cambiado después del último volcado (o nunca volcado)."""
+    return diario.pendiente and (not diario.volcado or (a.get("modificada") or "") >= diario.volcado)
+
+
 def glosas(diario: Diario) -> list[dict]:
     """Las anotaciones del libro de todos los orígenes (de la base, solo lectura) más lo propio aún sin volcar. Cada una:
     {clave, propia, uid, id, texto, nota, intencion, color, hoja, pagina, capitulo, rects, posicion, vive_en, origen, pendiente}."""
@@ -244,20 +260,21 @@ def glosas(diario: Diario) -> list[dict]:
                 vistas.add(mia)
             # lo propio cambiado aquí y aún sin volcar manda sobre lo que la base sabe; si no, manda la base (una nota
             # corregida en Yachay llega por la base)
-            fuente = propia if (propia and diario.pendiente) else d
+            fuente = propia if (propia and _sin_volcar(propia, diario)) else d
             salida.append({"clave": d["uid"], "uid": d["uid"], "id": mia or "", "propia": propia is not None,
                            "texto": d["texto"], "nota": fuente.get("nota") or "",
                            "intencion": fuente.get("intencion") or "", "color": fuente.get("color") or "", "hoja": d.get("hoja"),
                            "pagina": d.get("pagina") or "", "capitulo": d.get("capitulo") or "", "rects": d["rects"],
                            "posicion": (propia or {}).get("posicion") or {}, "vive_en": [o["origen"] for o in vivas],
                            "origen": (vivas[0]["origen"] if vivas else ""), "creada": d.get("creada") or "",
-                           "pendiente": bool(propia and diario.pendiente)})
+                           "pendiente": bool(propia and _sin_volcar(propia, diario)), "fichas": (propia or {}).get("fichas") or []})
     for a in diario.anotaciones:
         if a["id"] in vistas:
             continue
         salida.append({"clave": a["id"], "uid": "", "id": a["id"], "propia": True, "texto": a["texto"], "nota": a["nota"],
                        "intencion": a["intencion"], "color": a["color"], "hoja": a.get("hoja"), "pagina": a.get("pagina") or "",
                        "capitulo": a.get("capitulo") or "", "rects": a.get("rects") or [], "posicion": a.get("posicion") or {},
-                       "vive_en": [ORIGEN], "origen": ORIGEN, "creada": a["creada"], "pendiente": True})
+                       "vive_en": [ORIGEN], "origen": ORIGEN, "creada": a["creada"], "pendiente": True,
+                       "fichas": a.get("fichas") or []})
     salida.sort(key=lambda g: (g["hoja"] if g["hoja"] is not None else 10 ** 6, (g["rects"][0][2] if g["rects"] else 0), g["creada"]))
     return salida

@@ -21,6 +21,7 @@ from gui_comun.tareas import Tareas
 
 from nawinchay_app.anotaciones import INTENCIONES
 from nawinchay_app.controladores.biblioteca import Biblioteca
+from nawinchay_app.controladores.fichador import Fichador
 from nawinchay_app.controladores.lector import Lector
 
 APP_DIR = Path(__file__).resolve().parent
@@ -99,6 +100,7 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
     espacio = Espacio()
     biblioteca = Biblioteca()
     lector = Lector()
+    fichador = Fichador(lector, tareas)
     acciones = Acciones()
     acciones.estandar(NOMBRE, paneles=False)
     pedir = lambda que, **datos: (lambda *_: espacio.pedir.emit(que, datos))       # noqa: E731
@@ -146,6 +148,9 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
                            descripcion=f"La selección, como {texto.lower()}; queda en el diario del libro y va a la base de lectura")
     acciones.registrar("anotar.nota", "Anotar con &nota…", "document-edit", "Ctrl+Alt+N", "Anotar", habilitada=False,
                        al_disparar=pedir("nota"), descripcion="La selección con una nota propia (la intención se elige en el diálogo)")
+    acciones.registrar("anotar.fichar", "&Fichar…", "document-new", "Ctrl+Alt+F", "Anotar", habilitada=False,
+                       al_disparar=lambda *_: fichador.preparar("textual"),
+                       descripcion="Una ficha textual o de paráfrasis del pasaje, con su página impresa, en un escrito (simula y luego guarda)")
     acciones.registrar("anotar.copiar", "&Copiar el pasaje con su página", "edit-copy", "Ctrl+Shift+C", "Anotar", habilitada=False,
                        al_disparar=pedir("copiar"))
     # --- Lectura (la base)
@@ -165,7 +170,7 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
         ("&Archivo", ["archivo.abrir", "archivo.cerrar", "|", "archivo.okular", "archivo.carpeta", "|", "app.salir"]),
         ("&Ver", [f"ver.{n}" for n, *_r in VISTAS] + ["|", "ver.solo_hoja", "|", "ver.letra_mas", "ver.letra_menos", "|", "ventana.pantalla_completa"]),
         ("&Ir", ["ir.siguiente", "ir.anterior", "ir.hoja"]),
-        ("A&notar", [f"anotar.{c}" for c, *_r in INTENCIONES] + ["|", "anotar.nota", "anotar.copiar"]),
+        ("A&notar", [f"anotar.{c}" for c, *_r in INTENCIONES] + ["|", "anotar.nota", "anotar.fichar", "anotar.copiar"]),
         ("&Lectura", ["base.simular", "base.volcar", "base.releer", "|", "base.auto"]),
         ("&Herramientas", ["ventana.paleta"]),
         ("A&justes", ["app.ajustes"]),
@@ -190,6 +195,7 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
         for c, *_r in INTENCIONES:
             acciones.habilitar(f"anotar.{c}", lector.haySeleccion)
         acciones.habilitar("anotar.nota", lector.haySeleccion)
+        acciones.habilitar("anotar.fichar", lector.haySeleccion)
         acciones.habilitar("anotar.copiar", lector.haySeleccion)
         acciones.marcar("ver.solo_hoja", lector.soloHoja)
         acciones.marcar("base.auto", lector.volcarSolo)
@@ -208,11 +214,13 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
         senal.connect(resumen)
     lector.aviso.connect(espacio.aviso)
     biblioteca.aviso.connect(espacio.aviso)
+    fichador.aviso.connect(espacio.aviso)
     biblioteca.recargar()
     disponibilidad()
     resumen()
 
-    piezas = dict(consola=consola, tareas=tareas, espacio=espacio, biblioteca=biblioteca, lector=lector, acciones=acciones)
+    piezas = dict(consola=consola, tareas=tareas, espacio=espacio, biblioteca=biblioteca, lector=lector, fichador=fichador,
+                  acciones=acciones)
     for nombre, objeto in piezas.items():
         app.exponer(nombre, objeto)
     app.exponer("descripcionStudio", DESCRIPCION)

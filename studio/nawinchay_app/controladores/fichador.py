@@ -1,0 +1,244 @@
+"""controladores/fichador.py — «Fichar…» desde lo leído: una ficha textual o de paráfrasis del pasaje (de la selección o
+de una glosa), con su página impresa, en el escrito que se elija, por la puerta de biblioteca-studio (`fichado.Puerta`).
+
+El orden es el de la norma: primero se **simula** (qué archivo, con qué nombre, y el cotejo del literal con la página del
+PDF: `verificada_script`, `observada` o `pendiente` si no hay texto que cotejar) y solo después se **guarda**. La ficha
+queda enlazada a su glosa en el diario del libro (el margen dice «Ficha textual · cotejada»). «Copiar la cita» deja
+`\\parencite[p.~47]{clave}` para LaTeX Studio. Con la IA: «Copiar el prompt» y «Pegar lo de la IA»; lo pegado marca la
+ficha `origen: llm` y avisa que hay que cotejarla con la página (C3.3).
+"""
+
+from __future__ import annotations
+
+from gui_comun.qt import Property, QGuiApplication, QObject, Signal, Slot
+
+from nawinchay_app import fichado
+
+CATEGORIAS_RESPALDO = ["Cita clave", "Idea principal", "Definición", "Evidencia empírica", "Dato", "Método", "Argumento",
+                       "Contraargumento", "Antecedente", "Crítica", "Pregunta abierta"]
+
+
+class Fichador(QObject):
+    cambiado = Signal()
+    escritosCambiados = Signal()
+    simulacionCambiada = Signal()
+    aviso = Signal(str, str)
+    pedirDialogo = Signal()
+
+    def __init__(self, lector, tareas=None, puerta: fichado.Puerta | None = None, parent=None):
+        super().__init__(parent)
+        self.lector = lector
+        self.tareas = tareas
+        self.puerta = puerta or fichado.Puerta()
+        self._escritos: list[dict] = []
+        self._categorias: list[str] = []
+        self._datos: dict = {}
+        self._glosa = ""
+        self._simulacion: dict = {}
+        self._ocupado = False
+
+    # ------------------------------------------------------------------------------------------------- propiedades
+    @Property("QVariantMap", notify=cambiado)
+    def datos(self):
+        return self._datos
+
+    @Property("QVariantList", notify=escritosCambiados)
+    def escritos(self):
+        return self._escritos
+
+    @Property("QVariantList", notify=escritosCambiados)
+    def categorias(self):
+        return self._categorias or CATEGORIAS_RESPALDO
+
+    @Property("QVariantMap", notify=simulacionCambiada)
+    def simulacion(self):
+        return self._simulacion
+
+    @Property(bool, notify=simulacionCambiada)
+    def ocupado(self):
+        return self._ocupado
+
+    @Property(bool, notify=simulacionCambiada)
+    def puedeGuardar(self):
+        s = self._simulacion
+        return bool(s.get("archivo")) and not s.get("error") and not s.get("escrito") and s.get("_huella") == self._huella()
+
+    @Property(str, notify=cambiado)
+    def cita(self):
+        return fichado.cita_latex(self._datos.get("clave", ""), self._datos.get("pagina", ""))
+
+    # ------------------------------------------------------------------------------------------------------ abrir
+    def _cargar_escritos(self) -> None:
+        if self._escritos:
+            return
+        try:
+            self._escritos = self.puerta.escritos()
+            self._categorias = list(self.puerta.formulario().get("categorias") or [])
+        except fichado.ErrorFichas as e:
+            self._escritos, self._categorias = [], []
+            self.aviso.emit(f"No se pudieron leer los escritos: {e}", "aviso")
+        self.escritosCambiados.emit()
+
+    @Slot(str)
+    @Slot(str, str)
+    def preparar(self, tipo: str = "textual", clave_glosa: str = "") -> None:
+        """Arma el formulario con el pasaje (de la glosa `clave_glosa` o de la selección) y abre el diálogo."""
+        lector = self.lector
+        if not lector.abierto:
+            return
+        if lector._libro.calibre_id is None:
+            self.aviso.emit("Este libro no está en Calibre: una ficha necesita su calibre_id (entre por la puerta de "
+                            "Biblioteca Studio).", "aviso")
+            return
+        if clave_glosa:
+            g = next((x for x in lector._glosas if x["clave"] == clave_glosa), None)
+            if g is None:
+                return
+            texto, pagina = g["texto"], g["pagina"] or (f"cap. {lector._capitulo_de(g)}" if lector.formato != "pdf" else "")
+        elif lector.haySeleccion:
+            s = lector._sel
+            texto = " ".join(s["texto"].split())
+            pagina = lector._pdf.etiqueta(int(s["hoja"])) if lector._pdf else f"cap. {lector.capitulo}"
+            clave_glosa = lector.anotar("parafrasis" if tipo == "parafrasis" else "cita")   # toda ficha nace de una glosa
+        else:
+            self.aviso.emit("Seleccione el pasaje o elija una glosa para fichar.", "pista")
+            return
+        self._cargar_escritos()
+        previo = self._datos.get("carpeta") or (self._escritos[0]["carpeta"] if self._escritos else "")
+        cid = lector._libro.calibre_id
+        self._glosa = clave_glosa
+        self._datos = {"tipo": tipo, "literal": texto, "pagina": pagina, "carpeta": previo, "categoria":
+                       "Cita clave" if tipo == "textual" else "Idea principal", "uso": "", "tema": "", "parafrasis": "",
+                       "analisis": "", "ia": False, "calibre_id": cid, "clave": fichado.clave_bibtex(cid),
+                       "obra": lector.titulo}
+        self._simulacion = {}
+        self.cambiado.emit()
+        self.simulacionCambiada.emit()
+        self.pedirDialogo.emit()
+
+    @Slot(str, "QVariant")
+    def fijar(self, campo: str, valor) -> None:
+        if campo not in self._datos or self._datos[campo] == valor:
+            return
+        self._datos = dict(self._datos, **{campo: valor})
+        if campo == "tipo":
+            self._datos["categoria"] = "Cita clave" if valor == "textual" else "Idea principal"
+        self.cambiado.emit()
+        self.simulacionCambiada.emit()              # lo simulado ya no corresponde: hay que simular de nuevo
+
+    # ------------------------------------------------------------------------------------------------ la ficha
+    def _huella(self) -> str:
+        d = self._datos
+        return "|".join(str(d.get(k, "")) for k in ("tipo", "literal", "pagina", "carpeta", "categoria", "uso", "tema", "parafrasis", "analisis", "ia"))
+
+    def _para_la_puerta(self) -> dict:
+        d = self._datos
+        if d["tipo"] == "textual":
+            secciones = {"Cita exacta": d["literal"], "Análisis": d.get("analisis", "")}
+        else:
+            secciones = {"Paráfrasis": d.get("parafrasis", ""), "Origen literal": d["literal"], "Control de fidelidad": d.get("analisis", "")}
+        salida = {"tipo": d["tipo"], "calibre_id": d["calibre_id"], "pagina": d["pagina"], "categoria": d["categoria"],
+                  "uso": d.get("uso", ""), "tema": d.get("tema", ""), "secciones": {k: v for k, v in secciones.items() if v}}
+        if d.get("ia"):
+            salida["origen"] = fichado.origen_ia()
+        return salida
+
+    def _correr(self, nombre: str, fn, al_terminar) -> None:
+        self._ocupado = True
+        self.simulacionCambiada.emit()
+
+        def listo(r):
+            self._ocupado = False
+            al_terminar(r)
+
+        def fallo(texto):
+            self._ocupado = False
+            self._simulacion = {"error": str(texto)}
+            self.simulacionCambiada.emit()
+
+        if self.tareas is None:
+            try:
+                listo(fn())
+            except Exception as e:  # noqa: BLE001 — la puerta explica qué falta
+                fallo(e)
+            return
+        self.tareas.funcion(nombre, lambda **_: fn(), al_terminar=listo, al_fallar=fallo, silenciosa=True)
+
+    @Slot()
+    def simular(self) -> None:
+        if not self._datos:
+            return
+        if not self._datos.get("carpeta"):
+            self._simulacion = {"error": "Elija el escrito donde va la ficha."}
+            self.simulacionCambiada.emit()
+            return
+        huella = self._huella()
+        datos = self._para_la_puerta()
+        carpeta = self._datos["carpeta"]
+
+        def hecho(r):
+            v = r.get("verificacion") or {}
+            self._simulacion = {"archivo": (r.get("archivo") or "").rsplit("/", 1)[-1], "estado": v.get("estado", ""),
+                                "detalle": v.get("detalle") or v.get("metodo", ""), "problemas": r.get("problemas") or [],
+                                "nuevaFuente": bool(r.get("nueva_fuente")), "clave": r.get("clave", ""), "escrito": False,
+                                "_huella": huella}
+            if r.get("clave") and not self._datos.get("clave"):
+                self._datos["clave"] = r["clave"]
+                self.cambiado.emit()
+            self.simulacionCambiada.emit()
+
+        self._correr("Simular la ficha", lambda: self.puerta.nueva(carpeta, datos, aplicar=False), hecho)
+
+    @Slot()
+    def guardar(self) -> None:
+        if not self.puedeGuardar:
+            self.aviso.emit("Simule la ficha antes de guardarla (F5 en el diálogo).", "pista")
+            return
+        datos = self._para_la_puerta()
+        carpeta = self._datos["carpeta"]
+        tipo = self._datos["tipo"]
+
+        def hecho(r):
+            v = r.get("verificacion") or {}
+            archivo = (r.get("archivo") or "").rsplit("/", 1)[-1]
+            self._simulacion = dict(self._simulacion, escrito=True, archivo=archivo, estado=v.get("estado", ""))
+            self.simulacionCambiada.emit()
+            self.lector.enlazarFicha(self._glosa, {"archivo": archivo, "carpeta": carpeta, "tipo": tipo,
+                                                   "estado": v.get("estado", ""), "ia": bool(datos.get("origen"))})
+            estado = {"verificada_script": "cotejada con la página", "observada": "observada: el literal no está en esa página",
+                      "pendiente": "por cotejar"}.get(v.get("estado", ""), v.get("estado", ""))
+            self.aviso.emit(f"Ficha guardada: {archivo} ({estado}).", "positivo" if v.get("estado") == "verificada_script" else "aviso")
+
+        self._correr("Guardar la ficha", lambda: self.puerta.nueva(carpeta, datos, aplicar=True), hecho)
+
+    # ------------------------------------------------------------------------------------------ citar y la IA
+    @Slot()
+    def copiarCita(self) -> None:
+        texto = self.cita
+        if not texto:
+            self.aviso.emit("El libro aún no tiene clave para citar (Zotero, por la puerta de Biblioteca Studio).", "pista")
+            return
+        QGuiApplication.clipboard().setText(texto)
+        self.aviso.emit(f"Copiado: {texto}", "pista")
+
+    @Slot()
+    def copiarPrompt(self) -> None:
+        d = self._datos
+        if not d:
+            return
+        escrito = next((e["titulo"] for e in self._escritos if e["carpeta"] == d.get("carpeta")), "")
+        r = fichado.prompt_parafrasis(d["literal"], f"{d.get('obra') or ''} ({d.get('clave') or 'sin clave'})", d["pagina"],
+                                      d.get("uso", ""), escrito)
+        QGuiApplication.clipboard().setText(r["prompt"])
+        self.aviso.emit("Prompt de paráfrasis copiado: péguelo en la IA y traiga su respuesta con «Pegar lo de la IA».", "pista")
+
+    @Slot()
+    def pegarDeLaIa(self) -> None:
+        texto = (QGuiApplication.clipboard().text() or "").strip()
+        if not texto:
+            self.aviso.emit("El portapapeles está vacío.", "pista")
+            return
+        self._datos = dict(self._datos, parafrasis=texto, ia=True, tipo="parafrasis")
+        self.cambiado.emit()
+        self.simulacionCambiada.emit()
+        self.aviso.emit("La propuso la IA: cotéjela con la página antes de citarla (la ficha queda marcada como de la IA).", "aviso")

@@ -98,6 +98,7 @@ VentanaBase {
     }
 
     DialogoNota { id: dialogoNota }
+    DialogoFichar {}
     DialogoIr { id: dialogoIr }
 
     // copiar al portapapeles sin tocar el disco: un TextEdit invisible

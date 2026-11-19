@@ -480,6 +480,19 @@ class Lector(QObject):
         self._refrescar_glosas()
         self._programar()
 
+    def enlazarFicha(self, clave: str, ficha: dict) -> None:
+        """La ficha que salió de una glosa queda apuntada en ella (si la glosa era de otro lector, antes se hace propia)."""
+        g = next((x for x in self._glosas if x["clave"] == clave), None)
+        if g is None or not self._diario:
+            return
+        if not (g["propia"] and g["id"]):
+            self.hacerMia(clave)
+            g = next((x for x in self._glosas if x["propia"] and x["texto"] == g["texto"]), None)
+            if g is None:
+                return
+        self._diario.enlazar_ficha(g["id"], ficha)
+        self._refrescar_glosas()
+
     @Slot(str)
     def irAGlosa(self, clave: str) -> None:
         g = next((x for x in self._glosas if x["clave"] == clave), None)
@@ -619,7 +632,14 @@ class Lector(QObject):
                 if self._epub and self._capitulo_de(g) != self._capitulo:
                     continue
             nombres = [an.NOMBRES_ORIGEN.get(o, o) for o in g["vive_en"]]
-            salida.append(dict(g, intencionTexto=an.NOMBRE_INTENCION.get(g["intencion"], "Resaltado"),
+            fichas = g.get("fichas") or []
+            ficha_texto = " · ".join(
+                ("Ficha textual" if f.get("tipo") == "textual" else "Ficha de paráfrasis")
+                + {"verificada_script": " cotejada", "verificada_autor": " cotejada por usted", "observada": " observada",
+                   "pendiente": " por cotejar"}.get(f.get("estado", ""), "") + (" (de la IA)" if f.get("ia") else "")
+                for f in fichas)
+            salida.append(dict(g, fichaTexto=ficha_texto, fichaOk=bool(fichas) and all(f.get("estado", "").startswith("verificada") for f in fichas),
+                               intencionTexto=an.NOMBRE_INTENCION.get(g["intencion"], "Resaltado"),
                                dondeVive=" · ".join(nombres), lugar=(f"p. {g['pagina']}" if g["pagina"] else
                                                                      (f"hoja {g['hoja']}" if g["hoja"] else g["capitulo"]))))
         return salida
