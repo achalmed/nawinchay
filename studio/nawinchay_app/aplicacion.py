@@ -21,6 +21,8 @@ from gui_comun.tareas import Tareas
 
 from nawinchay_app.anotaciones import INTENCIONES
 from nawinchay_app.controladores.biblioteca import Biblioteca
+from nawinchay_app.controladores.diccionario import Definidor
+from nawinchay_app.controladores.estadisticas import Estadisticas
 from nawinchay_app.controladores.estudio import Estudio
 from nawinchay_app.controladores.fichador import Fichador
 from nawinchay_app.controladores.lector import Lector
@@ -38,7 +40,7 @@ DESCRIPCION = ("El lector del ecosistema: PDF y EPUB con las anotaciones de todo
                "la fuente única de subrayados, notas, progreso y horas, y desde ella vuelve a los demás lectores.")
 ACENTO = "teal"                            # el icono del lanzador: la única marca del studio
 VISTAS = (("biblioteca", "Biblioteca", "bookcase"), ("lectura", "Lectura", "document-preview"))
-PANELES = (("glosas", "Glosas"), ("pasadas", "Pasadas"), ("obra", "Obra"), ("repaso", "Repaso"))
+PANELES = (("glosas", "Glosas"), ("pasadas", "Pasadas"), ("obra", "Obra"), ("repaso", "Repaso"), ("lectura", "Lectura"))
 
 
 def datos_lanzador() -> dict:
@@ -46,7 +48,7 @@ def datos_lanzador() -> dict:
                 orden=["/usr/bin/python3", str(APP_DIR.parent / "main.py")],
                 logo_svg=(RECURSOS_DIR / "marca.svg").read_text(encoding="utf-8"), acento=ACENTO,
                 categorias="Office;Viewer;Education;", palabras="leer;pdf;epub;subrayar;anotar;fichas;lectura;",
-                archivos=True, mimetypes="application/pdf;application/epub+zip;")
+                archivos=True, mimetypes="application/pdf;application/epub+zip;text/markdown;")
 
 
 class Espacio(QObject):
@@ -129,6 +131,8 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
     lector = Lector()
     fichador = Fichador(lector, tareas)
     estudio = Estudio(lector)
+    estadisticas = Estadisticas(lector)
+    definidor = Definidor(lector)
     acciones = Acciones()
     acciones.estandar(NOMBRE, paneles=False)
     pedir = lambda que, **datos: (lambda *_: espacio.pedir.emit(que, datos))       # noqa: E731
@@ -142,7 +146,7 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
 
     # --- Archivo
     acciones.registrar("archivo.abrir", "&Abrir…", "document-open", StandardKey.Open, "Archivo", al_disparar=pedir("abrir"),
-                       descripcion="Un PDF o un EPUB, con el diálogo de archivos del escritorio")
+                       descripcion="Un PDF, un EPUB o un Markdown, con el diálogo de archivos del escritorio")
     acciones.registrar("archivo.cerrar", "&Cerrar el libro", "document-close", StandardKey.Close, "Archivo", habilitada=False,
                        al_disparar=lambda *_: (lector.cerrar(), espacio.fijarVista("biblioteca"), biblioteca.recargar()),
                        descripcion="Guarda dónde quedó y vuelca lo pendiente a la base de lectura")
@@ -182,6 +186,9 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
     acciones.registrar("anotar.fichar", "&Fichar…", "document-new", "Ctrl+Alt+F", "Anotar", habilitada=False,
                        al_disparar=lambda *_: fichador.preparar("textual"),
                        descripcion="Una ficha textual o de paráfrasis del pasaje, con su página impresa, en un escrito (simula y luego guarda)")
+    acciones.registrar("anotar.definir", "&Definir la palabra", "accessories-dictionary", "Ctrl+Alt+D", "Anotar", habilitada=False,
+                       al_disparar=lambda *_: definidor.definir(),
+                       descripcion="En los diccionarios StarDict de KOReader; sin ellos, en el DLE de la RAE o en Wikipedia")
     acciones.registrar("anotar.copiar", "&Copiar el pasaje con su página", "edit-copy", "Ctrl+Shift+C", "Anotar", habilitada=False,
                        al_disparar=pedir("copiar"))
     # --- Lectura (la base)
@@ -201,7 +208,7 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
         ("&Archivo", ["archivo.abrir", "archivo.cerrar", "|", "archivo.okular", "archivo.carpeta", "|", "app.salir"]),
         ("&Ver", [f"ver.{n}" for n, *_r in VISTAS] + ["|"] + [f"ver.panel.{n}" for n, _t in PANELES] + ["ver.solo_hoja", "|", "ver.letra_mas", "ver.letra_menos", "|", "ventana.pantalla_completa"]),
         ("&Ir", ["ir.siguiente", "ir.anterior", "ir.hoja"]),
-        ("A&notar", [f"anotar.{c}" for c, *_r in INTENCIONES] + ["|", "anotar.nota", "anotar.fichar", "anotar.copiar"]),
+        ("A&notar", [f"anotar.{c}" for c, *_r in INTENCIONES] + ["|", "anotar.nota", "anotar.fichar", "anotar.definir", "anotar.copiar"]),
         ("&Lectura", ["base.simular", "base.volcar", "base.releer", "|", "base.auto"]),
         ("&Herramientas", ["ventana.paleta"]),
         ("A&justes", ["app.ajustes"]),
@@ -227,6 +234,7 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
             acciones.habilitar(f"anotar.{c}", lector.haySeleccion)
         acciones.habilitar("anotar.nota", lector.haySeleccion)
         acciones.habilitar("anotar.fichar", lector.haySeleccion)
+        acciones.habilitar("anotar.definir", lector.haySeleccion)
         acciones.habilitar("anotar.copiar", lector.haySeleccion)
         acciones.marcar("ver.solo_hoja", lector.soloHoja)
         acciones.marcar("base.auto", lector.volcarSolo)
@@ -255,7 +263,7 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
     resumen()
 
     piezas = dict(consola=consola, tareas=tareas, espacio=espacio, biblioteca=biblioteca, lector=lector, fichador=fichador,
-                  estudio=estudio, acciones=acciones)
+                  estudio=estudio, estadisticas=estadisticas, definidor=definidor, acciones=acciones)
     for nombre, objeto in piezas.items():
         app.exponer(nombre, objeto)
     app.exponer("descripcionStudio", DESCRIPCION)

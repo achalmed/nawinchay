@@ -26,6 +26,8 @@ sys.path.insert(0, str(AQUI))
 def preparar_muestra(carpeta: Path) -> dict:
     """Los libros de muestra en carpetas con forma de Calibre (`Autora/Título (9001)/`), y en la base de lectura de
     muestra (LECTURA_DB ya fijada) dos glosas y el progreso de otros lectores. Devuelve las rutas de los libros."""
+    import time
+
     from nawinchay_app import entorno, muestra
 
     pdf_dir = carpeta / "biblioteca" / "Muestra" / "Capital humano (9001)"
@@ -33,6 +35,8 @@ def preparar_muestra(carpeta: Path) -> dict:
     pdf_dir.mkdir(parents=True, exist_ok=True)
     epub_dir.mkdir(parents=True, exist_ok=True)
     pdf = muestra.pdf(pdf_dir / "Capital humano - Muestra.pdf")
+    (carpeta / "notas").mkdir(parents=True, exist_ok=True)
+    md = muestra.markdown(carpeta / "notas" / "notas-metodo.md")
     epub = muestra.epub(epub_dir / "Metodos de muestra - Autora de Muestra.epub")
     base, _c, bib = entorno.lectura_base()
     libros = {9001: {"md5": bib.md5_parcial(pdf), "titulo": "Capital humano: muestra de Ñawinchay", "autores": "Muestra"},
@@ -42,7 +46,11 @@ def preparar_muestra(carpeta: Path) -> dict:
          "intencion": "", "color": "#ffd400", "nota": "Liga con el racionamiento del crédito.", "creada": "2026-11-12T15:00:00Z"},
         {"origen_id": "k:2", "calibre_id": 9002, "capitulo": "2. Variables instrumentales",
          "texto": "Un instrumento sirve cuando mueve la variable de interés", "color": "#5fb236", "creada": "2026-11-09T21:00:00Z"}],
-        progreso=[{"calibre_id": 9001, "hoja": 4, "hojas": 5, "fraccion": 0.8, "estado": "reading", "ultima": "2026-11-18T22:00:00Z"},
+        sesiones=[{"origen_id": f"k:s{i}", "calibre_id": 9001 if i % 3 else 9002, "inicio": int(time.time()) - i * 4 * 86400 - 3600,
+                   "fin": int(time.time()) - i * 4 * 86400, "segundos": 1800 + (i * 937) % 5400, "paginas": 12 + i % 9}
+                  for i in range(1, 21)],
+        progreso=[{"calibre_id": 9001, "hoja": 4, "hojas": 5, "fraccion": 0.8, "estado": "reading", "ultima": "2026-11-18T22:00:00Z",
+                   "segundos": 29_000},
                   {"calibre_id": 9002, "fraccion": 0.55, "estado": "reading", "ultima": "2026-11-17T22:00:00Z"}])
     zotero = base.Lectura(origen="zotero", alcance=None, anotaciones=[
         {"origen_id": "z:1", "calibre_id": 9001, "hoja": 5, "pagina": "47", "texto": "ronda el 60 por ciento",
@@ -58,14 +66,15 @@ def preparar_muestra(carpeta: Path) -> dict:
     indice.parent.mkdir(parents=True, exist_ok=True)
     import json
     indice.write_text(json.dumps({"libros": {"9001": {"clave": "muestra2026capital"}, "9002": {"clave": "autora2026metodos"}}}), encoding="utf-8")
-    return {"pdf": pdf, "epub": epub}
+    return {"pdf": pdf, "epub": epub, "md": md}
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Captura de Ñawinchay sobre los libros de muestra")
     parser.add_argument("salida")
     parser.add_argument("--esquema", help="archivo .colors de KDE (relanza con XDG_CONFIG_HOME temporal)")
-    parser.add_argument("--libro", default="pdf", help="pdf · epub · ninguno (la biblioteca)")
+    parser.add_argument("--libro", default="pdf", help="pdf · epub · md · ninguno (la biblioteca)")
+    parser.add_argument("--definir", action="store_true", help="abre «Definir» con una palabra del PDF")
     parser.add_argument("--seleccion", action="store_true", help="deja un pasaje seleccionado (la barra de anotar a la vista)")
     parser.add_argument("--fichar", action="store_true", help="abre «Fichar…» con un pasaje, simulado")
     parser.add_argument("--panel", default="", help="el panel lateral: glosas · pasadas · obra · repaso · lectura")
@@ -133,7 +142,7 @@ def main() -> int:
     lector.volcar(True)
     lector.cerrar()
     biblioteca.recargar()
-    if args.libro in ("pdf", "epub"):
+    if args.libro in ("pdf", "epub", "md"):
         biblioteca.abrirRuta.emit(str(libros[args.libro]))
         if args.libro == "pdf":
             lector.irAHoja(3)
@@ -188,6 +197,11 @@ def main() -> int:
                 f.blockSignals(False)
                 est.recargarRepaso()
                 est.mostrar()
+        if args.definir and lector.abierto and lector.formato == "pdf":
+            s = lector._pdf.buscar(3, "capital humano")
+            lector._sel = dict(s, hoja=3)
+            lector.seleccionCambiada.emit()
+            piezas["definidor"].definir()
         if args.fichar and lector.abierto:
             s = lector._pdf.buscar(5, "Se invierte mientras el valor presente de los ingresos adicionales")
             lector._sel = dict(s, hoja=5)

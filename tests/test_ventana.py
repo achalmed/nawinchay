@@ -23,7 +23,7 @@ def _humo(*args):
 
 
 @pytest.mark.skipif(not os.path.exists(PYTHON_SISTEMA), reason="sin el Python del sistema")
-@pytest.mark.parametrize("libro", [None, "pdf", "epub"])
+@pytest.mark.parametrize("libro", [None, "pdf", "epub", "md"])
 def test_la_ventana_arranca(libros, libro):
     codigo, errores = _humo(*([libros[libro]] if libro else []))
     assert codigo == 0 and not errores, errores

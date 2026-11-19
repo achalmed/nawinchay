@@ -14,7 +14,7 @@ from pathlib import Path
 from gui_comun.qt import Property, QObject, QSettings, QTimer, QUrl, Signal, Slot
 
 from nawinchay_app import anotaciones as an
-from nawinchay_app import entorno, motor_epub, motor_pdf
+from nawinchay_app import entorno, motor_epub, motor_markdown, motor_pdf
 from nawinchay_app.controladores import biblioteca as bib
 
 ESPERA_VOLCADO_MS = 15000
@@ -110,6 +110,8 @@ class Lector(QObject):
         if self._pdf:
             e = self._pdf.etiqueta(self._hoja)
             return f"p. {e} · hoja {self._hoja} de {self._pdf.hojas}" if e != str(self._hoja) else f"Hoja {self._hoja} de {self._pdf.hojas}"
+        if self._epub and self.formato == "md":
+            return f"{int(round(self.fraccion * 100))} % del archivo"
         if self._epub:
             return f"Cap. {self._capitulo} de {len(self._epub.capitulos)} · {int(round(self.fraccion * 100))} %"
         return ""
@@ -222,7 +224,7 @@ class Lector(QObject):
     def abrir(self, ruta: str) -> bool:
         ruta_p = Path(str(ruta).removeprefix("file://"))
         if ruta_p.suffix.lower() not in bib.FORMATOS:
-            self.aviso.emit(f"Ñawinchay lee PDF y EPUB; {ruta_p.suffix or 'ese archivo'} todavía no.", "aviso")
+            self.aviso.emit(f"Ñawinchay lee PDF, EPUB y Markdown; {ruta_p.suffix or 'ese archivo'} todavía no.", "aviso")
             return False
         if not ruta_p.is_file():
             self.aviso.emit(f"No existe {ruta_p.name}.", "aviso")
@@ -233,6 +235,9 @@ class Lector(QObject):
             if ruta_p.suffix.lower() == ".pdf":
                 self._pdf = motor_pdf.Pdf(ruta_p)
                 titulo, autores = self._pdf.titulo(), ""
+            elif ruta_p.suffix.lower() in motor_markdown.EXTENSIONES:
+                self._epub = motor_markdown.abrir(ruta_p)
+                titulo, autores = self._epub.titulo, ""
             else:
                 self._epub = motor_epub.abrir(ruta_p, _cache_imagenes())
                 titulo, autores = self._epub.titulo, ", ".join(self._epub.autores)
@@ -317,6 +322,20 @@ class Lector(QObject):
             self.posicionCambiada.emit()
             self.glosasCambiadas.emit()
         self.irA.emit(n, 0.0)
+
+    @Slot(int)
+    def irAEntrada(self, i: int) -> None:
+        """Una entrada del índice: el capítulo (EPUB), la hoja (PDF) o, en un Markdown, su título dentro del texto."""
+        entradas = self.indice
+        if not 0 <= i < len(entradas):
+            return
+        e = entradas[i]
+        if e.get("buscar") and self._mapa is not None:
+            r = self._mapa.buscar(e["buscar"])
+            if r:
+                self.irA.emit(self._capitulo, r[0] / max(1, len(self._mapa.texto)))
+                return
+        self.irACapitulo(int(e["capitulo"]))
 
     @Slot(int)
     def paso(self, delta: int) -> None:
@@ -420,7 +439,7 @@ class Lector(QObject):
             else:
                 i, f = s["inicio"], s["fin"]
                 a = self._diario.anotar(texto=s["texto"], intencion=intencion, nota=nota, capitulo=self.tituloCapitulo,
-                                        posicion={"formato": "epub", "capitulo": self._capitulo, "inicio": i, "fin": f,
+                                        posicion={"formato": self.formato, "capitulo": self._capitulo, "inicio": i, "fin": f,
                                                   "xpointer": [self._mapa.xpointer(i), self._mapa.xpointer(max(i, f - 1))],
                                                   "cita": self._mapa.cita(i, f)})
         except ValueError as e:
@@ -598,7 +617,7 @@ class Lector(QObject):
             return self._rangos[g["clave"]]
         pos = g["posicion"] or {}
         rango = None
-        if pos.get("formato") == "epub":
+        if pos.get("formato") in ("epub", "md"):
             if int(pos.get("capitulo") or 0) != self._capitulo:
                 return None
             i, f = int(pos["inicio"]), int(pos["fin"])

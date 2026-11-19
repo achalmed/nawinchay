@@ -16,7 +16,7 @@ from nawinchay_app import entorno
 from nawinchay_app.anotaciones import NOMBRES_ORIGEN, ahora
 
 MAX_RECIENTES = 30
-FORMATOS = (".pdf", ".epub")
+FORMATOS = (".pdf", ".epub", ".md", ".markdown")
 
 
 def _resolutor_calibre():
@@ -98,7 +98,8 @@ class Biblioteca(QObject):
         recientes = []
         for r in leer_recientes():
             existe = Path(r.get("ruta", "")).is_file()
-            recientes.append(dict(r, existe=existe, icono="application-epub+zip" if r.get("formato") == "epub" else "application-pdf", porcentaje=int(round((r.get("fraccion") or 0) * 100)),
+            icono = {"epub": "application-epub+zip", "md": "text-markdown", "markdown": "text-markdown"}.get(r.get("formato"), "application-pdf")
+            recientes.append(dict(r, existe=existe, icono=icono, porcentaje=int(round((r.get("fraccion") or 0) * 100)),
                                   detalle=" · ".join(x for x in (r.get("autores", ""), (r.get("formato") or "").upper(),
                                                                  "" if existe else "el archivo ya no está") if x)))
         self._recientes = recientes

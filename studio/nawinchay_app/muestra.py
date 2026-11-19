@@ -145,10 +145,38 @@ def epub(destino: Path) -> Path:
     return destino
 
 
+MARKDOWN = """---
+tipo: nota
+---
+# Notas de método
+
+## Estrategia de identificación
+
+La ecuación de Mincer se estima con `log(ingreso)` sobre años de estudio, experiencia y su cuadrado. El coeficiente de
+estudios se lee como retorno solo si la habilidad omitida está controlada.
+
+- Instrumento candidato: la distancia a la universidad pública más cercana.
+- ¿Cumple la exclusión si la distancia también mide ruralidad?
+
+## Datos
+
+| modelo | estimador | estado |
+|---|---|---|
+| base | MCO | listo |
+| IV | MC2E | falta el instrumento |
+"""
+
+
+def markdown(destino: Path) -> Path:
+    destino = Path(destino)
+    destino.write_text(MARKDOWN, encoding="utf-8")
+    return destino
+
+
 def crear(carpeta: Path) -> dict:
     carpeta = Path(carpeta)
     carpeta.mkdir(parents=True, exist_ok=True)
-    return {"pdf": pdf(carpeta / "muestra.pdf"), "epub": epub(carpeta / "muestra.epub")}
+    return {"pdf": pdf(carpeta / "muestra.pdf"), "epub": epub(carpeta / "muestra.epub"), "md": markdown(carpeta / "notas-metodo.md")}
 
 
 if __name__ == "__main__":

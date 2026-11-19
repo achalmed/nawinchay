@@ -29,7 +29,7 @@ Flickable {
         target: lector
         function onRevisionChanged() { Qt.callLater(raiz.pintar) }
         function onIrA(n, f) {
-            if (lector.formato !== "epub") return
+            if (lector.formato === "pdf") return
             Qt.callLater(() => { raiz.contentY = Math.max(0, f * texto.height - raiz.height / 3) })
         }
     }

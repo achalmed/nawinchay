@@ -38,6 +38,7 @@ QQC2.Pane {
         Kirigami.Separator { height: Kirigami.Units.gridUnit * 1.5 }
         QQC2.ToolButton { text: "Nota…"; icon.name: "document-edit"; onClicked: studio.acciones.accion("anotar.nota").disparar() }
         QQC2.ToolButton { text: "Fichar…"; icon.name: "document-new"; onClicked: studio.acciones.accion("anotar.fichar").disparar() }
+        QQC2.ToolButton { text: "Definir"; icon.name: "accessories-dictionary"; visible: lector.seleccionTexto.split(" ").length <= 3; onClicked: studio.acciones.accion("anotar.definir").disparar() }
         QQC2.ToolButton { text: "Copiar"; icon.name: "edit-copy"; onClicked: studio.acciones.accion("anotar.copiar").disparar() }
         QQC2.ToolButton {
             icon.name: "dialog-close"

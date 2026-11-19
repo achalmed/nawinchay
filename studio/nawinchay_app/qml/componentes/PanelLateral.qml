@@ -13,12 +13,14 @@ ColumnLayout {
     QQC2.TabBar {
         id: pestanas
         Layout.fillWidth: true
+        Layout.preferredWidth: raiz.width
         currentIndex: espacio.indicePanel
         onCurrentIndexChanged: espacio.fijarPanelPorIndice(currentIndex)
         Repeater {
             model: espacio.paneles.length
             delegate: QQC2.TabButton {
                 required property int index
+                width: raiz.width / Math.max(1, espacio.paneles.length)          // todas caben en el margen
                 text: espacio.paneles[index].texto
                 QQC2.ToolTip.text: "Ctrl+Alt+" + (index + 1)
                 QQC2.ToolTip.visible: hovered
@@ -33,5 +35,6 @@ ColumnLayout {
         PanelPasadas {}
         PanelObra {}
         PanelRepaso {}
+        PanelEstadisticas {}
     }
 }

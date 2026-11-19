@@ -100,12 +100,13 @@ VentanaBase {
     ElegirArchivos {
         id: elegir
         titulo: "Abrir un libro"
-        filtros: [{ nombre: "Libros (PDF y EPUB)", patrones: ["*.pdf", "*.epub"] }]
+        filtros: [{ nombre: "Libros y notas (PDF, EPUB, Markdown)", patrones: ["*.pdf", "*.epub", "*.md", "*.markdown"] }]
         onElegido: (ruta) => studio.biblioteca.abrirRuta(ruta)
     }
 
     DialogoNota { id: dialogoNota }
     DialogoFichar {}
+    DialogoDefinicion {}
     DialogoIr { id: dialogoIr }
 
     // copiar al portapapeles sin tocar el disco: un TextEdit invisible

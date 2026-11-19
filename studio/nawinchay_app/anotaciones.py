@@ -66,6 +66,11 @@ def identificar(ruta: str | Path, titulo: str = "", autores: str = "") -> Libro:
     ruta = Path(ruta)
     formato = ruta.suffix.lower().lstrip(".")
     _base, _consulta, bib = entorno.lectura_base()
+    if formato in ("md", "markdown"):
+        # un Markdown cambia al editarlo: se identifica por su ruta (no está en Calibre), no por su contenido
+        import hashlib
+        md5 = hashlib.md5(("nawinchay:md:" + str(ruta.resolve())).encode("utf-8")).hexdigest()
+        return Libro(ruta, "md", None, md5, titulo or ruta.stem, autores)
     calibre_id = bib.id_de_ruta(str(ruta))
     md5 = bib.md5_parcial(ruta)
     datos = _libro_en_base(calibre_id, md5)

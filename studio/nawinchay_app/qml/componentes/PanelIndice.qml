@@ -35,7 +35,7 @@ ColumnLayout {
                 leftPadding: Kirigami.Units.largeSpacing * (1 + Math.max(0, (modelData.nivel || 1) - 1))
                 text: modelData.titulo
                 contentItem: QQC2.Label { text: modelData.titulo; elide: Text.ElideRight; wrapMode: Text.NoWrap }
-                onClicked: lector.irACapitulo(modelData.capitulo)
+                onClicked: lector.irAEntrada(index)
                 Accessible.name: "Ir a " + modelData.titulo
             }
         }

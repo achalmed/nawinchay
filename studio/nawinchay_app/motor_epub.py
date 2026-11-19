@@ -341,6 +341,8 @@ def normalizar(doc: Nodo, indice: int, href: str = "", z: zipfile.ZipFile | None
                 continue
             if h.nombre in CONSERVAR:
                 attrs = ""
+                if h.nombre == "table":                 # sin bordes, una tabla de datos no se lee en QTextDocument
+                    attrs = ' border="1" cellspacing="0" cellpadding="4"'
                 if h.nombre in ("td", "th") and h.attrs.get("colspan"):
                     attrs = f' colspan="{html.escape(h.attrs["colspan"], quote=True)}"'
                 partes.append(f"<{h.nombre}{attrs}>")
