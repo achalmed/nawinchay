@@ -9,7 +9,8 @@ actualizado: 2026-11-19
 
 Aprobada el 2026-11-19 por el asistente con la delegación expresa del autor («toma las mejores decisiones y continúe
 […] te autorizo todo lo necesario»), para que el autor la revise: el nombre, esta propuesta y la maqueta
-([maqueta.html](maqueta.html)). Las decisiones que la concretan están en [decisiones.md](decisiones.md); lo que
+([maqueta.html](maqueta.html)). **El autor aprobó la maqueta el mismo día** («apruebo la maqueta de nawinchay, está
+excelente»); la fase 5 la terminó de construir (decisiones §2.5). Las decisiones que la concretan están en [decisiones.md](decisiones.md); lo que
 cambió al construir la fase 1, en su §1.3.
 
 ## 1. El problema

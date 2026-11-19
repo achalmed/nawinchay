@@ -1,6 +1,7 @@
-"""controladores/biblioteca.py — la portada: lo que se está leyendo (en cualquier lector, según la base de lectura) y lo
-abierto aquí hace poco. Solo lee: la base, por `consulta.en_curso`; la ruta de un libro de Calibre, por el resolutor
-único `core/py-common/biblioteca.py` (de solo lectura); los recientes, de `<datos>/recientes.json`.
+"""controladores/biblioteca.py — la Biblioteca de la maqueta aprobada (2026-11-19): los estantes con su cifra, los libros con
+su avance aquí y en el lector que va delante, la búsqueda en la biblioteca, en lo subrayado y en las fichas, y «Para hoy».
+Solo lee: todo sale de `estantes.Datos` (en un hilo, por las tareas de gui-comun); la ruta de un libro de Calibre, del
+resolutor único `core/py-common/biblioteca.py`; los recientes, de `<datos>/recientes.json` (lo único que escribe, al abrir).
 """
 
 from __future__ import annotations
@@ -12,8 +13,8 @@ from pathlib import Path
 
 from gui_comun.qt import Property, QObject, Signal, Slot
 
-from nawinchay_app import entorno
-from nawinchay_app.anotaciones import NOMBRES_ORIGEN, ahora
+from nawinchay_app import entorno, estantes
+from nawinchay_app.anotaciones import ahora
 
 MAX_RECIENTES = 30
 FORMATOS = (".pdf", ".epub", ".md", ".markdown")
@@ -73,48 +74,218 @@ def apuntar_reciente(ruta: str, titulo: str, autores: str, formato: str, fraccio
 class Biblioteca(QObject):
     cambiado = Signal()
     abrirRuta = Signal(str)
+    abrirCon = Signal(str, "QVariantMap")          # ruta y qué hacer al abrir: {panel, glosa, fraccion, hoja}
     aviso = Signal(str, str)
 
-    def __init__(self, parent=None):
+    def __init__(self, tareas=None, parent=None):
         super().__init__(parent)
-        self._en_curso: list[dict] = []
+        self.tareas = tareas
+        self._datos = estantes.Datos()
+        self._estante = "leyendo"
+        self._orden = "ultima"
+        self._busqueda = ""
+        self._filas: list[dict] = []
+        self._resultados = {"subrayados": [], "fichas": []}
         self._recientes: list[dict] = []
-        self._resumen = ""
+        self._cargando = False
+        self._leido = False
+        self._estantes: list[dict] = []
+        self._hoy: list[dict] = []
+        self._otra_vez = False          # se pidió releer mientras se leía: se relee al terminar (nada se pierde)
+
+    # ------------------------------------------------------------------------------------------------- lo que se ve
+    @Property("QVariantList", notify=cambiado)
+    def estantes(self):
+        return self._estantes
+
+    @Property(str, notify=cambiado)
+    def estante(self):
+        return self._estante
+
+    @Property(str, notify=cambiado)
+    def tituloLista(self):
+        if self._busqueda:
+            return f"Lo que dice «{self._busqueda}»"
+        e = next((x for x in self._estantes if x["clave"] == self._estante), None)
+        return e["texto"] if e else ""
+
+    @Property("QVariantList", constant=True)
+    def ordenes(self):
+        return [{"clave": k, "texto": t} for k, t in estantes.ORDENES]
+
+    @Property(str, notify=cambiado)
+    def orden(self):
+        return self._orden
+
+    @Property(str, notify=cambiado)
+    def busqueda(self):
+        return self._busqueda
 
     @Property("QVariantList", notify=cambiado)
-    def enCurso(self):
-        return self._en_curso
+    def filas(self):
+        return self._filas
+
+    @Property("QVariantList", notify=cambiado)
+    def subrayados(self):
+        return self._resultados["subrayados"]
+
+    @Property("QVariantList", notify=cambiado)
+    def fichas(self):
+        return self._resultados["fichas"]
+
+    @Property("QVariantList", notify=cambiado)
+    def paraHoy(self):
+        return self._hoy
 
     @Property("QVariantList", notify=cambiado)
     def recientes(self):
         return self._recientes
 
+    @Property(bool, notify=cambiado)
+    def cargando(self):
+        return self._cargando
+
+    @Property(bool, notify=cambiado)
+    def leida(self):
+        return self._leido
+
+    @Property(bool, notify=cambiado)
+    def vacia(self):
+        return self._leido and not self._datos.ids_leyendo() and not self._datos.cat and not self._recientes
+
     @Property(str, notify=cambiado)
     def resumen(self):
-        return self._resumen
+        if not self._leido:
+            return "Leyendo la biblioteca…"
+        avisos = " · ".join(self._datos.avisos)
+        return self._datos.resumen() + (f" · {avisos}" if avisos else "")
 
+    # ------------------------------------------------------------------------------------------------- leer
     @Slot()
     def recargar(self) -> None:
-        recientes = []
+        """Vuelve a leer todo (en un hilo si hay tareas): el catálogo, la base, los escritos, los diarios y los recientes."""
+        if self._cargando:
+            self._otra_vez = True
+            return
+        self._recientes = self._recientes_vistos()
+        if self.tareas is None:
+            self._listo(estantes.Datos.leer())
+            return
+        self._cargando, self._otra_vez = True, False
+        self.cambiado.emit()
+        self.tareas.funcion("Leer la biblioteca", lambda **_: estantes.Datos.leer(), al_terminar=self._listo,
+                            al_fallar=self._fallo, silenciosa=True)
+
+    def _listo(self, datos) -> None:
+        self._datos, self._cargando, self._leido = datos, False, True
+        self._recientes = self._recientes_vistos()
+        self._componer()
+        otra, self._otra_vez = self._otra_vez, False
+        if otra:
+            self.recargar()
+
+    def _fallo(self, texto: str) -> None:
+        self._cargando, self._otra_vez = False, False
+        self.aviso.emit(f"La biblioteca no se pudo leer: {texto}", "error")
+        self.cambiado.emit()
+
+    def _componer(self) -> None:
+        self._estantes = self._datos.estantes()
+        self._hoy = self._datos.para_hoy()
+        if self._busqueda:
+            r = self._datos.buscar(self._busqueda)
+            self._filas = estantes.ordenar(r["libros"], self._orden) if self._orden != "ultima" else r["libros"]
+            self._resultados = {"subrayados": r["subrayados"], "fichas": r["fichas"]}
+        else:
+            self._filas = self._datos.filas(self._estante, self._orden)
+            self._resultados = {"subrayados": [], "fichas": []}
+        self.cambiado.emit()
+
+    def _recientes_vistos(self) -> list[dict]:
+        salida = []
         for r in leer_recientes():
             existe = Path(r.get("ruta", "")).is_file()
-            icono = {"epub": "application-epub+zip", "md": "text-markdown", "markdown": "text-markdown"}.get(r.get("formato"), "application-pdf")
-            recientes.append(dict(r, existe=existe, icono=icono, porcentaje=int(round((r.get("fraccion") or 0) * 100)),
-                                  detalle=" · ".join(x for x in (r.get("autores", ""), (r.get("formato") or "").upper(),
-                                                                 "" if existe else "el archivo ya no está") if x)))
-        self._recientes = recientes
-        en_curso = []
-        try:
-            _base, consulta, _b = entorno.lectura_base()
-            for f in consulta.en_curso(limite=8):
-                nombre = "Ñawinchay" if f["origen"] == "nawinchay" else NOMBRES_ORIGEN.get(f["origen"], f["origen"])
-                en_curso.append(dict(f, detalle=" · ".join(x for x in (f.get("autores", ""), f"{f['porcentaje']} % en {nombre}") if x)))
-        except Exception as e:          # sin base de lectura: la portada sigue con los recientes
-            self._resumen = f"La base de lectura no se pudo leer: {e}"
+            salida.append(dict(r, existe=existe))
+        return salida
+
+    @Slot(str)
+    def fijarEstante(self, clave: str) -> None:
+        self._estante, self._busqueda = clave, ""
+        self._componer()
+
+    @Slot(str)
+    def fijarOrden(self, clave: str) -> None:
+        if clave in dict(estantes.ORDENES):
+            self._orden = clave
+            self._componer()
+
+    @Slot(str)
+    def buscar(self, texto: str) -> None:
+        texto = " ".join((texto or "").split())
+        if texto == self._busqueda:
+            return
+        self._busqueda = texto
+        self._componer()
+
+    # ------------------------------------------------------------------------------------------------- abrir
+    def _ruta_de(self, fila: dict) -> str:
+        ruta = fila.get("ruta") or ""
+        if ruta and Path(ruta).is_file():
+            return ruta
+        if int(fila.get("calibre_id", -1)) >= 0:
+            p = ruta_de_calibre(int(fila["calibre_id"]))
+            return str(p) if p else ""
+        return ""
+
+    def _fila(self, clave: str) -> dict | None:
+        return next((f for f in self._filas if f["clave"] == clave), None)
+
+    def _abrir(self, fila: dict, que: dict | None = None) -> None:
+        ruta = self._ruta_de(fila)
+        if not ruta:
+            self.aviso.emit(f"«{fila.get('titulo') or 'Ese libro'}» no tiene PDF ni EPUB a mano (ni en Calibre ni en su ruta).", "aviso")
+            return
+        if que:
+            self.abrirCon.emit(ruta, que)
         else:
-            self._resumen = f"{len(en_curso)} en curso · {len(recientes)} recientes"
-        self._en_curso = en_curso
-        self.cambiado.emit()
+            self.abrirRuta.emit(ruta)
+
+    @Slot(str)
+    def abrirFila(self, clave: str) -> None:
+        f = self._fila(clave)
+        if f is not None:
+            self._abrir(f, f.get("abrirEn") or None)        # nunca abierto aquí: donde quedó en el otro lector
+
+    @Slot(str)
+    def seguirAhi(self, clave: str) -> None:
+        """Abre el libro donde lo dejó el lector que va delante."""
+        f = self._fila(clave)
+        if f is not None and f.get("seguir"):
+            s = f["seguir"]
+            self._abrir(f, {"fraccion": s.get("fraccion") or 0.0, "hoja": s.get("hoja") or 0})
+
+    def _por_id(self, calibre_id: int) -> dict:
+        return self._datos.fila(int(calibre_id))
+
+    @Slot(int)
+    def abrirDeCalibre(self, calibre_id: int) -> None:
+        self._abrir(self._por_id(calibre_id))
+
+    @Slot(int, str)
+    def abrirSubrayado(self, calibre_id: int, uid: str) -> None:
+        self._abrir(self._por_id(calibre_id), {"panel": "glosas", "glosa": uid})
+
+    @Slot(int)
+    def accionHoy(self, i: int) -> None:
+        hoy = self._hoy
+        if not 0 <= i < len(hoy):
+            return
+        p = hoy[i]
+        if p["accion"] == "muestra":
+            self.aviso.emit("La muestra C14.3 se coteja en Biblioteca Studio (Método › Fichas › «Muestra de paráfrasis»): "
+                            f"{Path(p.get('archivo', '')).name}.", "pista")
+        elif p["accion"] in ("repaso", "fichar", "obra") and p.get("calibre_id", -1) >= 0:
+            self._abrir(self._por_id(p["calibre_id"]), {"panel": {"repaso": "repaso", "fichar": "glosas", "obra": "obra"}[p["accion"]]})
 
     @Slot(str)
     def abrirReciente(self, ruta: str) -> None:
@@ -122,14 +293,6 @@ class Biblioteca(QObject):
             self.abrirRuta.emit(ruta)
         else:
             self.aviso.emit("El archivo ya no está en esa ruta; ábralo de nuevo con «Abrir…».", "pista")
-
-    @Slot(int)
-    def abrirDeCalibre(self, calibre_id: int) -> None:
-        ruta = ruta_de_calibre(calibre_id)
-        if ruta is None:
-            self.aviso.emit(f"El libro {calibre_id} no tiene PDF ni EPUB en Calibre.", "aviso")
-            return
-        self.abrirRuta.emit(str(ruta))
 
     @Slot(str)
     def olvidarReciente(self, ruta: str) -> None:

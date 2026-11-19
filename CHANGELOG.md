@@ -6,6 +6,9 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Added
 
+- 2026-11-19 · Fase 5, la maqueta aprobada por el autor: la Biblioteca con estantes, colecciones, «Seguir ahí», «Para
+  hoy» y buscar en la biblioteca, en lo subrayado y en las fichas; buscar en el libro (Ctrl+F); «Aa»; la intención
+  elegida (Ctrl+H); el índice del PDF por títulos; la barra de estado de la base; la barra de abajo en el celular.
 - 2026-11-19 · El contrato con la base de lectura: la posición del EPUB (`pos0`/`pos1` como KOReader y la cita) viaja
   al volcar y vuelve a KOReader por Biblioteca Studio; lo de KOReader se ubica por sus xpointers.
 - 2026-11-19 · Fase 4: Markdown con el motor de flujo; la pestaña «Lectura» (horas de todos los lectores); «Definir»

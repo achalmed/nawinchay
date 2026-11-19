@@ -29,6 +29,8 @@ Item {
     Connections {
         target: studio.espacio
         function onPedir(nombre, datos) {
+            if (nombre === "ajustar" && lector.formato === "pdf")
+                raiz.zoom = 0
             if (nombre === "zoom" && lector.formato === "pdf")
                 raiz.zoom = Math.max(0.3, Math.min(4, (raiz.zoom > 0 ? raiz.zoom : raiz.escala) * (datos.paso > 0 ? 1.15 : 1 / 1.15)))
         }

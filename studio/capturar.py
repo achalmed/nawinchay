@@ -66,6 +66,7 @@ def preparar_muestra(carpeta: Path) -> dict:
     indice.parent.mkdir(parents=True, exist_ok=True)
     import json
     indice.write_text(json.dumps({"libros": {"9001": {"clave": "muestra2026capital"}, "9002": {"clave": "autora2026metodos"}}}), encoding="utf-8")
+    muestra.calibre(carpeta / "biblioteca" / "metadata.db")
     return {"pdf": pdf, "epub": epub, "md": md}
 
 
@@ -78,6 +79,9 @@ def main() -> int:
     parser.add_argument("--seleccion", action="store_true", help="deja un pasaje seleccionado (la barra de anotar a la vista)")
     parser.add_argument("--fichar", action="store_true", help="abre «Fichar…» con un pasaje, simulado")
     parser.add_argument("--panel", default="", help="el panel lateral: glosas · pasadas · obra · repaso · lectura")
+    parser.add_argument("--aa", action="store_true", help="abre «Aa» (fuente, tamaño, interlineado, columna y fondo) en un EPUB")
+    parser.add_argument("--buscar", default="", help="busca ese texto en el libro abierto (la fila de «Buscar»)")
+    parser.add_argument("--fondo", default="", help="papel · tema · sepia (el fondo de un libro de flujo)")
     parser.add_argument("--ancho", type=int, default=1440)
     parser.add_argument("--alto", type=int, default=900)
     args = parser.parse_args()
@@ -117,7 +121,7 @@ def main() -> int:
 
     from nawinchay_app import aplicacion
     from gui_comun.nucleo import Aplicacion
-    from gui_comun.qt import QTimer
+    from gui_comun.qt import QMetaObject, QObject, QTimer
 
     app = Aplicacion(aplicacion.APP_ID, aplicacion.NOMBRE, version=aplicacion.APP_VERSION, nombre_ajustes=aplicacion.APP_NAME)
     libros = preparar_muestra(Path(os.environ["NAWINCHAY_CAPTURA"]))
@@ -141,6 +145,10 @@ def main() -> int:
     lector.anotar("concepto")
     lector.volcar(True)
     lector.cerrar()
+    lector.abrir(str(libros["md"]))                    # un Markdown abierto aquí: su estante en la Biblioteca
+    lector.cerrar()
+    if args.fondo:
+        lector.fijarFondo(args.fondo)
     biblioteca.recargar()
     if args.libro in ("pdf", "epub", "md"):
         biblioteca.abrirRuta.emit(str(libros[args.libro]))
@@ -208,6 +216,11 @@ def main() -> int:
             piezas["fichador"].preparar("textual")
             piezas["fichador"].fijar("uso", "Definir la decisión de estudiar en el marco teórico")
             piezas["fichador"].simular()
+        if args.buscar and lector.abierto:
+            lector.buscarEnLibro(args.buscar)
+            raiz.findChild(QObject, "barraLectura").setProperty("buscando", True)
+        if args.aa and lector.abierto:
+            QMetaObject.invokeMethod(raiz.findChild(QObject, "ajustesLectura"), "open")
         app.capturar(args.salida, espera_ms=2500)
 
     QTimer.singleShot(600, listo)

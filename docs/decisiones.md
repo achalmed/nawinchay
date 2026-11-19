@@ -116,6 +116,40 @@ Con la misma delegación del autor («toma las mejores decisiones y continúe»)
 - El papel del PDF es blanco también en el tema oscuro (como `PaginaQtPdf` de gui-comun, que no se exporta en su
   `qmldir`): es el color del documento, no de la ventana.
 
+### §2.5 La maqueta aprobada por el autor, entera: la fase 5 (2026-11-19)
+
+El autor aprobó la maqueta («apruebo la maqueta de nawinchay, está excelente», 2026-11-19, transmitido por la sesión
+madre). Al cotejarla con lo construido en las fases 1 a 4, la lectura estaba casi completa y la Biblioteca no: era una
+lista de lo que se leía. La fase 5 hace lo que faltaba, con estas decisiones:
+
+- **La Biblioteca sale de un solo lugar sin Qt** (`estantes.py`, `Datos`), que **solo lee**: el catálogo de Calibre por
+  `../biblioteca-studio/lib/indice.py editorial` (`mode=ro`; 0,15 s con la biblioteca real) y la clave de `indice.json`; la base de lectura en
+  pocas consultas; los escritos y sus fichas por `../biblioteca-studio/lib/consulta.py`; el repaso por `../biblioteca-studio/lib/repaso.py`; las muestras C14.3 por
+  sus `registro/muestra-parafrasis-*.yml`; los diarios y recientes propios. Se lee en un hilo (las tareas de gui-comun):
+  con los datos reales tarda de 4 a 7 s, sobre todo por las fichas de los escritos. Lo que se pide releer mientras se lee
+  se relee al terminar (nada se pierde).
+- **Las cifras tienen que servir para decidir.** Contadas sin filtro, con los datos reales daban 257 «leyendo» y 2 204
+  tarjetas «para hoy». Por eso: **Leyendo ahora** es lo no terminado y leído en los últimos 30 días en cualquier lector
+  (`DIAS_LEYENDO`), más lo abierto aquí; **Para repasar hoy** cuenta las tarjetas que vencen hoy y ya entraron al repaso,
+  y las nuevas solo de los libros que se están leyendo (la regla de `../biblioteca-studio/lib/repaso.py` cuenta toda ficha nueva como del día);
+  **Por fichar** es la regla de Biblioteca Studio (`inicio.por_fichar`: un subrayado de 12 caracteres o más que ninguna
+  ficha de su libro contiene). Con los datos reales: 29, 9 y 117.
+- **«Va delante» solo si el libro ya se leyó aquí**: si no, la fila dice dónde quedó cada lector y abrirla lleva ahí (lo
+  natural para un libro empezado en KOReader). «Seguir ahí» abre donde va el otro lector.
+- **Colecciones de Calibre = sus series**, como el filtro «Colección» de Biblioteca Studio; se muestran las ocho mayores.
+- **Buscar en el libro** (Ctrl+F) recorre el libro entero (cada aparición, sin mayúsculas y con los espacios colapsados,
+  como el cotejo) y deja el hallazgo seleccionado: se anota o se ficha en el acto. **Ctrl+H** resalta con la intención
+  elegida en la barra.
+- **«Aa»**: el papel y el sepia son colores del documento (como el blanco del PDF) y vienen de Python como dato; la fuente
+  y el interlineado se aplican sobre el `QTextDocument` del capítulo (`pintarFlujo`), no en QML: la familia de los studios
+  no fija fuentes en QML (`test_qml_sin_colores_ni_fuentes_propios`). Se ofrecen solo las fuentes de lectura instaladas.
+- **El índice del PDF** por sus marcadores (`QPdfBookmarkModel`), con la página impresa, y debajo las hojas; el encabezado
+  de cada parte va dentro de su primera fila (las secciones del `ListView` se repetían al reposicionarse).
+- **El celular**: una columna; los estantes en un desplegable; «Para hoy» debajo de la lista; abajo, la barra de la
+  maqueta (Biblioteca, Leer, Glosas, Pasadas, Repaso), con el margen en un cajón.
+
+Pruebas: `tests/test_fase5.py` (sobre un Calibre de muestra de cinco libros y tres series, `muestra.calibre`).
+
 ### §2.4 El contrato con la base de lectura, completo (2026-11-19)
 
 Lo que §1.3 dejó pendiente se hizo en biblioteca-studio (su decisión §9.14, commit `705475a`): `nawinchay` es un origen

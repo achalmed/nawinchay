@@ -436,6 +436,16 @@ class Mapa:
         t = self.texto
         return {"exacto": t[inicio:fin], "prefijo": t[max(0, inicio - contexto):inicio], "sufijo": t[fin:fin + contexto]}
 
+    def todas(self, pasaje: str, limite: int = 200) -> list[tuple[int, int]]:
+        """Cada aparición de `pasaje` en el capítulo (sin mayúsculas, con los espacios colapsados), como (inicio, fin)."""
+        from nawinchay_app.motor_pdf import _normalizar_con_mapa
+
+        aguja, _ = _normalizar_con_mapa(pasaje.strip())
+        if len(aguja) < 2:
+            return []
+        normal, mapa = _normalizar_con_mapa(self.texto)
+        return [(mapa[m.start()], mapa[m.end() - 1] + 1) for m in re.finditer(re.escape(aguja), normal)][:limite]
+
     def buscar(self, pasaje: str, prefijo: str = "") -> tuple[int, int] | None:
         """Vuelve a encontrar un pasaje en el capítulo (con los espacios colapsados); con varias apariciones, la que mejor
         calza con el prefijo."""

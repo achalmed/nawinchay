@@ -19,6 +19,11 @@ from nawinchay_app import entorno, motor_epub, motor_markdown, motor_pdf
 from nawinchay_app.controladores import biblioteca as bib
 
 ESPERA_VOLCADO_MS = 15000
+MAX_HALLAZGOS = 300
+# lo que elige quien lee en «Aa» (maqueta): las fuentes que se ofrecen si están instaladas y el fondo de la hoja de un libro
+# de flujo. Los colores del papel y del sepia son del documento (como el blanco del PDF), no de la ventana: vienen como dato.
+FUENTES_LECTURA = ("Literata", "Source Serif 4", "Noto Serif", "DejaVu Serif", "Liberation Serif", "Inter", "Noto Sans")
+FONDOS = (("papel", "Papel", "#ffffff", "#1d1d1b"), ("tema", "Tema", "", ""), ("sepia", "Sepia", "#f4ecd8", "#5b4636"))
 
 
 class Lector(QObject):
@@ -30,6 +35,8 @@ class Lector(QObject):
     baseCambiada = Signal()
     ajustesCambiados = Signal()
     irA = Signal(int, float)         # hoja (PDF) o capítulo (EPUB), y la fracción vertical a la que ir
+    marcarFlujo = Signal(int, int)   # que el TextEdit seleccione ese tramo (un hallazgo de «Buscar»)
+    busquedaCambiada = Signal()
     aviso = Signal(str, str)
 
     def __init__(self, parent=None):
@@ -50,10 +57,18 @@ class Lector(QObject):
         self._sel: dict | None = None
         self._revision = 0
         self._estado_base = ""
+        self._esquema: list[dict] | None = None
         self._otros: list[dict] = []
         self._solo_hoja = False
         self._volcar_auto = True
         self._ajustes = QSettings()
+        self._fuente = str(self._ajustes.value("lectura/fuente", "") or "")
+        self._interlineado = float(self._ajustes.value("lectura/interlineado", 1.5) or 1.5)
+        self._fondo = str(self._ajustes.value("lectura/fondo", "tema") or "tema")
+        self._intencion = str(self._ajustes.value("lectura/intencion", "cita") or "cita")
+        self._buscado = ""
+        self._hallazgos: list[dict] = []
+        self._hallazgo = -1
         self._tamano = float(self._ajustes.value("lectura/tamano", 13) or 13)
         self._columna = int(self._ajustes.value("lectura/columna", 38) or 38)
         self._volcar_auto = str(self._ajustes.value("lectura/volcarSolo", "true")).lower() != "false"
@@ -122,8 +137,17 @@ class Lector(QObject):
         if self._epub:
             return [dict(e) for e in self._epub.indice]
         if self._pdf:
-            return [{"titulo": f"p. {self._pdf.etiqueta(h)}" if self._pdf.etiqueta(h) != str(h) else f"Hoja {h}", "capitulo": h, "nivel": 1}
-                    for h in range(1, self._pdf.hojas + 1)]
+            # como la maqueta: el índice por títulos (si el PDF lo trae), con su página impresa, y después las hojas
+            if self._esquema is None:
+                try:
+                    self._esquema = self._pdf.esquema()
+                except Exception:          # un índice roto no impide leer
+                    self._esquema = []
+            titulos = [{"titulo": e["titulo"], "capitulo": e["hoja"], "nivel": e["nivel"], "pagina": self._pdf.etiqueta(e["hoja"]),
+                        "seccion": "Índice"} for e in self._esquema]
+            hojas = [{"titulo": f"p. {self._pdf.etiqueta(h)}" if self._pdf.etiqueta(h) != str(h) else f"Hoja {h}", "capitulo": h,
+                      "nivel": 1, "pagina": "", "seccion": "Hojas"} for h in range(1, self._pdf.hojas + 1)]
+            return titulos + hojas
         return []
 
     @Property(int, notify=capituloCambiado)
@@ -257,6 +281,7 @@ class Lector(QObject):
             self._fraccion_cap = float(p.get("fraccion_capitulo") or 0)
         self._mapas.clear()
         self._capitulos_hallados.clear()
+        self._esquema = None
         self._mapa = self._mapa_de(self._capitulo) if self._epub else None
         self._sel = None
         self._releer_base()
@@ -279,6 +304,8 @@ class Lector(QObject):
         bib.apuntar_reciente(str(self._libro.ruta), self._libro.titulo, self._libro.autores, self._libro.formato, self.fraccion)
         self._libro = self._diario = self._pdf = self._epub = self._mapa = None
         self._glosas, self._sel, self._otros = [], None, []
+        self._buscado, self._hallazgos, self._hallazgo = "", [], -1
+        self.busquedaCambiada.emit()
         self._rects_calculados.clear()
         self._rangos.clear()
         self._estado_base = ""
@@ -387,9 +414,11 @@ class Lector(QObject):
             return
         if self._pdf:
             self._diario.avanzar(hoja=self._hoja, hojas=self._pdf.hojas, fraccion=self.fraccion)
+            self._diario.progreso["pagina"] = self._pdf.etiqueta(self._hoja)     # «Aquí, p. 47 (hoja 59)» en la Biblioteca
         else:
             self._diario.avanzar(hoja=None, hojas=None, fraccion=self.fraccion)
-            self._diario.progreso.update(capitulo=self._capitulo, fraccion_capitulo=round(self._fraccion_cap, 4))
+            self._diario.progreso.update(capitulo=self._capitulo, fraccion_capitulo=round(self._fraccion_cap, 4),
+                                         titulo_capitulo=self.tituloCapitulo)
         self._diario.guardar()
         self._programar()
 
@@ -560,7 +589,7 @@ class Lector(QObject):
         desplazamiento se conserva). Lo ajeno se ubica por su texto."""
         if not self._mapa or documento_quick is None:
             return
-        from PySide6.QtGui import QColor, QTextCharFormat, QTextCursor
+        from PySide6.QtGui import QColor, QTextBlockFormat, QTextCharFormat, QTextCursor
 
         doc = documento_quick.textDocument()
         doc.setUndoRedoEnabled(False)
@@ -577,6 +606,18 @@ class Lector(QObject):
             c.setPosition(r[0])
             c.setPosition(min(r[1], doc.characterCount() - 1), QTextCursor.MoveMode.KeepAnchor)
             c.mergeCharFormat(f)
+        # la fuente de «Aa» (la del tema es la que el TextEdit dio al documento) y el interlineado, sobre el capítulo entero:
+        # no cambian las posiciones del texto; QML no fija fuentes (regla de la familia de los studios)
+        letra = QTextCharFormat()
+        letra.setFontFamilies([self._fuente or doc.defaultFont().family()])
+        todo = QTextCursor(doc)
+        todo.select(QTextCursor.SelectionType.Document)
+        todo.mergeCharFormat(letra)
+        bloque = QTextBlockFormat()
+        bloque.setLineHeight(self._interlineado * 100, QTextBlockFormat.LineHeightTypes.ProportionalHeight.value)
+        c = QTextCursor(doc)
+        c.select(QTextCursor.SelectionType.Document)
+        c.mergeBlockFormat(bloque)
 
     @Slot(int, result=str)
     def glosaEn(self, posicion: int) -> str:
@@ -718,10 +759,21 @@ class Lector(QObject):
         except Exception:
             self._otros = []
         if not self._estado_base.startswith("La base de lectura no"):
+            # como la maqueta: «Base de lectura: 48 subrayados de este libro · KOReader 21 · Zotero 9 · aquí 15 · sincronizada a las 10:00»
             n = len(self._glosas)
-            propias = sum(1 for g in self._glosas if g["propia"])
-            self._estado_base = (f"{n} glosa{'s' if n != 1 else ''} en la base de lectura ({propias} de aquí)"
-                                 + (" · falta volcar lo último" if self._diario and self._diario.pendiente else ""))
+            por: dict[str, int] = {}
+            for g in self._glosas:
+                for o in g.get("vive_en") or []:
+                    por[o] = por.get(o, 0) + 1
+            orden = ["koreader", "zotero", "okular", "yachay", an.ORIGEN]
+            partes = [f"Base de lectura: {n} {'subrayado' if n == 1 else 'subrayados'} de este libro"]
+            partes += [f"{an.NOMBRES_ORIGEN.get(o, o)} {por[o]}" for o in sorted(por, key=lambda o: orden.index(o) if o in orden else 99)]
+            sincronia = _ultima_sincronia()
+            if sincronia:
+                partes.append(f"sincronizada a las {sincronia}")
+            if self._diario and self._diario.pendiente:
+                partes.append("falta volcar lo último")
+            self._estado_base = " · ".join(partes)
         self.baseCambiada.emit()
 
     @Slot()
@@ -772,6 +824,151 @@ class Lector(QObject):
         if not automatico:
             self.aviso.emit(f"Volcado a la base de lectura: {_texto_plan(plan)}.", "positivo")
 
+    # ------------------------------------------------------------------------------------------ buscar en el libro
+    @Property(str, notify=busquedaCambiada)
+    def buscado(self):
+        return self._buscado
+
+    @Property("QVariantList", notify=busquedaCambiada)
+    def hallazgos(self):
+        return self._hallazgos
+
+    @Property(int, notify=busquedaCambiada)
+    def hallazgo(self):
+        return self._hallazgo
+
+    @Slot(str)
+    def buscarEnLibro(self, texto: str) -> None:
+        """«Buscar» (Ctrl+F): cada aparición en el libro entero, con su lugar y su contexto; va a la primera desde donde se
+        está leyendo. El hallazgo queda seleccionado: se puede anotar o fichar en el acto."""
+        texto = " ".join((texto or "").split())
+        self._buscado, self._hallazgos, self._hallazgo = texto, [], -1
+        if len(texto) >= 2 and (self._pdf or self._epub):
+            if self._pdf:
+                for h in range(1, self._pdf.hojas + 1):
+                    for s in self._pdf.todas(h, texto):
+                        t = self._pdf.texto(h)
+                        self._hallazgos.append({"hoja": h, "capitulo": h, "inicio": s["inicio"], "fin": s["fin"], "rects": s["rects"],
+                                                "lugar": f"p. {self._pdf.etiqueta(h)}", "contexto": _contexto(t, s["inicio"], s["fin"])})
+                    if len(self._hallazgos) >= MAX_HALLAZGOS:
+                        break
+            else:
+                for c in self._epub.capitulos:
+                    mapa = self._mapa_de(c.indice)
+                    for i, f in mapa.todas(texto):
+                        self._hallazgos.append({"hoja": 0, "capitulo": c.indice, "inicio": i, "fin": f, "rects": [],
+                                                "lugar": c.titulo or f"Cap. {c.indice}", "contexto": _contexto(mapa.texto, i, f)})
+                    if len(self._hallazgos) >= MAX_HALLAZGOS:
+                        break
+        self.busquedaCambiada.emit()
+        if self._hallazgos:
+            aqui = self._hoja if self._pdf else self._capitulo
+            self.irAHallazgo(next((k for k, x in enumerate(self._hallazgos) if x["capitulo"] >= aqui), 0))
+        elif texto:
+            self.aviso.emit(f"«{texto}» no aparece en el libro.", "pista")
+
+    @Slot(int)
+    def irAHallazgo(self, k: int) -> None:
+        if not self._hallazgos:
+            return
+        k %= len(self._hallazgos)
+        x = self._hallazgos[k]
+        self._hallazgo = k
+        if self._pdf:
+            self.irAHoja(x["hoja"])
+            self._sel = {"texto": self._pdf.texto(x["hoja"])[x["inicio"]:x["fin"]], "rects": x["rects"], "inicio": x["inicio"],
+                         "fin": x["fin"], "hoja": x["hoja"]}
+            self.irA.emit(x["hoja"], float(x["rects"][0][2]) if x["rects"] else 0.0)
+        else:
+            self.irACapitulo(x["capitulo"])
+            self.seleccionarFlujo(x["inicio"], x["fin"])
+            self.irA.emit(self._capitulo, x["inicio"] / max(1, len(self._mapa.texto)))
+            self.marcarFlujo.emit(x["inicio"], x["fin"])
+        self.seleccionCambiada.emit()
+        self.busquedaCambiada.emit()
+
+    @Slot(int)
+    def siguienteHallazgo(self, paso: int) -> None:
+        if self._hallazgos:
+            self.irAHallazgo(self._hallazgo + (1 if paso >= 0 else -1))
+
+    @Slot()
+    def dejarDeBuscar(self) -> None:
+        if self._buscado or self._hallazgos:
+            self._buscado, self._hallazgos, self._hallazgo = "", [], -1
+            self.busquedaCambiada.emit()
+
+    # ------------------------------------------------------------------------------------- la intención elegida
+    @Property(str, notify=ajustesCambiados)
+    def intencion(self):
+        return self._intencion
+
+    @Slot(str)
+    def fijarIntencion(self, clave: str) -> None:
+        if clave in an.COLOR:
+            self._intencion = clave
+            self._ajustes.setValue("lectura/intencion", clave)
+            self.ajustesCambiados.emit()
+
+    @Slot(result=str)
+    def anotarActual(self) -> str:
+        """«Resaltar» (Ctrl+H): la selección con la intención elegida en la barra de lectura."""
+        return self.anotar(self._intencion)
+
+    # -------------------------------------------------------------------------------------------- «Aa» (flujo)
+    @Property(str, notify=ajustesCambiados)
+    def fuente(self):
+        return self._fuente
+
+    @Property("QVariantList", constant=True)
+    def fuentes(self):
+        """«Del tema» y las fuentes de lectura instaladas (de `FUENTES_LECTURA`)."""
+        try:
+            from PySide6.QtGui import QFontDatabase
+            instaladas = set(QFontDatabase.families())
+        except Exception:
+            instaladas = set()
+        return [{"familia": "", "texto": "Del tema"}] + [{"familia": f, "texto": f} for f in FUENTES_LECTURA if f in instaladas]
+
+    @Property(float, notify=ajustesCambiados)
+    def interlineado(self):
+        return self._interlineado
+
+    @Property(str, notify=ajustesCambiados)
+    def fondo(self):
+        return self._fondo
+
+    @Property("QVariantList", constant=True)
+    def fondos(self):
+        return [{"clave": k, "texto": t} for k, t, _f, _c in FONDOS]
+
+    @Property(str, notify=ajustesCambiados)
+    def colorFondo(self):
+        return next((f for k, _t, f, _c in FONDOS if k == self._fondo), "")
+
+    @Property(str, notify=ajustesCambiados)
+    def colorTexto(self):
+        return next((c for k, _t, _f, c in FONDOS if k == self._fondo), "")
+
+    @Slot(str)
+    def fijarFuente(self, familia: str) -> None:
+        self._fuente = familia or ""
+        self._ajustes.setValue("lectura/fuente", self._fuente)
+        self.ajustesCambiados.emit()
+
+    @Slot(float)
+    def fijarInterlineado(self, v: float) -> None:
+        self._interlineado = round(max(1.0, min(2.4, float(v))), 2)
+        self._ajustes.setValue("lectura/interlineado", self._interlineado)
+        self.ajustesCambiados.emit()
+
+    @Slot(str)
+    def fijarFondo(self, clave: str) -> None:
+        if clave in [k for k, *_r in FONDOS]:
+            self._fondo = clave
+            self._ajustes.setValue("lectura/fondo", clave)
+            self.ajustesCambiados.emit()
+
     # -------------------------------------------------------------------------------------------------- ajustes
     @Slot(float)
     def fijarTamanoLetra(self, t: float) -> None:
@@ -790,6 +987,27 @@ class Lector(QObject):
         self._volcar_auto = bool(v)
         self._ajustes.setValue("lectura/volcarSolo", "true" if v else "false")
         self.ajustesCambiados.emit()
+
+
+def _ultima_sincronia() -> str:
+    """La hora de la última sincronía de la base con KOReader, Zotero, Okular o Yachay («10:00»; otro día, «18/11 10:00»)."""
+    try:
+        from nawinchay_app import estantes
+        base, _c, _b = entorno.lectura_base()
+        with base.lector() as c:
+            if c is None:
+                return ""
+            f = c.execute("SELECT max(momento) FROM corridas WHERE origen IN ('koreader', 'zotero', 'okular', 'yachay')").fetchone()
+        return estantes.hora_local(f[0]) if f and f[0] else ""
+    except Exception:
+        return ""
+
+
+def _contexto(texto: str, inicio: int, fin: int, n: int = 40) -> str:
+    """El hallazgo con un poco de lo que lo rodea, en una línea («…lo de antes [el hallazgo] lo de después…»)."""
+    antes = " ".join(texto[max(0, inicio - n):inicio].split())
+    despues = " ".join(texto[fin:fin + n].split())
+    return f"…{antes} {' '.join(texto[inicio:fin].split())} {despues}…".strip()
 
 
 def _fragmento(xpointer) -> int | None:

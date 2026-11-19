@@ -39,7 +39,7 @@ DESCRIPCION = ("El lector del ecosistema: PDF y EPUB con las anotaciones de todo
                "Yachay y lo anotado aquí) en un solo margen. Lo que se anota va a la base de lectura de Biblioteca Studio, "
                "la fuente única de subrayados, notas, progreso y horas, y desde ella vuelve a los demás lectores.")
 ACENTO = "teal"                            # el icono del lanzador: la única marca del studio
-VISTAS = (("biblioteca", "Biblioteca", "bookcase"), ("lectura", "Lectura", "document-preview"))
+VISTAS = (("biblioteca", "Biblioteca", "folder-library"), ("lectura", "Lectura", "document-preview"))
 PANELES = (("glosas", "Glosas"), ("pasadas", "Pasadas"), ("obra", "Obra"), ("repaso", "Repaso"), ("lectura", "Lectura"))
 
 
@@ -127,7 +127,7 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
     consola = Consola()
     tareas = Tareas(consola)
     espacio = Espacio()
-    biblioteca = Biblioteca()
+    biblioteca = Biblioteca(tareas)
     lector = Lector()
     fichador = Fichador(lector, tareas)
     estudio = Estudio(lector)
@@ -142,7 +142,24 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
             espacio.fijarVista("lectura")
             biblioteca.recargar()
 
+    def abrir_con(ruta: str, que: dict) -> None:
+        """Abrir desde la Biblioteca con algo que hacer: un panel (repaso, glosas, obra), una glosa, o donde va otro lector."""
+        if not lector.abrir(ruta):
+            return
+        espacio.fijarVista("lectura")
+        if que.get("panel"):
+            espacio.fijarPanel(que["panel"])
+            espacio.pedir.emit("panel", {})
+        if que.get("glosa"):
+            lector.irAGlosa(que["glosa"])
+        elif que.get("hoja") and lector.formato == "pdf":
+            lector.irAHoja(int(que["hoja"]))
+        elif que.get("fraccion"):
+            lector.irAFraccion(float(que["fraccion"]))
+        biblioteca.recargar()
+
     biblioteca.abrirRuta.connect(abrir)
+    biblioteca.abrirCon.connect(abrir_con)
 
     # --- Archivo
     acciones.registrar("archivo.abrir", "&Abrir…", "document-open", StandardKey.Open, "Archivo", al_disparar=pedir("abrir"),
@@ -176,11 +193,17 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
                        al_disparar=lambda *_: lector.paso(-1))
     acciones.registrar("ir.hoja", "&Ir a la hoja o al capítulo…", "go-jump", "Ctrl+G", "Ir", habilitada=False,
                        al_disparar=pedir("ir"))
+    acciones.registrar("ir.buscar", "&Buscar en el libro…", "edit-find", StandardKey.Find, "Ir", habilitada=False,
+                       al_disparar=pedir("buscar"),
+                       descripcion="Cada aparición en el libro entero; el hallazgo queda seleccionado para anotarlo o ficharlo")
     # --- Anotar
     for i, (clave, texto, _color) in enumerate(INTENCIONES, start=1):
         acciones.registrar(f"anotar.{clave}", f"Anotar como &{texto.lower()}", "draw-highlight", f"Alt+{i}", "Anotar", habilitada=False,
                            al_disparar=lambda *_, c=clave: lector.anotar(c),
                            descripcion=f"La selección, como {texto.lower()}; queda en el diario del libro y va a la base de lectura")
+    acciones.registrar("anotar.resaltar", "&Resaltar con la intención elegida", "draw-highlight", "Ctrl+H", "Anotar",
+                       habilitada=False, al_disparar=lambda *_: lector.anotarActual(),
+                       descripcion="La selección, con la intención de la barra de lectura")
     acciones.registrar("anotar.nota", "Anotar con &nota…", "document-edit", "Ctrl+Alt+N", "Anotar", habilitada=False,
                        al_disparar=pedir("nota"), descripcion="La selección con una nota propia (la intención se elige en el diálogo)")
     acciones.registrar("anotar.fichar", "&Fichar…", "document-new", "Ctrl+Alt+F", "Anotar", habilitada=False,
@@ -207,8 +230,8 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
     acciones.definir_menus([
         ("&Archivo", ["archivo.abrir", "archivo.cerrar", "|", "archivo.okular", "archivo.carpeta", "|", "app.salir"]),
         ("&Ver", [f"ver.{n}" for n, *_r in VISTAS] + ["|"] + [f"ver.panel.{n}" for n, _t in PANELES] + ["ver.solo_hoja", "|", "ver.letra_mas", "ver.letra_menos", "|", "ventana.pantalla_completa"]),
-        ("&Ir", ["ir.siguiente", "ir.anterior", "ir.hoja"]),
-        ("A&notar", [f"anotar.{c}" for c, *_r in INTENCIONES] + ["|", "anotar.nota", "anotar.fichar", "anotar.definir", "anotar.copiar"]),
+        ("&Ir", ["ir.siguiente", "ir.anterior", "ir.hoja", "|", "ir.buscar"]),
+        ("A&notar", ["anotar.resaltar", "|"] + [f"anotar.{c}" for c, *_r in INTENCIONES] + ["|", "anotar.nota", "anotar.fichar", "anotar.definir", "anotar.copiar"]),
         ("&Lectura", ["base.simular", "base.volcar", "base.releer", "|", "base.auto"]),
         ("&Herramientas", ["ventana.paleta"]),
         ("A&justes", ["app.ajustes"]),
@@ -226,13 +249,14 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
 
     def disponibilidad():
         abierto = lector.abierto
-        for nombre in ("archivo.cerrar", "archivo.carpeta", "ir.siguiente", "ir.anterior", "ir.hoja", "base.simular", "base.releer"):
+        for nombre in ("archivo.cerrar", "archivo.carpeta", "ir.siguiente", "ir.anterior", "ir.hoja", "ir.buscar", "base.simular", "base.releer"):
             acciones.habilitar(nombre, abierto)
         acciones.habilitar("archivo.okular", abierto and lector.formato == "pdf")
         acciones.habilitar("base.volcar", abierto and lector.pendiente)
         for c, *_r in INTENCIONES:
             acciones.habilitar(f"anotar.{c}", lector.haySeleccion)
         acciones.habilitar("anotar.nota", lector.haySeleccion)
+        acciones.habilitar("anotar.resaltar", lector.haySeleccion)
         acciones.habilitar("anotar.fichar", lector.haySeleccion)
         acciones.habilitar("anotar.definir", lector.haySeleccion)
         acciones.habilitar("anotar.copiar", lector.haySeleccion)

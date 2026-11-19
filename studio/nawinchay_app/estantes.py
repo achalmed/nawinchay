@@ -1,0 +1,555 @@
+"""nawinchay_app/estantes.py — la Biblioteca de la maqueta aprobada por el autor (2026-11-19, `docs/maqueta.html`), sin Qt.
+
+Objetivo: abrir Ñawinchay y saber qué leer y qué hacer hoy. Estantes con su cifra (Leyendo ahora, Por fichar, Para
+  repasar hoy, Leídos, Toda la biblioteca, las colecciones de Calibre y las carpetas de Markdown), cada libro con su
+  avance aquí y en el lector que va delante, sus horas, sus subrayados y lo que queda sin ficha, y la columna «Para hoy».
+Método: SOLO LEE, de lo que ya existe: el catálogo de Calibre (`lib/indice.py editorial`, `mode=ro`) con la clave de
+  `indice.json`; la base de lectura (progreso, anotaciones, fichas de obra, corridas); los escritos y sus fichas
+  (`lib/consulta.py` de biblioteca-studio); el repaso (`lib/repaso.py para_hoy`); las muestras C14.3 (`registro/` de cada
+  escrito); los diarios y los recientes de Ñawinchay. «Por fichar» es la regla de Biblioteca Studio (`inicio.por_fichar`):
+  un subrayado de 12 caracteres o más que ninguna ficha de su libro contiene.
+Límite: lo que no se puede leer se omite con su aviso (sin base no hay horas; sin escritos no hay repaso); nada se inventa.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import unicodedata
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+from nawinchay_app import entorno
+
+ESTANTES = (("leyendo", "Leyendo ahora"), ("fichar", "Por fichar"), ("repasar", "Para repasar hoy"), ("leidos", "Leídos"),
+            ("todos", "Toda la biblioteca"))
+ORDENES = (("ultima", "Última lectura"), ("titulo", "Título"), ("autor", "Autor"), ("avance", "Avance"))
+NOMBRES = {"koreader": "KOReader", "zotero": "Zotero", "okular": "Okular", "yachay": "Yachay", "nawinchay": "aquí"}
+TITULOS_OBRA = {"pregunta": "Pregunta", "metodo": "Método", "datos": "Datos", "hallazgo": "Hallazgo", "limites": "Límites",
+                "uso": "Uso que le daré"}
+MAX_FILAS = 200
+MIN_POR_FICHAR = 12
+DIAS_LEYENDO = 30            # «Leyendo ahora»: sin terminar y leído en el último mes, en cualquier lector (o abierto aquí)
+
+
+def normal(t: str) -> str:
+    t = unicodedata.normalize("NFKD", str(t or "")).encode("ascii", "ignore").decode().lower()
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", t).split())
+
+
+def _y(lista: list[str]) -> str:
+    lista = [x for x in lista if x]
+    return " y ".join(lista) if len(lista) <= 2 else ", ".join(lista[:-1]) + " y " + lista[-1]
+
+
+def duracion(segundos) -> str:
+    m = int(segundos or 0) // 60
+    h, m = divmod(m, 60)
+    return f"{h} h {m:02d} min" if h else f"{m} min"
+
+
+def _bs():
+    from nawinchay_app import estudio
+    return estudio._bs(), estudio._modulo
+
+
+# --------------------------------------------------------------------------------------------------------- el catálogo
+def catalogo() -> tuple[dict[int, dict], Path | None]:
+    """({calibre_id: libro}, carpeta de la biblioteca): los libros de Calibre con PDF o EPUB, en solo lectura."""
+    bs, modulo = _bs()
+    indice = modulo("nawinchay_bs_indice", bs / "lib" / "indice.py")
+    env = entorno.core_env()
+    db = Path(os.environ.get("CALIBRE_DB") or getattr(env, "CALIBRE_DB", "") or "")
+    if not db.is_file():
+        return {}, None
+    ed = indice.editorial(db)["libros"]
+    try:
+        ind = json.loads(indice.ruta_indice().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        ind = {}
+    claves = ind.get("libros") or {}
+    salida = {}
+    for b, d in ed.items():
+        formatos = [f["formato"] for f in d["formatos"] if f["formato"] in ("PDF", "EPUB")]
+        if not formatos:
+            continue
+        x = claves.get(str(b)) or {}
+        anio = str(d.get("pubdate") or "")[:4]
+        salida[int(b)] = {"calibre_id": int(b), "titulo": d["titulo"], "autores": d["autores"],
+                          "anio": anio if anio.isdigit() and anio not in ("0101", "0100") and int(anio) > 1000 else "",
+                          "serie": d.get("serie") or "", "formatos": formatos, "carpeta": d["carpeta"],
+                          "portada": bool(d.get("has_cover")), "clave": x.get("clave") or "", "zotero": x.get("zotero_key") or ""}
+    return salida, db.parent
+
+
+# ----------------------------------------------------------------------------------------------------- lo que se leyó
+def _base():
+    base, consulta, _b = entorno.lectura_base()
+    return base, consulta
+
+
+def lectura() -> dict:
+    """Todo lo de la base que la Biblioteca necesita, en pocas consultas: progreso por libro y origen, subrayados vivos,
+    fichas de obra de Yachay y la última sincronía."""
+    base, _c = _base()
+    salida = {"progreso": {}, "subrayados": {}, "obra": {}, "sincronia": "", "libros": {}}
+    with base.lector() as c:
+        if c is None:
+            return salida
+        for g in c.execute("SELECT * FROM progreso WHERE calibre_id IS NOT NULL"):
+            salida["progreso"].setdefault(int(g["calibre_id"]), []).append(dict(g))
+        for a in c.execute("SELECT a.uid, a.calibre_id, a.texto, a.pagina, a.hoja, a.capitulo, a.intencion, a.creada, "
+                           "(SELECT group_concat(origen) FROM presencias p WHERE p.anotacion_id = a.id AND p.ausente IS NULL) AS vive "
+                           "FROM anotaciones a WHERE a.borrada IS NULL AND a.calibre_id IS NOT NULL"):
+            salida["subrayados"].setdefault(int(a["calibre_id"]), []).append(dict(a))
+        for f in c.execute("SELECT * FROM fichas_obra WHERE origen = 'yachay' AND baja IS NULL"):
+            salida["obra"][int(f["calibre_id"])] = base.ficha_obra_publica(f)
+        for r in c.execute("SELECT calibre_id, titulo, autores FROM libros"):
+            salida["libros"][int(r["calibre_id"])] = {"titulo": r["titulo"], "autores": r["autores"]}
+        f = c.execute("SELECT max(momento) FROM corridas WHERE origen IN ('koreader', 'zotero', 'okular', 'yachay')").fetchone()
+        salida["sincronia"] = f[0] or "" if f else ""
+    return salida
+
+
+def hora_local(iso_utc: str) -> str:
+    try:
+        d = datetime.fromisoformat(iso_utc.replace("Z", "+00:00")).astimezone()
+    except ValueError:
+        return ""
+    return d.strftime("%H:%M") if d.date() == date.today() else d.strftime("%d/%m %H:%M")
+
+
+def diarios() -> dict[str, dict]:
+    """Los diarios de Ñawinchay por clave de libro («c<id>» o «m<md5>»): ruta, formato, progreso, pasadas y glosas."""
+    salida = {}
+    for p in sorted((entorno.datos_dir() / "diario").glob("*.json")):
+        try:
+            d = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        salida[p.stem] = {"libro": d.get("libro") or {}, "progreso": d.get("progreso") or {}, "estudio": d.get("estudio") or {},
+                          "glosas": len(d.get("anotaciones") or []), "mtime": p.stat().st_mtime}
+    return salida
+
+
+def recientes() -> list[dict]:
+    from nawinchay_app.controladores.biblioteca import leer_recientes
+    return leer_recientes()
+
+
+# ---------------------------------------------------------------------------------------------- escritos y sus fichas
+def fichas_de_escritos() -> tuple[list[dict], list[dict]]:
+    """(fichas textuales y de paráfrasis con libro, escritos) de todos los escritos de escritura; solo lee."""
+    try:
+        from nawinchay_app import estudio
+        c = estudio._consulta()
+        escritos = c.escritos()
+    except Exception:              # sin biblioteca-studio o sin escritura: sin fichas ni repaso
+        return [], []
+    fichas = []
+    for e in escritos:
+        try:
+            lista = c.fichas(Path(e["carpeta"]))
+        except (SystemExit, OSError, ValueError):
+            continue
+        for f in lista:
+            if f.get("tipo") not in ("textual", "parafrasis") or not str(f.get("calibre_id") or "").isdigit():
+                continue
+            fichas.append(dict(f, calibre_id=int(f["calibre_id"]), clave=f"{e['proyecto']}/{f['nombre']}",
+                               escrito=e.get("titulo") or e["proyecto"], carpeta=e["carpeta"]))
+    return fichas, escritos
+
+
+def por_fichar(subrayados: dict[int, list[dict]], fichas: list[dict]) -> dict[int, list[dict]]:
+    """{calibre_id: [subrayados sin ficha]} con la regla de Biblioteca Studio."""
+    citas: dict[int, list[str]] = {}
+    for f in fichas:
+        for texto in {f.get("texto") or "", f.get("parafrasis") or ""} - {""}:
+            citas.setdefault(f["calibre_id"], []).append(normal(texto))
+    salida = {}
+    for cid, lista in subrayados.items():
+        for s in lista:
+            t = normal(s.get("texto") or "")
+            if len(t) < MIN_POR_FICHAR:
+                continue
+            cabeza = t[:60]
+            if any(cabeza in c or c[:60] in t for c in citas.get(cid, [])):
+                continue
+            salida.setdefault(cid, []).append(s)
+    return salida
+
+
+def repaso_de_hoy(fichas: list[dict], leyendo: set | None = None) -> dict[int, int]:
+    """{calibre_id: tarjetas que tocan hoy} en el repaso Leitner de biblioteca-studio: las que vencen hoy y ya entraron al
+    repaso, y las nuevas de los libros que se están leyendo (`leyendo`). Las nuevas de todo lo demás no son deuda del día:
+    con miles de fichas escritas, contarlas todas dejaría la cifra sin sentido."""
+    claves = {}
+    for f in fichas:
+        if f.get("citable") is False or not (f.get("parafrasis") or f.get("texto")):
+            continue
+        claves[f["clave"]] = f["calibre_id"]
+    if not claves:
+        return {}
+    try:
+        from nawinchay_app import estudio
+        r = estudio.repaso()
+        hoy = r.para_hoy(list(claves))
+        vistas = set(r.estado(list(claves)))
+    except Exception:
+        return {}
+    salida: dict[int, int] = {}
+    for k in hoy:
+        if k in vistas or (leyendo is not None and claves[k] in leyendo):
+            salida[claves[k]] = salida.get(claves[k], 0) + 1
+    return salida
+
+
+def muestras_sin_cotejar(escritos: list[dict]) -> list[dict]:
+    """Las muestras C14.3 con paráfrasis por cotejar (`registro/muestra-parafrasis-*.yml` de cada escrito)."""
+    try:
+        import yaml
+    except ImportError:
+        return []
+    salida = []
+    for e in escritos:
+        for p in sorted((Path(e["carpeta"]) / "registro").glob("muestra-parafrasis-*.yml")):
+            try:
+                d = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+            except (OSError, yaml.YAMLError):
+                continue
+            fichas = d.get("fichas") or []
+            falta = sum(1 for f in fichas if not f.get("resultado"))
+            if d.get("tipo") == "muestra_parafrasis" and falta:
+                salida.append({"n": falta, "semilla": d.get("semilla"), "escrito": e.get("titulo") or e["proyecto"],
+                               "archivo": str(p)})
+    return salida
+
+
+# ---------------------------------------------------------------------------------------------------------- las filas
+def _autor_corto(autores) -> str:
+    lista = autores if isinstance(autores, list) else [a.strip() for a in str(autores or "").split(",") if a.strip()]
+    if not lista:
+        return ""
+    def apellido(a):
+        a = a.replace("|", ",")
+        return a.split(",")[0].strip() if "," in a else a.split()[-1]
+    return apellido(lista[0]) + (" y " + apellido(lista[1]) if len(lista) == 2 else (" y otros" if len(lista) > 2 else ""))
+
+
+def _texto_pasadas(estudio: dict) -> str:
+    pasadas = estudio.get("pasadas") or {}
+    curso = estudio.get("curso")
+    if curso:
+        return f"pasada {curso['pasada']} en curso"
+    hechas = [int(n) for n, d in pasadas.items() if d.get("terminada")]
+    if not hechas:
+        return ""
+    n = max(hechas)
+    texto = f"Pasada {n} terminada ({duracion(pasadas[str(n)].get('segundos'))})"
+    return texto + (f" · falta la {n + 1}" if n < 3 else "")
+
+
+class Datos:
+    """Lo leído una vez (en un hilo) y las funciones que arman estantes, filas y «Para hoy» sin volver al disco."""
+
+    def __init__(self, cat: dict[int, dict] | None = None, carpeta: Path | None = None, lec: dict | None = None,
+                 dia: dict[str, dict] | None = None, rec: list[dict] | None = None, fichas: list[dict] | None = None,
+                 escritos: list[dict] | None = None, avisos: list[str] | None = None):
+        self.cat, self.carpeta = cat or {}, carpeta
+        self.lec = lec or {"progreso": {}, "subrayados": {}, "obra": {}, "sincronia": "", "libros": {}}
+        self.dia, self.rec = dia or {}, rec or []
+        self.fichas, self.escritos = fichas or [], escritos or []
+        self.avisos = avisos or []
+        self.pendientes = por_fichar(self.lec["subrayados"], self.fichas)
+        self.repaso = repaso_de_hoy(self.fichas, {k for k in self.ids_leyendo() if not isinstance(k, tuple)})
+        self.muestras = muestras_sin_cotejar(self.escritos)
+        self.fichadas = {}
+        for f in self.fichas:
+            self.fichadas[f["calibre_id"]] = self.fichadas.get(f["calibre_id"], 0) + 1
+
+    @classmethod
+    def leer(cls) -> "Datos":
+        avisos = []
+        try:
+            cat, carpeta = catalogo()
+        except Exception as e:     # noqa: BLE001 — sin Calibre la Biblioteca sigue con la base y los recientes
+            cat, carpeta = {}, None
+            avisos.append(f"El catálogo de Calibre no se pudo leer ({e}).")
+        try:
+            lec = lectura()
+        except Exception as e:     # noqa: BLE001
+            lec = None
+            avisos.append(f"La base de lectura no se pudo leer ({e}).")
+        fichas, escritos = fichas_de_escritos()
+        return cls(cat, carpeta, lec, diarios(), recientes(), fichas, escritos, avisos)
+
+    # ------------------------------------------------------------------------------------------- un libro
+    def _diario_de(self, cid: int | None, ruta: str = "") -> dict:
+        if cid is not None and f"c{cid}" in self.dia:
+            return self.dia[f"c{cid}"]
+        return next((d for d in self.dia.values() if ruta and d["libro"].get("ruta") == ruta), {})
+
+    def fila(self, cid: int | None = None, reciente: dict | None = None) -> dict:
+        """Un libro como lo muestra la Biblioteca: título, «autores · año · formato · clave», avance aquí y en el lector que va
+        delante (con «seguir ahí»), estado (página, pasadas), horas, subrayados y lo que queda sin ficha."""
+        cat = self.cat.get(cid, {}) if cid is not None else {}
+        base_libro = self.lec["libros"].get(cid, {}) if cid is not None else {}
+        rec = reciente or next((r for r in self.rec if cid is not None and f"({cid})" in str(Path(r.get("ruta", "")).parent.name)), {})
+        diario = self._diario_de(cid, rec.get("ruta", ""))
+        formato = (diario.get("libro", {}).get("formato") or rec.get("formato") or
+                   ("pdf" if "PDF" in cat.get("formatos", []) else "epub" if cat.get("formatos") else "")).lower()
+        titulo = cat.get("titulo") or base_libro.get("titulo") or rec.get("titulo") or diario.get("libro", {}).get("titulo") or "Sin título"
+        autores = cat.get("autores") or [a for a in str(base_libro.get("autores") or rec.get("autores") or "").split(", ") if a]
+        ruta = rec.get("ruta") or diario.get("libro", {}).get("ruta") or ""
+        md = formato in ("md", "markdown")
+        sub = [x for x in ([_y(autores)] if autores else [])]
+        if md:
+            sub = ["Markdown", str(Path(ruta).parent.name) if ruta else ""]
+        else:
+            sub += [cat.get("anio", ""), formato.upper(), cat.get("clave", "")]
+        progreso = self.lec["progreso"].get(cid, []) if cid is not None else []
+        aqui = next((g for g in progreso if g["origen"] == "nawinchay"), None)
+        dp = diario.get("progreso") or {}
+        f_aqui = float(dp.get("fraccion") if dp.get("fraccion") is not None else (aqui or {}).get("fraccion") or rec.get("fraccion") or 0)
+        u_aqui = dp.get("ultima") or (aqui or {}).get("ultima") or rec.get("ultima") or ""
+        otros = sorted((g for g in progreso if g["origen"] != "nawinchay" and g["fraccion"] is not None),
+                       key=lambda g: g["ultima"] or "", reverse=True)
+        otro = otros[0] if otros else None
+        estado, seguir, abrir_en = [], None, None
+        leido_aqui = bool(dp or aqui)
+        if dp or aqui or rec:
+            if formato == "pdf" and dp.get("hoja"):
+                estado.append(f"Aquí, p. {dp['pagina']} (hoja {dp['hoja']})" if dp.get("pagina") and dp.get("pagina") != str(dp["hoja"])
+                              else f"Aquí, hoja {dp['hoja']}")
+            elif dp.get("titulo_capitulo"):
+                estado.append(f"Aquí, «{dp['titulo_capitulo']}»")
+            elif f_aqui:
+                estado.append(f"Aquí, {int(round(f_aqui * 100))} %")
+        if otro is not None:
+            nombre = NOMBRES.get(otro["origen"], otro["origen"])
+            lugar = f"hoja {otro['hoja']}" if otro.get("hoja") and formato == "pdf" else f"{int(round(otro['fraccion'] * 100))} %"
+            if leido_aqui and otro["fraccion"] > f_aqui + 0.01 and (otro["ultima"] or "") >= (u_aqui or ""):
+                estado.insert(0, f"{nombre} va delante: {lugar}")
+                seguir = {"origen": nombre, "fraccion": float(otro["fraccion"]), "hoja": otro.get("hoja")}
+            else:
+                estado.append(f"{nombre}, {lugar}")
+            if not leido_aqui:          # nunca abierto aquí: se abre donde quedó en el otro lector
+                abrir_en = {"fraccion": float(otro["fraccion"]), "hoja": otro.get("hoja") or 0}
+        pasadas = _texto_pasadas(diario.get("estudio") or {})
+        if pasadas:
+            estado.append(pasadas)
+        if md and ruta and Path(ruta).is_file():
+            dias = (date.today() - date.fromtimestamp(Path(ruta).stat().st_mtime)).days
+            cuando = "hoy" if dias == 0 else "ayer" if dias == 1 else f"hace {dias} días"
+            estado = [f"editado {cuando}" + (": las glosas siguen en su sitio" if diario.get("glosas") else "")]
+        segundos = sum(int(g.get("segundos") or 0) for g in progreso)
+        subrayados = len(self.lec["subrayados"].get(cid, [])) if cid is not None else diario.get("glosas", 0)
+        metricas = [f"{subrayados} {'glosas' if md else 'subrayados'}"]
+        obra = self.lec["obra"].get(cid) if cid is not None else None
+        if cid is not None:
+            metricas.append(f"{len(self.pendientes.get(cid, []))} sin ficha")
+            if obra and obra.get("escritas"):
+                metricas.append(f"ficha de obra {obra['escritas']}/{obra.get('total') or 6}")
+        portada = ""
+        if cat.get("portada") and self.carpeta is not None:
+            p = self.carpeta / cat["carpeta"] / "cover.jpg"
+            portada = p.as_uri() if p.is_file() else ""
+        terminado = any(g["estado"] in ("complete",) or (g["fraccion"] or 0) >= 0.999 for g in progreso)
+        return {"clave": f"c{cid}" if cid is not None else f"r:{ruta}", "calibre_id": cid if cid is not None else -1, "ruta": ruta,
+                "titulo": titulo, "detalle": " · ".join(x for x in sub if x), "formato": formato, "md": md,
+                "icono": {"epub": "application-epub+zip", "md": "text-markdown", "markdown": "text-markdown"}.get(formato, "application-pdf"),
+                "portada": portada, "fraccion": round(f_aqui, 4),
+                "fraccionOtro": round(float(otro["fraccion"]), 4) if otro is not None else -1.0,
+                "estado": " · ".join(estado), "seguir": seguir or {}, "abrirEn": abrir_en or {}, "tiempo": duracion(segundos) if segundos else "",
+                "segundos": segundos, "metricas": metricas, "ultima": max(u_aqui or "", (otro or {}).get("ultima") or ""),
+                "autor": normal(autores[0] if autores else ""), "existe": (not ruta) or Path(ruta).is_file(),
+                "terminado": terminado, "sinClave": cid is not None and bool(cat) and not cat.get("clave"),
+                "corto": f"{_autor_corto(autores) or titulo[:30]}{' (' + cat['anio'] + ')' if cat.get('anio') else ''}"}
+
+    # ------------------------------------------------------------------------------------------- estantes
+    def ids_leyendo(self) -> list:
+        """Los que se están leyendo en cualquier lector y los abiertos aquí sin terminar, el último leído primero."""
+        if getattr(self, "_leyendo", None) is not None:
+            return self._leyendo
+        vistos, salida = set(), []
+        filas = []
+        desde = (datetime.now(timezone.utc) - timedelta(days=DIAS_LEYENDO)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        for cid, prog in self.lec["progreso"].items():
+            f = [g for g in prog if g["fraccion"] is not None]
+            if not f or any(g["estado"] in ("complete", "abandoned") or (g["fraccion"] or 0) >= 0.999 for g in prog):
+                continue
+            ultima = max(g["ultima"] or "" for g in f)
+            if max(g["fraccion"] or 0 for g in f) <= 0 or ultima < desde:
+                continue
+            filas.append((ultima, cid))
+        for r in self.rec:
+            if (r.get("ultima") or "") < desde or float(r.get("fraccion") or 0) >= 0.999:
+                continue
+            cid = _id_de_ruta(r.get("ruta", ""))
+            filas.append((r.get("ultima") or "", cid if cid is not None else ("r", r.get("ruta", ""))))
+        for _u, k in sorted(filas, key=lambda x: x[0], reverse=True):
+            if k in vistos:
+                continue
+            vistos.add(k)
+            salida.append(k)
+        self._leyendo = salida
+        return salida
+
+    def ids_leidos(self) -> list[int]:
+        return [cid for cid, prog in sorted(self.lec["progreso"].items(), key=lambda kv: max((g["ultima"] or "") for g in kv[1]), reverse=True)
+                if any(g["estado"] == "complete" or (g["fraccion"] or 0) >= 0.999 for g in prog)]
+
+    def estantes(self) -> list[dict]:
+        """La columna de la izquierda: cada estante con su cifra, las colecciones (series de Calibre) y las carpetas de
+        Markdown."""
+        salida = [{"clave": k, "texto": t, "n": n, "grupo": ""} for k, t, n in (
+            ("leyendo", "Leyendo ahora", len(self.ids_leyendo())), ("fichar", "Por fichar", sum(len(v) for v in self.pendientes.values())),
+            ("repasar", "Para repasar hoy", sum(self.repaso.values())), ("leidos", "Leídos", len(self.ids_leidos())),
+            ("todos", "Toda la biblioteca", len(self.cat)))]
+        series: dict[str, int] = {}
+        for l in self.cat.values():
+            if l["serie"]:
+                series[l["serie"]] = series.get(l["serie"], 0) + 1
+        for s, n in sorted(series.items(), key=lambda kv: (-kv[1], kv[0]))[:8]:
+            salida.append({"clave": f"serie:{s}", "texto": s, "n": n, "grupo": "Colecciones de Calibre"})
+        carpetas: dict[str, int] = {}
+        for r in self.markdown():
+            carpetas[Path(r["ruta"]).parent.name] = carpetas.get(Path(r["ruta"]).parent.name, 0) + 1
+        for c, n in sorted(carpetas.items()):
+            salida.append({"clave": f"md:{c}", "texto": c, "n": n, "grupo": "Markdown"})
+        return salida
+
+    def markdown(self) -> list[dict]:
+        vistos, salida = set(), []
+        for r in self.rec:
+            if (r.get("formato") or "") in ("md", "markdown") and r.get("ruta") not in vistos:
+                vistos.add(r["ruta"])
+                salida.append(r)
+        return salida
+
+    def filas(self, estante: str, orden: str = "ultima") -> list[dict]:
+        if estante == "leyendo":
+            filas = [self.fila(k) if not isinstance(k, tuple) else self.fila(None, next(r for r in self.rec if r.get("ruta") == k[1]))
+                     for k in self.ids_leyendo()]
+        elif estante == "fichar":
+            filas = [self.fila(cid) for cid, _l in sorted(self.pendientes.items(), key=lambda kv: -len(kv[1]))]
+        elif estante == "repasar":
+            filas = [self.fila(cid) for cid, _n in sorted(self.repaso.items(), key=lambda kv: -kv[1])]
+        elif estante == "leidos":
+            filas = [self.fila(cid) for cid in self.ids_leidos()]
+        elif estante == "todos":
+            ids = sorted(self.cat, key=lambda c: (c not in self.lec["progreso"], normal(self.cat[c]["titulo"])))
+            filas = [self.fila(cid) for cid in ids[:MAX_FILAS]]
+        elif estante.startswith("serie:"):
+            s = estante[6:]
+            filas = [self.fila(cid) for cid, l in self.cat.items() if l["serie"] == s][:MAX_FILAS]
+        elif estante.startswith("md:"):
+            filas = [self.fila(None, r) for r in self.markdown() if Path(r["ruta"]).parent.name == estante[3:]]
+        else:
+            filas = []
+        return ordenar(filas, orden, estante)
+
+    # ------------------------------------------------------------------------------------------- buscar
+    def buscar(self, texto: str, limite: int = 40) -> dict:
+        """{libros, subrayados, fichas}: lo que contiene todas las palabras de `texto` (sin tildes ni mayúsculas)."""
+        palabras = normal(texto).split()
+        if not palabras:
+            return {"libros": [], "subrayados": [], "fichas": []}
+
+        def calza(*partes):
+            heno = normal(" ".join(str(p) for p in partes))
+            return all(p in heno for p in palabras)
+
+        libros = [cid for cid, l in self.cat.items() if calza(l["titulo"], " ".join(l["autores"]), l["clave"], cid)]
+        libros.sort(key=lambda c: (c not in self.lec["progreso"], normal(self.cat[c]["titulo"])))
+        libros_md = [r for r in self.markdown() if calza(r.get("titulo", ""), r.get("ruta", ""))]
+        subrayados = []
+        for cid, lista in self.lec["subrayados"].items():
+            for s in lista:
+                if calza(s["texto"]):
+                    subrayados.append({"calibre_id": cid, "uid": s["uid"], "texto": s["texto"], "libro": self._corto(cid),
+                                       "lugar": f"p. {s['pagina']}" if s["pagina"] else (s["capitulo"] or ""),
+                                       "vive": ", ".join(NOMBRES.get(o, o) for o in (s["vive"] or "").split(",") if o),
+                                       "color": "", "intencion": s["intencion"] or ""})
+        fichas = [{"calibre_id": f["calibre_id"], "texto": f.get("parafrasis") or f.get("texto") or "", "tipo": f["tipo"],
+                   "libro": self._corto(f["calibre_id"]), "lugar": f"p. {f.get('pagina')}" if f.get("pagina") else "",
+                   "escrito": f["escrito"], "nombre": f["nombre"]}
+                  for f in self.fichas if calza(f.get("texto") or "", f.get("parafrasis") or "", f.get("tema") or "", f.get("nombre") or "")]
+        return {"libros": [self.fila(c) for c in libros[:limite]] + [self.fila(None, r) for r in libros_md[:limite]],
+                "subrayados": subrayados[:limite], "fichas": fichas[:limite]}
+
+    def _corto(self, cid: int) -> str:
+        l = self.cat.get(cid) or {}
+        if l:
+            return f"{_autor_corto(l['autores']) or l['titulo'][:30]}{' (' + l['anio'] + ')' if l.get('anio') else ''}"
+        return (self.lec["libros"].get(cid) or {}).get("titulo") or f"Libro {cid}"
+
+    # ------------------------------------------------------------------------------------------- para hoy
+    def para_hoy(self) -> list[dict]:
+        """La columna de la derecha: el repaso, lo que queda por fichar, las muestras C14.3, la ficha de obra a medias y
+        los libros que se leen sin clave para citar. Cada uno con su acción."""
+        salida = []
+        if self.repaso:
+            total = sum(self.repaso.values())
+            partes = [f"{n} de {self._corto(cid)}" for cid, n in sorted(self.repaso.items(), key=lambda kv: -kv[1])[:3]]
+            primero = max(self.repaso, key=self.repaso.get)
+            salida.append({"tipo": "pendiente", "n": f"{total} tarjeta{'s' if total != 1 else ''}", "titulo": "Repaso Leitner",
+                           "detalle": _y(partes), "accion": "repaso", "calibre_id": primero})
+        leyendo = [k for k in self.ids_leyendo() if not isinstance(k, tuple)]
+        candidatos = [c for c in leyendo if self.pendientes.get(c)] or sorted(self.pendientes, key=lambda c: -len(self.pendientes[c]))
+        if candidatos:
+            cid = candidatos[0]
+            lista = self.pendientes[cid]
+            tipos = {}
+            for s in lista:
+                tipos[s.get("intencion") or ""] = tipos.get(s.get("intencion") or "", 0) + 1
+            nombres = {"cita": ("cita", "citas"), "parafrasis": ("paráfrasis", "paráfrasis"), "dato": ("dato", "datos"),
+                       "concepto": ("concepto", "conceptos"), "duda": ("duda", "dudas"), "": ("sin intención", "sin intención")}
+            detalle = _y([f"{n} {nombres.get(k, (k, k))[n != 1]}" for k, n in sorted(tipos.items(), key=lambda kv: -kv[1]) if k])
+            if lista and all(s.get("pagina") for s in lista):
+                detalle = (detalle + "; " if detalle else "") + "la página ya está"
+            salida.append({"tipo": "pendiente", "n": f"{len(lista)} subrayado{'s' if len(lista) != 1 else ''}",
+                           "titulo": f"Por fichar en {self._corto(cid)}", "detalle": detalle, "accion": "fichar", "calibre_id": cid})
+        for m in self.muestras[:2]:
+            salida.append({"tipo": "pendiente", "n": f"{m['n']} paráfrasis", "titulo": "Muestra C14.3 sin cotejar",
+                           "detalle": f"semilla {m['semilla']} · {m['escrito']}", "accion": "muestra", "calibre_id": -1,
+                           "archivo": m["archivo"]})
+        for cid in leyendo:
+            o = self.lec["obra"].get(cid)
+            if o and 0 < int(o.get("escritas") or 0) < int(o.get("total") or 6):
+                faltan = [TITULOS_OBRA[k] for k in TITULOS_OBRA if not (o["ficha"].get(k) or "").strip()]
+                salida.append({"tipo": "pendiente", "n": f"{o['escritas']} de {o.get('total') or 6}", "titulo": f"Ficha de obra de {self._corto(cid)}",
+                               "detalle": "faltan " + _y(faltan) if faltan else "", "accion": "obra", "calibre_id": cid})
+                break
+        for cid in leyendo:
+            l = self.cat.get(cid)
+            if l and not l["clave"]:
+                salida.append({"tipo": "mensaje", "n": "", "titulo": f"{l['titulo']} no tiene clave de Zotero. Sin ella no se puede citar.",
+                               "detalle": "", "accion": "", "calibre_id": cid})
+                break
+        return salida
+
+    def resumen(self) -> str:
+        e = {x["clave"]: x["n"] for x in self.estantes() if not x["grupo"]}
+        partes = [f"{e['leyendo']} leyendo", f"{e['fichar']} por fichar", f"{e['repasar']} para repasar hoy"]
+        if self.lec.get("sincronia"):
+            partes.append(f"base sincronizada a las {hora_local(self.lec['sincronia'])}")
+        return " · ".join(partes)
+
+
+def _id_de_ruta(ruta: str) -> int | None:
+    m = re.search(r"\((\d+)\)$", Path(ruta).parent.name) if ruta else None
+    return int(m.group(1)) if m else None
+
+
+def ordenar(filas: list[dict], orden: str, estante: str = "") -> list[dict]:
+    if orden == "titulo":
+        return sorted(filas, key=lambda f: normal(f["titulo"]))
+    if orden == "autor":
+        return sorted(filas, key=lambda f: (f["autor"] == "", f["autor"], normal(f["titulo"])))
+    if orden == "avance":
+        return sorted(filas, key=lambda f: -max(f["fraccion"], f["fraccionOtro"]))
+    if estante in ("fichar", "repasar"):           # ya vienen por lo que más pide
+        return filas
+    return sorted(filas, key=lambda f: f["ultima"] or "", reverse=True)

@@ -1,75 +1,221 @@
-// Biblioteca.qml — la portada: lo que se está leyendo en cualquier lector (según la base de lectura) y lo abierto aquí.
-// Un clic abre el libro donde quedó. Sin libros todavía, una invitación a abrir el primero.
+// Biblioteca.qml — la portada de la maqueta aprobada (2026-11-19): arriba, buscar en la biblioteca, en lo subrayado o en
+// las fichas, el orden y «Abrir archivo…»; a la izquierda, los estantes con su cifra (Leyendo ahora, Por fichar, Para
+// repasar hoy, Leídos, Toda la biblioteca, las colecciones de Calibre y las carpetas de Markdown); al centro, los libros
+// del estante; a la derecha, «Para hoy». A ancho de celular, una columna: los estantes en un desplegable y «Para hoy»
+// debajo de la lista. Todo lo lee Python (studio.biblioteca); aquí no se toca el disco.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
-import GuiComun
 
-QQC2.ScrollView {
+Item {
     id: raiz
     readonly property var bib: studio.biblioteca
-    contentWidth: availableWidth
+    readonly property bool angosto: width < Kirigami.Units.gridUnit * 46
+    readonly property bool sinHoy: width < Kirigami.Units.gridUnit * 64
 
     ColumnLayout {
-        width: raiz.availableWidth
-        spacing: Kirigami.Units.largeSpacing
+        anchors.fill: parent
+        spacing: 0
 
-        Kirigami.PlaceholderMessage {
+        // ---------------------------------------------------------------- la barra
+        RowLayout {
             Layout.fillWidth: true
-            Layout.topMargin: Kirigami.Units.gridUnit * 4
-            visible: bib.enCurso.length === 0 && bib.recientes.length === 0
-            icon.name: "bookcase"
-            text: "Abra un PDF o un EPUB"
-            explanation: "Lo que se anota aquí va a la base de lectura, junto con lo de KOReader, Zotero, Okular y Yachay. Los libros que lea en cualquiera de ellos aparecerán en esta portada."
-            helpfulAction: Kirigami.Action {
-                text: "Abrir…"
+            Layout.margins: Kirigami.Units.largeSpacing
+            spacing: Kirigami.Units.largeSpacing
+            Kirigami.SearchField {
+                id: buscador
+                Layout.fillWidth: true
+                Layout.maximumWidth: Kirigami.Units.gridUnit * 30
+                placeholderText: "Buscar en la biblioteca, en lo subrayado o en las fichas"
+                delaySearch: true
+                onAccepted: raiz.bib.buscar(text)
+                Accessible.name: "Buscar en la biblioteca, en lo subrayado o en las fichas"
+            }
+            QQC2.ComboBox {
+                visible: raiz.angosto
+                Layout.fillWidth: true
+                model: raiz.bib.estantes
+                textRole: "texto"
+                valueRole: "clave"
+                currentIndex: { for (let i = 0; i < raiz.bib.estantes.length; ++i) if (raiz.bib.estantes[i].clave === raiz.bib.estante) return i; return 0 }
+                onActivated: { buscador.text = ""; raiz.bib.fijarEstante(currentValue) }
+                Accessible.name: "Estante"
+            }
+            Item { Layout.fillWidth: true; visible: !raiz.angosto }
+            QQC2.Label { text: "Ordenar:"; visible: !raiz.angosto; opacity: 0.7 }
+            QQC2.ComboBox {
+                visible: !raiz.angosto
+                model: raiz.bib.ordenes
+                textRole: "texto"
+                valueRole: "clave"
+                currentIndex: { for (let i = 0; i < raiz.bib.ordenes.length; ++i) if (raiz.bib.ordenes[i].clave === raiz.bib.orden) return i; return 0 }
+                onActivated: raiz.bib.fijarOrden(currentValue)
+                Accessible.name: "Ordenar por"
+            }
+            QQC2.Button {
+                visible: !raiz.angosto
+                text: "Abrir archivo…"
                 icon.name: "document-open"
-                onTriggered: studio.acciones.accion("archivo.abrir").disparar()
+                onClicked: studio.acciones.accion("archivo.abrir").disparar()
+                QQC2.ToolTip.text: "Ctrl+O"
+                QQC2.ToolTip.visible: hovered
             }
         }
+        Kirigami.Separator { Layout.fillWidth: true }
 
-        Kirigami.Heading {
-            level: 3
-            text: "Leyendo ahora, en cualquier lector"
-            visible: bib.enCurso.length > 0
-            Layout.leftMargin: Kirigami.Units.largeSpacing * 2
-            Layout.topMargin: Kirigami.Units.largeSpacing * 2
-        }
-        Repeater {
-            model: bib.enCurso
-            delegate: FilaLibro {
-                required property var modelData
-                Layout.fillWidth: true
-                titulo: modelData.titulo
-                detalle: modelData.detalle
-                fraccion: modelData.fraccion
-                icono: "x-office-document"
-                onAbrir: bib.abrirDeCalibre(modelData.calibre_id)
-            }
-        }
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 0
 
-        Kirigami.Heading {
-            level: 3
-            text: "Abiertos aquí"
-            visible: bib.recientes.length > 0
-            Layout.leftMargin: Kirigami.Units.largeSpacing * 2
-            Layout.topMargin: Kirigami.Units.largeSpacing * 2
-        }
-        Repeater {
-            model: bib.recientes
-            delegate: FilaLibro {
-                required property var modelData
+            // ------------------------------------------------------------ los estantes
+            QQC2.ScrollView {
+                visible: !raiz.angosto
+                Layout.fillHeight: true
+                Layout.fillWidth: false
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 13
+                Layout.maximumWidth: Kirigami.Units.gridUnit * 13
+                ListView {
+                    id: estantes
+                    model: raiz.bib.estantes
+                    clip: true
+                    section.property: "grupo"
+                    section.delegate: Kirigami.ListSectionHeader {
+                        required property string section
+                        width: ListView.view.width
+                        text: section
+                        visible: section !== ""
+                        height: visible ? implicitHeight : 0
+                    }
+                    delegate: QQC2.ItemDelegate {
+                        required property var modelData
+                        width: ListView.view.width
+                        highlighted: raiz.bib.busqueda === "" && raiz.bib.estante === modelData.clave
+                        onClicked: { buscador.text = ""; raiz.bib.fijarEstante(modelData.clave) }
+                        Accessible.name: modelData.texto + ", " + modelData.n
+                        contentItem: RowLayout {
+                            QQC2.Label { text: modelData.texto; elide: Text.ElideRight; Layout.fillWidth: true }
+                            QQC2.Label { text: modelData.n.toLocaleString(Qt.locale(), "f", 0); opacity: 0.6; font.features: { "tnum": 1 } }
+                        }
+                    }
+                }
+            }
+            Kirigami.Separator { Layout.fillHeight: true; visible: !raiz.angosto }
+
+            // ------------------------------------------------------------ la lista (y, angosto, «Para hoy» debajo)
+            QQC2.ScrollView {
+                id: desplazable
                 Layout.fillWidth: true
-                titulo: modelData.titulo
-                detalle: modelData.detalle
-                fraccion: modelData.fraccion || 0
-                activo: modelData.existe
-                icono: modelData.icono
-                onAbrir: bib.abrirReciente(modelData.ruta)
-                onOlvidar: bib.olvidarReciente(modelData.ruta)
+                Layout.fillHeight: true
+                contentWidth: availableWidth
+
+                ColumnLayout {
+                    width: desplazable.availableWidth
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Kirigami.Heading {
+                        level: 3
+                        text: raiz.bib.tituloLista
+                        Layout.margins: Kirigami.Units.largeSpacing
+                        Layout.bottomMargin: 0
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                    }
+                    QQC2.BusyIndicator {
+                        visible: raiz.bib.cargando && !raiz.bib.leida
+                        running: visible
+                        Layout.alignment: Qt.AlignHCenter
+                    }
+                    Kirigami.PlaceholderMessage {
+                        Layout.fillWidth: true
+                        Layout.margins: Kirigami.Units.gridUnit * 2
+                        visible: raiz.bib.leida && raiz.bib.filas.length === 0 && raiz.bib.subrayados.length === 0 && raiz.bib.fichas.length === 0
+                        icon.name: raiz.bib.busqueda !== "" ? "edit-find" : "folder-library"
+                        text: raiz.bib.busqueda !== "" ? "Nada dice eso" : (raiz.bib.vacia ? "Abra un PDF, un EPUB o un Markdown" : "Este estante está vacío")
+                        explanation: raiz.bib.busqueda !== "" ? "Se buscó en los títulos, autores y claves, en lo subrayado en cualquier lector y en las fichas de los escritos."
+                                     : (raiz.bib.vacia ? "Lo que se anota aquí va a la base de lectura, junto con lo de KOReader, Zotero, Okular y Yachay." : "")
+                        helpfulAction: Kirigami.Action {
+                            enabled: raiz.bib.vacia
+                            text: "Abrir…"
+                            icon.name: "document-open"
+                            onTriggered: studio.acciones.accion("archivo.abrir").disparar()
+                        }
+                    }
+
+                    Repeater {
+                        model: raiz.bib.filas
+                        delegate: FilaLibro {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            fila: modelData
+                            angosto: raiz.angosto
+                            onAbrir: raiz.bib.abrirFila(modelData.clave)
+                            onSeguir: raiz.bib.seguirAhi(modelData.clave)
+                        }
+                    }
+
+                    // lo subrayado y las fichas que dicen lo buscado
+                    Kirigami.ListSectionHeader {
+                        Layout.fillWidth: true
+                        visible: raiz.bib.subrayados.length > 0
+                        text: "En lo subrayado (" + raiz.bib.subrayados.length + ")"
+                    }
+                    Repeater {
+                        model: raiz.bib.subrayados
+                        delegate: QQC2.ItemDelegate {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            onClicked: raiz.bib.abrirSubrayado(modelData.calibre_id, modelData.uid)
+                            Accessible.name: "Abrir el subrayado de " + modelData.libro
+                            contentItem: ColumnLayout {
+                                spacing: 0
+                                QQC2.Label { text: "«" + modelData.texto + "»"; font.italic: true; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; Layout.fillWidth: true }
+                                QQC2.Label { text: [modelData.libro, modelData.lugar, modelData.vive].filter(x => x).join(" · "); opacity: 0.65; elide: Text.ElideRight; Layout.fillWidth: true }
+                            }
+                        }
+                    }
+                    Kirigami.ListSectionHeader {
+                        Layout.fillWidth: true
+                        visible: raiz.bib.fichas.length > 0
+                        text: "En las fichas (" + raiz.bib.fichas.length + ")"
+                    }
+                    Repeater {
+                        model: raiz.bib.fichas
+                        delegate: QQC2.ItemDelegate {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            onClicked: raiz.bib.abrirDeCalibre(modelData.calibre_id)
+                            Accessible.name: "Abrir el libro de la ficha " + modelData.nombre
+                            contentItem: ColumnLayout {
+                                spacing: 0
+                                QQC2.Label { text: modelData.texto; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; Layout.fillWidth: true }
+                                QQC2.Label { text: [modelData.tipo === "parafrasis" ? "Paráfrasis" : "Textual", modelData.libro, modelData.lugar, modelData.escrito].filter(x => x).join(" · "); opacity: 0.65; elide: Text.ElideRight; Layout.fillWidth: true }
+                            }
+                        }
+                    }
+
+                    ParaHoy {
+                        visible: raiz.sinHoy && raiz.bib.paraHoy.length > 0
+                        Layout.fillWidth: true
+                        Layout.topMargin: Kirigami.Units.largeSpacing
+                    }
+                    Item { Layout.preferredHeight: Kirigami.Units.gridUnit }
+                }
+            }
+
+            // ------------------------------------------------------------ «Para hoy»
+            Kirigami.Separator { Layout.fillHeight: true; visible: !raiz.sinHoy }
+            QQC2.ScrollView {
+                id: columnaHoy
+                visible: !raiz.sinHoy
+                Layout.fillHeight: true
+                Layout.fillWidth: false
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 17
+                Layout.maximumWidth: Kirigami.Units.gridUnit * 17
+                contentWidth: availableWidth
+                ParaHoy { width: columnaHoy.availableWidth }
             }
         }
-        Item { Layout.preferredHeight: Kirigami.Units.gridUnit }
     }
 }

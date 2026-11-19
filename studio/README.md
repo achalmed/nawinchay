@@ -34,9 +34,11 @@ QML + Kirigami sobre gui-comun 4.x, con `/usr/bin/python3`. `main.py` no tiene l
 | `capturar.py` | capturas de la documentación sobre los libros de muestra, con datos temporales |
 | `nawinchay_app/aplicacion.py` | controladores, acciones, menús y atajos; carga `nawinchay_app/qml/Main.qml` |
 | `nawinchay_app/entorno.py` | `core/env.py`, la base de lectura de biblioteca-studio y la carpeta de datos |
-| `nawinchay_app/motor_pdf.py` | el PDF por QtPdf: página impresa, selección y rectángulos, reubicar un pasaje |
+| `nawinchay_app/motor_pdf.py` | el PDF por QtPdf: página impresa, índice por títulos, selección y rectángulos, buscar y reubicar un pasaje |
 | `nawinchay_app/motor_epub.py` | el motor de flujo: EPUB → HTML de `QTextDocument`, índice, xpointers, cita |
 | `nawinchay_app/anotaciones.py` | el libro, el diario, el volcado a la base y las glosas de todos los orígenes |
-| `nawinchay_app/muestra.py` | el PDF y el EPUB de muestra (texto propio) |
-| `nawinchay_app/controladores/` | `Biblioteca` (portada) y `Lector` (el libro abierto) |
-| `nawinchay_app/qml/` | `Main.qml` y `componentes/` (Biblioteca, Lectura, LectorPdf, LectorFlujo, PanelGlosas, PanelIndice, BarraAnotar, CintaLectura, diálogos) |
+| `nawinchay_app/estantes.py` | la Biblioteca sin Qt y solo leyendo: estantes, filas, «Para hoy» y buscar (Calibre, base, escritos, repaso) |
+| `nawinchay_app/motor_markdown.py`, `fichado.py`, `estudio.py`, `diccionario.py` | Markdown; fichar por la puerta; pasadas, ficha de obra y repaso; StarDict |
+| `nawinchay_app/muestra.py` | el PDF (con índice), el EPUB y el Markdown de muestra (texto propio) y un Calibre de muestra |
+| `nawinchay_app/controladores/` | `Biblioteca`, `Lector` (el libro abierto), `Fichador`, `Estudio`, `Estadisticas` y `Definidor` |
+| `nawinchay_app/qml/` | `Main.qml` y `componentes/` (Biblioteca, FilaLibro, ParaHoy, Lectura, BarraLectura, AjustesLectura, LectorPdf, LectorFlujo, los paneles del margen, BarraAnotar, CintaLectura, diálogos) |

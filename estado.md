@@ -12,6 +12,7 @@ viven en [docs/decisiones.md](docs/decisiones.md).
 
 | fecha | qué | dónde se ve |
 |---|---|---|
+| 2026-11-19 | **El autor aprobó la maqueta; fase 5: la maqueta entera** (decisiones §2.5). La Biblioteca de tres columnas: estantes con su cifra (Leyendo ahora, Por fichar, Para repasar hoy, Leídos, Toda la biblioteca), colecciones de Calibre y carpetas de Markdown; cada libro con su tapa, clave, avance aquí y en el lector que va delante («Seguir ahí»), horas, subrayados y lo que queda sin ficha; «Para hoy» (repaso, por fichar, muestra C14.3, ficha de obra a medias, sin clave); buscar en la biblioteca, en lo subrayado y en las fichas. En la lectura: «Ajustar al ancho», buscar en el libro (Ctrl+F), «Aa» (fuente, tamaño, interlineado, columna, fondo papel, tema o sepia), la intención elegida (Ctrl+H), el índice del PDF por títulos y la barra de estado de la base. En el celular, la barra de abajo. Con los datos reales, en solo lectura: 29 leyendo, 117 por fichar, 9 tarjetas para hoy | `tests/run.sh` (59); `docs/figuras/nawinchay-biblioteca-{claro,oscuro,celular}.png`, `-buscar-claro.png`, `-celular-sepia.png` |
 | 2026-11-19 | **El contrato con la base de lectura, completo** (decisiones §2.4; biblioteca-studio §9.14, `705475a`): `nawinchay` registrado como origen; la posición del EPUB (`pos0`/`pos1` con fin exclusivo, como KOReader, y la cita) viaja al volcar y vuelve a KOReader por la vuelta de Biblioteca Studio; lo de KOReader se ubica por sus xpointers. Cotejado con los tres resaltados reales de KOReader en EPUB | `tests/run.sh` (50); `python3 -m pytest tests/lectura_base` en biblioteca-studio (53) |
 | 2026-11-19 | **Fase 4: Markdown, horas de todos los lectores y diccionario.** Markdown con el motor de flujo (índice de títulos, reubicación por cita tras editar); la pestaña «Lectura» (horas, sesiones, días y páginas por hora del libro en cada lector; 12 semanas de toda la base); «Definir» con los StarDict de KOReader o, sin ellos, el DLE y Wikipedia | `tests/run.sh` (47); `docs/figuras/nawinchay-markdown.png`, `-lectura.png`, `-definir.png` |
 | 2026-11-19 | **Fase 3: pasadas, ficha de obra y repaso.** Pasadas con cronómetro (C3.4) en el diario; la ficha de obra de Yachay por la base y `ficha-a-yachay` (simula; 409 sin pisar; palabras propias, corta o copiada); el repaso Leitner de las fichas del libro con `lib/repaso.py` | `tests/test_estudio.py` (Yachay con cliente falso); `docs/figuras/nawinchay-pasadas.png`, `-obra.png`, `-repaso.png` |
@@ -25,8 +26,8 @@ Nada.
 
 ## Por hacer
 
-- 2026-11-19 · dueño: **el autor** · revisar el nombre, la propuesta y la maqueta (aprobados por delegación) y usarlo
-  con libros reales: `/usr/bin/python3 ~/Documents/nawinchay/studio/main.py`. Lo que no convenza se anota aquí.
+- 2026-11-19 · dueño: **el autor** · revisar el nombre y la propuesta (aprobados por delegación; la maqueta ya la aprobó
+  él) y usarlo con libros reales: `/usr/bin/python3 ~/Documents/nawinchay/studio/main.py`. Lo que no convenza se anota aquí.
 - 2026-11-19 · dueño: **el autor** · la primera vuelta real de un EPUB a KOReader: anotar algo aquí en un EPUB que
   KOReader ya abrió, volcar, cerrar KOReader y `python3 ~/Documents/biblioteca-studio/lectura_base/main.py exportar
   koreader` (simula; con `--aplicar` escribe), y abrir el libro en KOReader para ver el resaltado en su lugar.

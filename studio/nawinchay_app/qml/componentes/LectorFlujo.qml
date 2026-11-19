@@ -1,5 +1,6 @@
-// LectorFlujo.qml — el EPUB que vuelve a fluir: un capítulo a la vez en un TextEdit de solo lectura, con la letra y el
-// ancho de columna que elija quien lee. Las glosas las pinta Python sobre el mismo QTextDocument (`pintarFlujo`), sin
+// LectorFlujo.qml — el EPUB que vuelve a fluir: un capítulo a la vez en un TextEdit de solo lectura, con la fuente, el
+// tamaño, el interlineado, la columna y el fondo que elija quien lee en «Aa» (el papel y el sepia son colores del
+// documento, como el blanco del PDF, y vienen de Python como dato). Las glosas las pinta Python sobre el mismo QTextDocument (`pintarFlujo`), sin
 // recargar el texto; la selección (dos posiciones del documento) va a Python, que la vuelve xpointers y una cita.
 import QtQuick
 import QtQuick.Layouts
@@ -17,6 +18,13 @@ Flickable {
     QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
 
     function pintar() { lector.pintarFlujo(texto.textDocument) }
+
+    Rectangle {               // el fondo de la hoja: el del tema o el del documento (papel, sepia)
+        parent: raiz
+        anchors.fill: parent
+        z: -1
+        color: raiz.lector.colorFondo !== "" ? raiz.lector.colorFondo : Kirigami.Theme.backgroundColor
+    }
     property bool ubicada: false
     onContentYChanged: if (ubicada) vigia.restart()
     Component.onCompleted: Qt.callLater(() => { raiz.ubicada = true })
@@ -28,6 +36,8 @@ Flickable {
     Connections {
         target: lector
         function onRevisionChanged() { Qt.callLater(raiz.pintar) }
+        function onAjustesCambiados() { Qt.callLater(raiz.pintar) }          // el interlineado se aplica sobre el documento
+        function onMarcarFlujo(i, f) { Qt.callLater(() => texto.select(i, f)) }
         function onIrA(n, f) {
             if (lector.formato === "pdf") return
             Qt.callLater(() => { raiz.contentY = Math.max(0, f * texto.height - raiz.height / 3) })
@@ -44,6 +54,7 @@ Flickable {
 
         QQC2.Label {
             text: lector.tituloCapitulo
+            color: lector.colorTexto !== "" ? lector.colorTexto : Kirigami.Theme.textColor
             opacity: 0.7
             Layout.fillWidth: true
             elide: Text.ElideRight
@@ -57,7 +68,7 @@ Flickable {
             textFormat: TextEdit.RichText
             wrapMode: TextEdit.Wrap
             text: lector.htmlCapitulo
-            color: Kirigami.Theme.textColor
+            color: lector.colorTexto !== "" ? lector.colorTexto : Kirigami.Theme.textColor
             selectionColor: Kirigami.Theme.highlightColor
             selectedTextColor: Kirigami.Theme.highlightedTextColor
             font.pointSize: lector.tamanoLetra

@@ -74,6 +74,28 @@ class Pdf:
             e = ""
         return e or str(hoja)
 
+    def esquema(self) -> list[dict]:
+        """El índice del PDF por títulos (sus marcadores, `/Outlines`): [{titulo, hoja, nivel}] en orden; [] si no tiene."""
+        from PySide6.QtCore import QModelIndex
+        from PySide6.QtPdf import QPdfBookmarkModel
+
+        m = QPdfBookmarkModel()
+        m.setDocument(self.doc)
+        R = QPdfBookmarkModel.Role
+        salida: list[dict] = []
+
+        def recorrer(padre: QModelIndex, nivel: int) -> None:
+            for i in range(m.rowCount(padre)):
+                ix = m.index(i, 0, padre)
+                titulo = " ".join(str(m.data(ix, int(R.Title)) or "").split())
+                pagina = m.data(ix, int(R.Page))
+                if titulo and isinstance(pagina, int) and 0 <= pagina < self.hojas:
+                    salida.append({"titulo": titulo, "hoja": pagina + 1, "nivel": nivel})
+                recorrer(ix, nivel + 1)
+
+        recorrer(QModelIndex(), 1)
+        return salida
+
     def tiene_etiquetas(self) -> bool:
         return any(self.etiqueta(h) != str(h) for h in range(1, min(self.hojas, 40) + 1))
 
@@ -109,6 +131,21 @@ class Pdf:
     def seleccion_por_indice(self, hoja: int, inicio: int, largo: int) -> dict:
         s = self.doc.getSelectionAtIndex(hoja - 1, inicio, largo)
         return {"texto": s.text(), "rects": self._rects(hoja, s), "inicio": inicio, "fin": inicio + largo}
+
+    def todas(self, hoja: int, pasaje: str, limite: int = 50) -> list[dict]:
+        """Cada aparición de `pasaje` en la hoja (sin mayúsculas, con los espacios colapsados): [{texto, rects, inicio, fin}]."""
+        import re
+        aguja, _ = _normalizar_con_mapa(pasaje.strip())
+        if len(aguja) < 2:
+            return []
+        normal, mapa = _normalizar_con_mapa(self.texto(hoja))
+        salida = []
+        for m in re.finditer(re.escape(aguja), normal):
+            i, f = mapa[m.start()], mapa[m.end() - 1] + 1
+            salida.append(self.seleccion_por_indice(hoja, i, f - i))
+            if len(salida) >= limite:
+                break
+        return salida
 
     def buscar(self, hoja: int, pasaje: str) -> dict | None:
         """Vuelve a encontrar un pasaje en su hoja (o None): con los espacios colapsados, sin distinguir mayúsculas."""

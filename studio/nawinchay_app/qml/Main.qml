@@ -1,5 +1,5 @@
 // Main.qml — Ñawinchay, el lector del ecosistema, sobre GuiComun.VentanaBase. Dos vistas (Ctrl+1 Biblioteca, Ctrl+2
-// Lectura). La metáfora es el margen de las glosas: la hoja manda al centro; a su derecha, las glosas de todos los
+// Lectura); a ancho de celular, abajo, la barra de la maqueta: Biblioteca, Leer, Glosas, Pasadas y Repaso. La metáfora es el margen de las glosas: la hoja manda al centro; a su derecha, las glosas de todos los
 // lectores; a la izquierda, el índice; abajo, la cinta de la lectura con el libro entero. Sin colores ni fuentes propios:
 // todo de Kirigami.Theme (los colores de las intenciones son datos de cada anotación). Ninguna llamada al disco aquí:
 // todo lo hacen los controladores de Python (studio.*); los avisos sin decisión van a las notificaciones de Plasma.
@@ -16,6 +16,7 @@ VentanaBase {
     readonly property var espacio: studio.espacio
     readonly property var lector: studio.lector
     readonly property var registro: studio.acciones
+    readonly property bool angosto: width < Kirigami.Units.gridUnit * 46
 
     title: (lector.abierto ? lector.titulo + " — " : "") + "Ñawinchay"
     acciones: registro
@@ -39,6 +40,8 @@ VentanaBase {
             case "ir": dialogoIr.open(); break
             case "copiar": copiador.copiar(lector.pasajeConPagina()); break
             case "paleta": ventana.paleta.abrir(datos.texto || ""); break
+            case "panel": lectura.verPanel(); break
+            case "buscar": espacio.fijarVista("lectura"); lectura.buscar(); break
             }
         }
     }
@@ -92,9 +95,45 @@ VentanaBase {
         Lectura { id: lectura }
     }
 
-    footer: BarraEstado {
-        resumen: espacio.resumen
-        tareas: studio.tareas
+    footer: ColumnLayout {
+        spacing: 0
+        BarraEstado {
+            Layout.fillWidth: true
+            visible: !ventana.angosto
+            resumen: espacio.resumen
+            tareas: studio.tareas
+        }
+        Kirigami.NavigationTabBar {
+            Layout.fillWidth: true
+            visible: ventana.angosto
+            actions: [
+                Kirigami.Action {
+                    text: "Biblioteca"; icon.name: "folder-library"; checkable: true
+                    checked: espacio.vista === "biblioteca"
+                    onTriggered: espacio.fijarVista("biblioteca")
+                },
+                Kirigami.Action {
+                    text: "Leer"; icon.name: "document-preview"; checkable: true; enabled: lector.abierto
+                    checked: espacio.vista === "lectura" && !lectura.panelAbierto
+                    onTriggered: { lectura.cerrarPanel(); espacio.fijarVista("lectura") }
+                },
+                Kirigami.Action {
+                    text: "Glosas"; icon.name: "view-list-text"; checkable: true; enabled: lector.abierto
+                    checked: lectura.panelAbierto && espacio.panel === "glosas"
+                    onTriggered: { espacio.fijarPanel("glosas"); espacio.fijarVista("lectura"); lectura.verPanel() }
+                },
+                Kirigami.Action {
+                    text: "Pasadas"; icon.name: "chronometer"; checkable: true; enabled: lector.abierto
+                    checked: lectura.panelAbierto && espacio.panel === "pasadas"
+                    onTriggered: { espacio.fijarPanel("pasadas"); espacio.fijarVista("lectura"); lectura.verPanel() }
+                },
+                Kirigami.Action {
+                    text: "Repaso"; icon.name: "view-calendar-tasks"; checkable: true; enabled: lector.abierto
+                    checked: lectura.panelAbierto && espacio.panel === "repaso"
+                    onTriggered: { espacio.fijarPanel("repaso"); espacio.fijarVista("lectura"); lectura.verPanel() }
+                }
+            ]
+        }
     }
 
     ElegirArchivos {

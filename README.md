@@ -22,7 +22,9 @@ lo anotado aquí) en un solo margen. Lo que se anota va a la **base de lectura**
 de subrayados, notas, progreso y horas, y desde ella vuelve a los demás lectores. *Ñawinchay* es «leer» en quechua
 (de *ñawi*, ojo).
 
-![El PDF con sus glosas](docs/figuras/nawinchay-pdf-claro.png)
+![La Biblioteca: estantes, lo que se lee y «Para hoy»](docs/figuras/nawinchay-biblioteca-claro.png)
+
+![El PDF con su índice, sus glosas y la barra de lectura](docs/figuras/nawinchay-pdf-claro.png)
 
 ## Uso
 
@@ -38,7 +40,8 @@ de aplicaciones como «Ñawinchay» y en «Abrir con» de los PDF, EPUB y Markdo
 
 ### Un recorrido de la etapa 2 del flujo
 
-1. **Biblioteca** (Ctrl+1): elija lo que está leyendo (aunque lo haya empezado en KOReader) o «Abrir…» (Ctrl+O).
+1. **Biblioteca** (Ctrl+1): elija lo que está leyendo (aunque lo haya empezado en KOReader: se abre donde quedó allí)
+   o lo que pide «Para hoy», a la derecha; o «Abrir…» (Ctrl+O).
 2. **Pasadas** (pestaña del margen, Ctrl+Alt+2): «Empezar» la 1, el vistazo; el cronómetro se ve arriba.
 3. **Subrayar**: arrastre sobre el pasaje y elija su intención (Alt+1 a Alt+5).
 4. **Fichar** (Ctrl+Alt+F o «Fichar…» en la barra): textual o paráfrasis, la página impresa ya puesta, el escrito
@@ -47,12 +50,23 @@ de aplicaciones como «Ñawinchay» y en «Abrir con» de los PDF, EPUB y Markdo
 6. **Repaso** (Ctrl+Alt+4): las fichas del libro que tocan hoy; «Guardar el repaso» al final.
 7. **Lectura** (Ctrl+Alt+5): las horas de este libro en todos los lectores y las de las últimas 12 semanas.
 
-### Qué hace ya (fases 1 a 4)
+### Qué hace ya (fases 1 a 5)
 
-- **Biblioteca** (Ctrl+1): lo que se está leyendo en cualquier lector, según la base de lectura (un clic lo abre desde
-  Calibre, en PDF o EPUB), y lo abierto aquí.
+- **Biblioteca** (Ctrl+1), la de la maqueta aprobada por el autor: a la izquierda, los **estantes** con su cifra (Leyendo
+  ahora, Por fichar, Para repasar hoy, Leídos, Toda la biblioteca), las **colecciones** de Calibre (sus series) y las
+  carpetas de **Markdown**; al centro, cada libro con su tapa, «autores · año · formato · clave», la barra de avance (aquí
+  y la marca del lector que va delante), dónde quedó cada lector («Aquí, p. 45 (hoja 3) · KOReader, hoja 4 · pasada 2 en
+  curso»; si otro va delante, **Seguir ahí**), sus horas, sus subrayados y cuántos siguen sin ficha; a la derecha, **Para
+  hoy**: las tarjetas del repaso, lo que queda por fichar, las muestras C14.3 sin cotejar, la ficha de obra a medias y el
+  libro que se lee sin clave para citar (un clic lleva a su lugar). **Buscar** arriba encuentra en los títulos, autores y
+  claves, en lo subrayado en cualquier lector y en las fichas de los escritos. A ancho de celular, una sola columna y,
+  abajo, Biblioteca · Leer · Glosas · Pasadas · Repaso.
+- **La barra de lectura**: «Ajustar al ancho» (PDF), **Buscar en el libro** (Ctrl+F: cada aparición con su contexto; el
+  hallazgo queda seleccionado para anotarlo o ficharlo), **Aa** en EPUB y Markdown (fuente, tamaño, interlineado, columna
+  y fondo papel, tema o sepia) y la **Intención** con que resalta Ctrl+H.
+- **El índice del PDF** por títulos, con su página impresa, y debajo sus hojas.
 - **Leer PDF** hoja tras hoja, con su **página impresa** (la de `/PageLabels`: la que se cita), acercar y alejar
-  (Ctrl+rueda), las hojas a la izquierda.
+  (Ctrl+rueda).
 - **Leer EPUB sin convertirlo**: el texto vuelve a fluir, con su índice; Ctrl+más y Ctrl+menos cambian la letra.
 - **Leer Markdown** (notas, escritos, fichas) con el mismo motor: el índice son sus títulos; lo anotado sigue en su
   sitio aunque el archivo se edite.

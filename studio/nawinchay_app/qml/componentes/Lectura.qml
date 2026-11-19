@@ -11,6 +11,11 @@ Item {
     readonly property var lector: studio.lector
     readonly property bool angosto: width < Kirigami.Units.gridUnit * 46
     readonly property bool sinIndice: width < Kirigami.Units.gridUnit * 64
+    readonly property bool panelAbierto: cajon.opened
+    // a ancho de celular, el margen sube en un cajón (desde «Para hoy» o la barra de abajo); en escritorio ya está a la vista
+    function verPanel() { if (raiz.angosto) cajon.open() }
+    function cerrarPanel() { cajon.close() }
+    function buscar() { barraLectura.abrirBusqueda() }
 
     ColumnLayout {
         anchors.fill: parent
@@ -32,10 +37,17 @@ Item {
             Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Loader {
+                ColumnLayout {
                     anchors.fill: parent
-                    active: lector.abierto
-                    sourceComponent: lector.formato === "pdf" ? pdf : flujo
+                    spacing: 0
+                    BarraLectura { id: barraLectura; objectName: "barraLectura"; Layout.fillWidth: true; visible: lector.abierto }
+                    Kirigami.Separator { Layout.fillWidth: true; visible: lector.abierto }
+                    Loader {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        active: lector.abierto
+                        sourceComponent: lector.formato === "pdf" ? pdf : flujo
+                    }
                 }
                 BarraAnotar {
                     anchors.horizontalCenter: parent.horizontalCenter

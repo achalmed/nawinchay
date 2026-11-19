@@ -69,7 +69,15 @@ def pdf(destino: Path) -> Path:
     objetos[paginas - 1] = b"<< /Type /Pages /Kids [%s] /Count %d >>" % (b" ".join(b"%d 0 R" % h for h in hojas), len(hojas))
     etiquetas = b"<< /Nums [0 << /S /r >> 2 << /S /D /St 45 >>] >>"
     info = nuevo(b"<< /Title (" + winansi(_escapar("Capital humano: muestra de Ñawinchay")) + b") /Author (Muestra) >>")
-    objetos[catalogo - 1] = b"<< /Type /Catalog /Pages %d 0 R /PageLabels %s >>" % (paginas, etiquetas)
+    # el índice por títulos (/Outlines): las tres secciones, en las hojas 3 a 5 (p. 45 a 47)
+    raiz = nuevo(b"")
+    marcas = [nuevo(b"") for _ in range(3)]
+    for k, (m, hoja) in enumerate(zip(marcas, hojas[2:5])):
+        vecinos = (b" /Prev %d 0 R" % marcas[k - 1] if k else b"") + (b" /Next %d 0 R" % marcas[k + 1] if k < 2 else b"")
+        objetos[m - 1] = (b"<< /Title (" + winansi(_escapar(PARRAFOS_PDF[k + 2][0])) + b") /Parent %d 0 R /Dest [%d 0 R /XYZ null null null]"
+                          % (raiz, hoja) + vecinos + b" >>")
+    objetos[raiz - 1] = b"<< /Type /Outlines /First %d 0 R /Last %d 0 R /Count 3 >>" % (marcas[0], marcas[-1])
+    objetos[catalogo - 1] = b"<< /Type /Catalog /Pages %d 0 R /PageLabels %s /Outlines %d 0 R >>" % (paginas, etiquetas, raiz)
     salida = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
     desplazamientos = []
     for i, o in enumerate(objetos, start=1):
@@ -181,3 +189,46 @@ def crear(carpeta: Path) -> dict:
 
 if __name__ == "__main__":
     print(crear(Path(sys.argv[1] if len(sys.argv) > 1 else ".")))
+
+
+# --------------------------------------------------------------------------------------- un Calibre mínimo de muestra
+LIBROS_CALIBRE = (  # (id, título, autor, año, serie, carpeta relativa, formato)
+    (9001, "Capital humano: muestra de Ñawinchay", "Muestra", "1964", "Tesis de retornos", "Muestra/Capital humano (9001)", "PDF"),
+    (9002, "Métodos de muestra", "Autora de Muestra", "2009", "Métodos de datafw", "Autora de Muestra/Metodos de muestra (9002)", "EPUB"),
+    (9003, "Escolaridad, experiencia e ingresos de muestra", "Autor de Muestra", "1974", "Tesis de retornos",
+     "Autor de Muestra/Escolaridad (9003)", "PDF"),
+    (9004, "Econometría de muestra", "Docente de Muestra", "2020", "Econometría I", "Docente de Muestra/Econometria (9004)", "PDF"),
+    (9005, "Datos de muestra", "Equipo de Muestra", "2023", "Métodos de datafw", "Equipo de Muestra/Datos (9005)", "EPUB"),
+)
+
+
+def calibre(db: Path) -> Path:
+    """Una `metadata.db` mínima con el esquema que lee `lib/indice.py editorial` (libros, autores, series, formatos):
+    los dos libros de muestra y tres más, con títulos inventados. Solo para pruebas y capturas."""
+    import sqlite3
+
+    db = Path(db)
+    db.parent.mkdir(parents=True, exist_ok=True)
+    c = sqlite3.connect(db)
+    c.executescript("""
+        create table books(id integer primary key, title text, path text, pubdate text, series_index real, author_sort text,
+                           sort text, timestamp text, has_cover integer default 0);
+        create table authors(id integer primary key, name text);
+        create table books_authors_link(id integer primary key, book integer, author integer);
+        create table series(id integer primary key, name text);
+        create table books_series_link(id integer primary key, book integer, series integer);
+        create table data(id integer primary key, book integer, format text, name text, uncompressed_size integer);
+    """)
+    series: dict[str, int] = {}
+    for i, (b, titulo, autor, anio, serie, carpeta, formato) in enumerate(LIBROS_CALIBRE, 1):
+        c.execute("insert into books values (?,?,?,?,1,?,?,?,0)", (b, titulo, carpeta, f"{anio}-01-01", autor, titulo, "2026-11-01"))
+        c.execute("insert into authors values (?,?)", (i, autor))
+        c.execute("insert into books_authors_link values (?,?,?)", (i, b, i))
+        if serie not in series:
+            series[serie] = len(series) + 1
+            c.execute("insert into series values (?,?)", (series[serie], serie))
+        c.execute("insert into books_series_link values (?,?,?)", (i, b, series[serie]))
+        c.execute("insert into data values (?,?,?,?,0)", (i, b, formato, Path(carpeta).name))
+    c.commit()
+    c.close()
+    return db
