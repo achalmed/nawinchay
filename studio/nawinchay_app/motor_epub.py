@@ -406,6 +406,13 @@ class Mapa:
             return f"{self.capitulo.nodos[k]}.{largo}"
         return f"/body/DocFragment[{self.capitulo.indice}]/body.0"
 
+    def xpointers(self, inicio: int, fin: int) -> tuple[str, str]:
+        """`pos0` y `pos1` de un pasaje como los guarda KOReader: el comienzo y el fin EXCLUSIVO (el nodo del último
+        carácter, con su desplazamiento más uno). Cotejado con resaltados reales de KOReader (decisiones §2.4)."""
+        ultimo = self.xpointer(max(inicio, fin - 1))
+        camino, _, n = ultimo.rpartition(".")
+        return self.xpointer(inicio), f"{camino}.{int(n) + 1}"
+
     def posicion(self, xpointer: str) -> int | None:
         """La posición de un xpointer de este capítulo (la inversa de `xpointer`), o None."""
         m = re.match(r"^(.*)\.(\d+)$", xpointer or "")

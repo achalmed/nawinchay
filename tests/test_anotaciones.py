@@ -104,3 +104,21 @@ def test_respaldo_va_a_la_carpeta_temporal(libros, aislado):
     d.anotar(texto="el crédito para financiarlo es escaso", hoja=4, rects=[[4, 0.1, 0.2, 0.3, 0.02]])
     d.volcar(aplicar=True)                                               # la base ya existe: se respalda antes
     assert list((aislado / "respaldos").rglob("*")), "el respaldo de la puerta va a PUERTA_RESPALDOS"
+
+
+def test_volcar_lleva_la_posicion_del_epub_a_la_base(libros):
+    """Esquema 3 de la base: pos0, pos1 y la cita viajan; lo que solo sirve aquí (inicio, fin, capítulo) no."""
+    import json
+    d = an.Diario.abrir(an.identificar(libros["epub"]))
+    d.anotar(texto="relevancia y exclusión", capitulo="2. Variables", posicion={
+        "formato": "epub", "capitulo": 2, "inicio": 10, "fin": 32, "pos0": "/body/DocFragment[2]/body/p[2]/text().0",
+        "pos1": "/body/DocFragment[2]/body/p[2]/text().22", "cita": {"exacto": "relevancia y exclusión", "prefijo": "doble "}})
+    d.anotar(texto="caminos paralelos", posicion={"formato": "epub", "xpointer": [
+        "/body/DocFragment[3]/body/p[1]/text().4", "/body/DocFragment[3]/body/p[1]/text().20"]})    # un diario de la fase 1
+    d.volcar(aplicar=True)
+    filas = [json.loads(p) for (p,) in _filas("SELECT posicion FROM anotaciones")]
+    assert {"pos0": "/body/DocFragment[2]/body/p[2]/text().0", "pos1": "/body/DocFragment[2]/body/p[2]/text().22",
+            "cita": {"exacto": "relevancia y exclusión", "prefijo": "doble "}} in filas
+    assert {"pos0": "/body/DocFragment[3]/body/p[1]/text().4", "pos1": "/body/DocFragment[3]/body/p[1]/text().21"} in filas
+    assert an.posicion_base({"posicion": {"formato": "pdf", "indices": [1, 9]}}) == {}
+    assert an.posicion_base({"posicion": {"formato": "md", "pos0": "x", "cita": {"exacto": "a"}}}) == {"cita": {"exacto": "a"}}

@@ -215,7 +215,7 @@ class Diario:
                         "pagina": a.get("pagina") or "", "capitulo": a.get("capitulo") or "", "texto": a["texto"],
                         "rects": a.get("rects") or [], "color": a.get("color") or "", "tipo": a.get("tipo") or "resaltado",
                         "intencion": a.get("intencion") or "", "nota": a.get("nota") or "", "creada": a["creada"],
-                        "modificada": a["modificada"]} for a in self.anotaciones]
+                        "modificada": a["modificada"], "posicion": posicion_base(a)} for a in self.anotaciones]
         sesiones = [{"origen_id": s["origen_id"], "calibre_id": lb.calibre_id, "md5": lb.md5, "inicio": s["inicio"], "fin": s["fin"],
                      "segundos": s["segundos"], "paginas": s.get("paginas", 0), "desde": s.get("desde"), "hasta": s.get("hasta")}
                     for s in self.sesiones if s["segundos"] > 0]
@@ -234,6 +234,26 @@ class Diario:
             self.pendiente = False
             self.guardar()
         return resumen
+
+
+def posicion_base(a: dict) -> dict:
+    """La posición de una anotación propia como la guarda la base (su esquema 3): en un EPUB, `pos0` y `pos1` (xpointers
+    de crengine, fin exclusivo, como KOReader: así vuelve a KOReader en su lugar) y la cita; en Markdown, solo la cita (el
+    archivo se edita); en un PDF, nada (van la hoja y los rectángulos)."""
+    p = a.get("posicion") or {}
+    formato = p.get("formato")
+    if formato not in ("epub", "md"):
+        return {}
+    salida = {"cita": p["cita"]} if (p.get("cita") or {}).get("exacto") else {}
+    if formato == "epub":
+        p0, p1 = p.get("pos0"), p.get("pos1")
+        x = p.get("xpointer") or []
+        if not (p0 and p1) and len(x) == 2:          # diarios de la fase 1: el último carácter, no el fin exclusivo
+            camino, _, n = str(x[1]).rpartition(".")
+            p0, p1 = x[0], (f"{camino}.{int(n) + 1}" if n.isdigit() else "")
+        if p0 and p1:
+            salida.update(pos0=p0, pos1=p1)
+    return salida
 
 
 # ------------------------------------------------------------------------------------------------- lo que se muestra
@@ -272,7 +292,8 @@ def glosas(diario: Diario) -> list[dict]:
                            "texto": d["texto"], "nota": fuente.get("nota") or "",
                            "intencion": fuente.get("intencion") or "", "color": fuente.get("color") or "", "hoja": d.get("hoja"),
                            "pagina": d.get("pagina") or "", "capitulo": d.get("capitulo") or "", "rects": d["rects"],
-                           "posicion": (propia or {}).get("posicion") or {}, "vive_en": [o["origen"] for o in vivas],
+                           "posicion": (propia or {}).get("posicion") or d.get("posicion") or {},
+                           "vive_en": [o["origen"] for o in vivas],
                            "origen": (vivas[0]["origen"] if vivas else ""), "creada": d.get("creada") or "",
                            "pendiente": bool(propia and _sin_volcar(propia, diario)), "fichas": (propia or {}).get("fichas") or []})
     for a in diario.anotaciones:

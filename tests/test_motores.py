@@ -77,3 +77,13 @@ def test_epub_hermanos_iguales_no_se_confunden():
     assert nodos == ["/body/DocFragment[4]/body/div/p[1]/text()", "/body/DocFragment[4]/body/div/p[2]/text()",
                      "/body/DocFragment[4]/body/div/p[3]/text()[1]", "/body/DocFragment[4]/body/div/p[3]/em/text()",
                      "/body/DocFragment[4]/body/div/p[3]/text()[2]"]
+
+
+def test_epub_pos0_y_pos1_como_koreader(libros, app):
+    """pos1 es el fin exclusivo, como KOReader (cotejado con resaltados reales): el nodo del último carácter, uno más."""
+    m = motor_epub.Mapa(motor_epub.abrir(libros["epub"]).capitulo(2))
+    i, f = m.buscar("relevancia y exclusión")
+    p0, p1 = m.xpointers(i, f)
+    assert p0 == "/body/DocFragment[2]/body/section/p[2]/strong/text().0"
+    assert p1 == f"/body/DocFragment[2]/body/section/p[2]/strong/text().{f - i}"
+    assert (m.posicion(p0), m.posicion(p1)) == (i, f)

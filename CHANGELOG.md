@@ -6,6 +6,8 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Added
 
+- 2026-11-19 · El contrato con la base de lectura: la posición del EPUB (`pos0`/`pos1` como KOReader y la cita) viaja
+  al volcar y vuelve a KOReader por Biblioteca Studio; lo de KOReader se ubica por sus xpointers.
 - 2026-11-19 · Fase 4: Markdown con el motor de flujo; la pestaña «Lectura» (horas de todos los lectores); «Definir»
   con StarDict o la web.
 - 2026-11-19 · Fase 3: pasadas con cronómetro; la ficha de obra con Yachay (simula, 409 sin pisar); el repaso Leitner.

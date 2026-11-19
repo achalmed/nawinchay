@@ -9,6 +9,7 @@ antes, con el respaldo de la puerta) corre solo unos segundos después del últi
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from gui_comun.qt import Property, QObject, QSettings, QTimer, QUrl, Signal, Slot
@@ -438,10 +439,10 @@ class Lector(QObject):
                                         posicion={"formato": "pdf", "indices": [s.get("inicio"), s.get("fin")]})
             else:
                 i, f = s["inicio"], s["fin"]
+                pos0, pos1 = self._mapa.xpointers(i, f)
                 a = self._diario.anotar(texto=s["texto"], intencion=intencion, nota=nota, capitulo=self.tituloCapitulo,
                                         posicion={"formato": self.formato, "capitulo": self._capitulo, "inicio": i, "fin": f,
-                                                  "xpointer": [self._mapa.xpointer(i), self._mapa.xpointer(max(i, f - 1))],
-                                                  "cita": self._mapa.cita(i, f)})
+                                                  "pos0": pos0, "pos1": pos1, "cita": self._mapa.cita(i, f)})
         except ValueError as e:
             self.aviso.emit(str(e), "aviso")
             return ""
@@ -591,6 +592,9 @@ class Lector(QObject):
             return None
         if (g["posicion"] or {}).get("capitulo"):
             return int(g["posicion"]["capitulo"])
+        n = _fragmento((g["posicion"] or {}).get("pos0"))      # lo de KOReader (o lo de aquí, vuelto de la base)
+        if n is not None and any(c.indice == n for c in self._epub.capitulos):
+            return n
         nombre = (g["capitulo"] or "").strip().lower()
         for c in self._epub.capitulos:
             if nombre and c.titulo.strip().lower() == nombre:
@@ -629,7 +633,14 @@ class Lector(QObject):
             cap = self._capitulo_de(g)
             if cap not in (None, self._capitulo):
                 return None
-            rango = self._mapa.buscar(g["texto"])
+            if pos.get("pos0") and pos.get("pos1"):
+                # los xpointers de KOReader: se confía en ellos si el texto que abarcan es el de la glosa
+                i, f = self._mapa.posicion(pos["pos0"]), self._mapa.posicion(pos["pos1"])
+                if i is not None and f is not None and f > i and \
+                        self._mapa.texto[i:f].split() == " ".join((g["texto"] or "").split()).split():
+                    rango = (i, f)
+            if rango is None:
+                rango = self._mapa.buscar((pos.get("cita") or {}).get("exacto") or g["texto"], (pos.get("cita") or {}).get("prefijo", ""))
         self._rangos[g["clave"]] = rango
         return rango
 
@@ -779,6 +790,12 @@ class Lector(QObject):
         self._volcar_auto = bool(v)
         self._ajustes.setValue("lectura/volcarSolo", "true" if v else "false")
         self.ajustesCambiados.emit()
+
+
+def _fragmento(xpointer) -> int | None:
+    """El capítulo (el índice de `DocFragment`) de un xpointer de crengine, o None."""
+    m = re.match(r"^/body/DocFragment\[(\d+)\]", xpointer or "") if isinstance(xpointer, str) else None
+    return int(m.group(1)) if m else None
 
 
 def _quitar_fondos(doc) -> None:

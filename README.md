@@ -95,8 +95,9 @@ Nunca escribe en el PDF ni en el EPUB, ni en Calibre ni en Zotero.
 ## Límite honesto
 
 - Formularios, firmas digitales y sellos de PDF siguen en Okular («Archivo › Abrir en Okular»).
-- Lo anotado aquí en un EPUB todavía no vuelve a KOReader: la base de lectura no guarda la posición de un EPUB (falta
-  la columna `posicion` en biblioteca-studio; `estado.md`).
+- Lo anotado aquí en un EPUB vuelve a KOReader solo por la vuelta de Biblioteca Studio (Coherencia › Sincronizar, o
+  `lectura_base/main.py exportar koreader --aplicar`), con KOReader cerrado y si KOReader ya abrió ese EPUB alguna vez.
+  Aún no se ha visto una de esas entradas abierta en KOReader.
 - Lo que solo vive aquí no llega a Yachay hasta que Yachay acepte el origen `nawinchay`.
 - Las pasadas no viajan a Yachay (su API no las expone) y la matriz de síntesis, el mapa conceptual y «Llevar al
   escrito» siguen en Yachay.

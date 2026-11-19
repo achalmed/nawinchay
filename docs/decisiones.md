@@ -115,3 +115,21 @@ Con la misma delegación del autor («toma las mejores decisiones y continúe»)
   https). Ninguno venía instalado.
 - El papel del PDF es blanco también en el tema oscuro (como `PaginaQtPdf` de gui-comun, que no se exporta en su
   `qmldir`): es el color del documento, no de la ventana.
+
+### §2.4 El contrato con la base de lectura, completo (2026-11-19)
+
+Lo que §1.3 dejó pendiente se hizo en biblioteca-studio (su decisión §9.14, commit `705475a`): `nawinchay` es un origen
+registrado (`base.CLIENTES`, con nombre y color en el área Lectura de Biblioteca Studio), la conexión espera si otro
+escribe y la base guarda la `posicion` de un pasaje en un EPUB (esquema 3). De este lado:
+
+- **`pos1` es el fin exclusivo**, como KOReader: lo cotejé con los tres resaltados reales de KOReader en EPUB (los tres
+  `pos0` y `pos1` iguales). La fase 1 guardaba el último carácter; `Mapa.xpointers(inicio, fin)` da los dos como KOReader
+  (el nodo del último carácter, desplazamiento más uno) y `anotaciones.posicion_base` convierte lo de un diario anterior.
+- **Al volcar viaja** `pos0`, `pos1` y la cita en un EPUB; en Markdown solo la cita (el archivo se edita y no hay
+  xpointers que valgan); en un PDF, nada (van la hoja y los rectángulos). Lo que solo sirve aquí (capítulo, inicio, fin)
+  queda en el diario.
+- **Lo de KOReader se ubica por sus xpointers**: el margen recibe la posición de la base para lo ajeno; el capítulo sale
+  de `DocFragment[N]` y el pasaje de `Mapa.posicion`, si el texto que abarcan es el de la glosa. Si no (otra edición del
+  EPUB), se busca por la cita o el texto, como antes. Un pasaje repetido en el capítulo cae donde KOReader lo marcó.
+- **La vuelta** la hace biblioteca-studio (`exportar koreader`, con KOReader cerrado), no Ñawinchay: escribe en
+  `metadata.epub.lua` del libro que KOReader ya abrió y le pide paginar y ordenar al abrir (`annotations_externally_modified`).

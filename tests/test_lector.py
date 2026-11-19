@@ -4,7 +4,7 @@ lector (y ubicarlo por su texto si el nombre del capítulo no calza), copiar el 
 import sqlite3
 import os
 
-from nawinchay_app import entorno
+from nawinchay_app import entorno, motor_epub
 from nawinchay_app.anotaciones import identificar
 
 
@@ -66,7 +66,8 @@ def test_anotar_en_el_epub_guarda_xpointer_y_cita(app, libros):
     lector.anotar("concepto")
     propia = lector._diario.anotaciones[0]
     assert propia["capitulo"] == "2. Variables instrumentales"
-    assert propia["posicion"]["xpointer"][0].endswith("/strong/text().0")
+    assert propia["posicion"]["pos0"].endswith("/strong/text().0")
+    assert propia["posicion"]["pos1"].endswith(f"/strong/text().{len('relevancia y exclusión')}")    # fin exclusivo
     assert propia["posicion"]["cita"]["exacto"] == "relevancia y exclusión"
     assert lector._rango(lector._glosas[0]) == (i, f)
     lector._diario.pendiente = False
@@ -85,6 +86,31 @@ def test_epub_ajeno_con_otro_nombre_de_capitulo_se_ubica_por_su_texto(app, libro
     lector.irACapitulo(3)
     assert lector._rango(g) is not None
     assert lector.marcas and 0.6 < lector.marcas[0]["fraccion"] <= 1
+    lector._diario.pendiente = False
+    lector.cerrar()
+
+
+def test_lo_de_koreader_se_ubica_por_sus_xpointers_aunque_el_texto_se_repita(app, libros):
+    """Con la posición de la base (esquema 3), un pasaje que aparece dos veces en el capítulo cae en el que KOReader
+    marcó, no en la primera aparición del texto."""
+    base, _c, _b = entorno.lectura_base()
+    lb = identificar(libros["epub"])
+    m = motor_epub.Mapa(motor_epub.abrir(libros["epub"]).capitulo(2))
+    import re as _re
+    apariciones = [x.start() for x in _re.finditer("relevancia", m.texto)]
+    assert len(apariciones) >= 2
+    i = apariciones[1]
+    f = i + len("relevancia")
+    p0, p1 = m.xpointers(i, f)
+    base.importar([base.Lectura(origen="koreader", alcance=None, anotaciones=[
+        {"origen_id": "k:2", "md5": lb.md5, "capitulo": "otro nombre", "texto": "relevancia",
+         "posicion": {"pos0": p0, "pos1": p1}}])], aplicar=True)
+    lector = _lector(app)
+    lector.abrir(str(libros["epub"]))
+    g = lector._glosas[0]
+    assert g["posicion"] == {"pos0": p0, "pos1": p1} and lector._capitulo_de(g) == 2
+    lector.irACapitulo(2)
+    assert lector._rango(g) == (i, f) != m.buscar("relevancia")
     lector._diario.pendiente = False
     lector.cerrar()
 
