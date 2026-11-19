@@ -6,6 +6,11 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Added
 
+- 2026-11-19 · Fase 4: Markdown con el motor de flujo; la pestaña «Lectura» (horas de todos los lectores); «Definir»
+  con StarDict o la web.
+- 2026-11-19 · Fase 3: pasadas con cronómetro; la ficha de obra con Yachay (simula, 409 sin pisar); el repaso Leitner.
+- 2026-11-19 · Fase 2: fichar textual y de paráfrasis con página cotejada por la puerta de biblioteca-studio; copiar la
+  cita para LaTeX Studio; la paráfrasis de la IA con su origen.
 - 2026-11-19 · Fase 1: leer PDF (QtPdf, página impresa) y EPUB (motor de flujo, xpointers de KOReader); anotar con
   cinco intenciones y nota; el margen de glosas de todos los lectores de la base de lectura; la cinta de la lectura;
   progreso y sesiones; el diario del libro y el volcado a la base como origen `nawinchay` (simulado antes, con el

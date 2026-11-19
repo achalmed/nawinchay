@@ -17,7 +17,7 @@ Suites de esta carpeta (1); índice global en `meta/INDICE_SCRIPTS.md`. Patrón:
 
 ## Qué es
 
-El lector del ecosistema: **PDF y EPUB** con las anotaciones de todos los lectores (KOReader, Zotero, Okular, Yachay y
+El lector del ecosistema: **PDF, EPUB y Markdown** con las anotaciones de todos los lectores (KOReader, Zotero, Okular, Yachay y
 lo anotado aquí) en un solo margen. Lo que se anota va a la **base de lectura** de Biblioteca Studio, la fuente única
 de subrayados, notas, progreso y horas, y desde ella vuelve a los demás lectores. *Ñawinchay* es «leer» en quechua
 (de *ñawi*, ojo).
@@ -32,17 +32,30 @@ de subrayados, notas, progreso y horas, y desde ella vuelve a los demás lectore
 /usr/bin/python3 ~/Documents/nawinchay/studio/main.py
 ```
 
-Con un libro: `/usr/bin/python3 ~/Documents/nawinchay/studio/main.py libro.pdf` (o `.epub`). Para tenerlo en el menú
-de aplicaciones (y en «Abrir con» de los PDF y los EPUB): `./install.sh` (con `-n` dice qué escribiría; `--quitar` lo
-retira).
+Con un libro: `/usr/bin/python3 ~/Documents/nawinchay/studio/main.py libro.pdf` (o `.epub`, `.md`). Ya está en el menú
+de aplicaciones como «Ñawinchay» y en «Abrir con» de los PDF, EPUB y Markdown (`./install.sh` lo instala de nuevo; con
+`-n` dice qué escribiría; `--quitar` lo retira).
 
-### Qué hace ya (fase 1)
+### Un recorrido de la etapa 2 del flujo
+
+1. **Biblioteca** (Ctrl+1): elija lo que está leyendo (aunque lo haya empezado en KOReader) o «Abrir…» (Ctrl+O).
+2. **Pasadas** (pestaña del margen, Ctrl+Alt+2): «Empezar» la 1, el vistazo; el cronómetro se ve arriba.
+3. **Subrayar**: arrastre sobre el pasaje y elija su intención (Alt+1 a Alt+5).
+4. **Fichar** (Ctrl+Alt+F o «Fichar…» en la barra): textual o paráfrasis, la página impresa ya puesta, el escrito
+   (primero los que ya usan el libro), «Simular» y «Guardar la ficha». «Copiar la cita» deja `\parencite[p.~N]{clave}`.
+5. **Ficha de obra** (Ctrl+Alt+3): las seis preguntas con palabras propias; «Simular» y «Llevar a Yachay».
+6. **Repaso** (Ctrl+Alt+4): las fichas del libro que tocan hoy; «Guardar el repaso» al final.
+7. **Lectura** (Ctrl+Alt+5): las horas de este libro en todos los lectores y las de las últimas 12 semanas.
+
+### Qué hace ya (fases 1 a 4)
 
 - **Biblioteca** (Ctrl+1): lo que se está leyendo en cualquier lector, según la base de lectura (un clic lo abre desde
   Calibre, en PDF o EPUB), y lo abierto aquí.
 - **Leer PDF** hoja tras hoja, con su **página impresa** (la de `/PageLabels`: la que se cita), acercar y alejar
   (Ctrl+rueda), las hojas a la izquierda.
 - **Leer EPUB sin convertirlo**: el texto vuelve a fluir, con su índice; Ctrl+más y Ctrl+menos cambian la letra.
+- **Leer Markdown** (notas, escritos, fichas) con el mismo motor: el índice son sus títulos; lo anotado sigue en su
+  sitio aunque el archivo se edite.
 - **Anotar**: seleccione un pasaje (arrastrando) y elija su intención en la barra que aparece o con Alt+1 a Alt+5:
   **cita, paráfrasis, dato, concepto, duda** (las cinco de Yachay). «Nota…» (Ctrl+Alt+N) anota con una nota propia;
   «Copiar» copia el pasaje con su página (Ctrl+Mayús+C).
@@ -52,6 +65,20 @@ retira).
 - **La cinta** de abajo: el libro entero, una marca por glosa, dónde quedó KOReader (u otro lector); un clic lleva ahí.
 - **Dónde quedó y cuánto leyó**: la hoja o el capítulo y las sesiones de lectura (como KOReader: más de 10 min sin
   moverse cierra la sesión) van a la base, junto con las horas de los demás lectores.
+- **Fichar con página cotejada** (C2.1, C14.3): textual o de paráfrasis, por la puerta de Biblioteca Studio
+  (`lib/consulta.py nueva_ficha`): la ficha va a fuentes/fichas/ del escrito con su nombre de la norma, se coteja con
+  el texto del PDF y queda enlazada a su glosa («Ficha textual · cotejada» en el margen). Si el libro aún no es fuente
+  del escrito, se cita antes (su `fuentes.yml` y su `references.bib`). La **muestra C14.3** sigue en Biblioteca Studio.
+- **La IA con su origen** (C3.3): «Copiar el prompt» (el paso «paráfrasis» del repo de prompts) y «Pegar lo de la IA»;
+  la ficha nace `origen: llm` y por cotejar, y el uso queda en el registro de IA del escrito.
+- **Pasadas** (C3.4): las tres, con un cronómetro a la vez (tope de 240 min por tramo), «Corregir el tiempo» y la nota
+  de cada una. Quedan en el diario del libro.
+- **Ficha de obra** (C3.1): la de Yachay, que trae la base de lectura; cada respuesta dice si es propia, corta o copiada
+  del libro; «Llevar a Yachay» simula antes y no pisa una versión más nueva (deja elegir).
+- **Repaso Leitner** (C3.2): las fichas del libro en sus escritos; «La sabía» y «Repasar luego» se simulan hasta
+  «Guardar el repaso».
+- **Definir** (Ctrl+Alt+D): la palabra en los diccionarios StarDict de KOReader (`~/.config/koreader/data/dict`; hoy
+  vacía: los que copie ahí sirven en los dos); sin ellos, el DLE de la RAE o Wikipedia en el navegador.
 
 ### Dónde queda lo anotado
 
@@ -67,9 +94,14 @@ Nunca escribe en el PDF ni en el EPUB, ni en Calibre ni en Zotero.
 
 ## Límite honesto
 
-Fichar con página cotejada, citar para LaTeX Studio, pasadas con cronómetro, ficha de obra, repaso y Markdown son las
-fases 2 a 4 ([docs/propuesta.md](docs/propuesta.md) §6). Formularios y firmas siguen en Okular («Archivo › Abrir en
-Okular»). Lo anotado aquí en un EPUB todavía no vuelve a KOReader (la base no guarda la posición de un EPUB).
+- Formularios, firmas digitales y sellos de PDF siguen en Okular («Archivo › Abrir en Okular»).
+- Lo anotado aquí en un EPUB todavía no vuelve a KOReader: la base de lectura no guarda la posición de un EPUB (falta
+  la columna `posicion` en biblioteca-studio; `estado.md`).
+- Lo que solo vive aquí no llega a Yachay hasta que Yachay acepte el origen `nawinchay`.
+- Las pasadas no viajan a Yachay (su API no las expone) y la matriz de síntesis, el mapa conceptual y «Llevar al
+  escrito» siguen en Yachay.
+- Un libro que no está en Calibre (o un Markdown) se lee y se anota, pero no se ficha ni tiene ficha de obra: ambas se
+  identifican por su `calibre_id`.
 
 ## Estructura
 
@@ -79,7 +111,7 @@ decisiones, maqueta y capturas).
 ### Probar
 
 ```bash
-tests/run.sh                                                     # 29 pruebas, sin pantalla y sin datos reales
+tests/run.sh                                                     # 47 pruebas, sin pantalla y sin datos reales
 /usr/bin/python3 studio/capturar.py salida.png --libro pdf --seleccion    # una captura sobre los libros de muestra
 ```
 

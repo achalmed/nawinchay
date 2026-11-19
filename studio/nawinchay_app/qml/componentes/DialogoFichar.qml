@@ -72,7 +72,7 @@ Kirigami.Dialog {
                 Kirigami.FormData.label: "Escrito:"
                 Layout.fillWidth: true
                 model: raiz.f.escritos
-                textRole: "titulo"
+                textRole: "texto"
                 valueRole: "carpeta"
                 currentIndex: { for (let i = 0; i < raiz.f.escritos.length; ++i) if (raiz.f.escritos[i].carpeta === raiz.d.carpeta) return i; return -1 }
                 onActivated: raiz.f.fijar("carpeta", currentValue)

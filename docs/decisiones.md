@@ -75,3 +75,43 @@ de KDE; los colores de las cinco intenciones son datos de la anotación (los de 
 - No escribe nunca en el PDF ni en el EPUB, ni en Calibre ni en Zotero: a Zotero y a KOReader llega lo anotado aquí por
   la vuelta de la base, por la puerta de biblioteca-studio.
 - No llama a ningún modelo de IA: la ayuda de la fase 2 copiará el prompt y marcará el origen (C3.3).
+
+## §2 Fases 2 a 4: el flujo dentro del lector (2026-11-19)
+
+Con la misma delegación del autor («toma las mejores decisiones y continúe»), para su revisión.
+
+### §2.1 Fichar por la puerta de biblioteca-studio
+
+- Ñawinchay no escribe fichas: arma lo que la persona revisó y llama a la CLI de `../biblioteca-studio/lib/consulta.py` (`nueva_ficha`,
+  `escritos`, `formulario`) en un proceso aparte, la misma puerta de Biblioteca Studio y LaTeX Studio. Así hay un solo
+  escritor de fichas (`../biblioteca-studio/lib/fichar.py`), con la norma única, el cotejo de `../biblioteca-studio/fichas/lib/verificar.py` y la cita del libro
+  en el escrito si aún no era su fuente.
+- Toda ficha nace de una glosa (si se ficha desde la selección, antes se anota) y queda enlazada a ella en el diario.
+- La página es la impresa (`/PageLabels`); en un EPUB, «cap. N» (la norma admite un lugar que no es página).
+- El escrito propuesto: primero los que ya usan el libro (`consulta.usos`), y el último elegido.
+- La clave para citar sale del índice compartido de la biblioteca (el mismo del complemento de KOReader), en solo lectura.
+- La IA (C3.3): el paso «paráfrasis» del repo de prompts, limpio con `para_ia_externa`, como Yachay. Ñawinchay no llama
+  a ningún modelo; lo pegado marca `origen: llm`, y `../biblioteca-studio/lib/fichar.py` lo lleva al registro de IA del escrito.
+
+### §2.2 Pasadas, ficha de obra y repaso
+
+- Las pasadas viven en el diario del libro: la API de Yachay no las expone (solo la ficha de obra). No crean sesiones en
+  la base: el tiempo de lectura ya lo miden las sesiones, y contarlo dos veces inflaría las horas.
+- La ficha de obra es la de Yachay: se lee de la base (que la trae) y se lleva por `lectura_base/main.py
+  ficha-a-yachay` (el único con el token y el único escritor de la base), siempre simulada antes. Lo escrito aquí es un
+  borrador en el diario hasta llevarlo; un 409 no pisa y deja elegir. La regla de las palabras propias es la de
+  `copiado` de `../biblioteca-studio/lib/fichar.py` (8 palabras seguidas del libro).
+- El repaso es el de `../biblioteca-studio/lib/repaso.py` (su único escritor), sobre las fichas del libro en sus escritos; lo de la IA sin
+  cotejar no se repasa.
+- Las pruebas de Yachay usan un cliente falso por `YACHAY_CLIENTE`: nunca el Yachay de producción.
+
+### §2.3 Markdown, horas y diccionario
+
+- Markdown con el motor de flujo (`markdown_it`; sin él, `QTextDocument.setMarkdown`), sin el HTML crudo ni el
+  frontmatter. Se identifica por su ruta (`md5` de la ruta, no del contenido: cambia al editarlo) y lo anotado se
+  reubica por su cita.
+- Las horas son las de la base (`consulta.libro`, `resumen`, `semanas`): de todos los lectores, sin sumar dos veces.
+- El diccionario lee StarDict donde los busca KOReader, para que los mismos sirvan en los dos; sin ellos, la web (solo
+  https). Ninguno venía instalado.
+- El papel del PDF es blanco también en el tema oscuro (como `PaginaQtPdf` de gui-comun, que no se exporta en su
+  `qmldir`): es el color del documento, no de la ventana.

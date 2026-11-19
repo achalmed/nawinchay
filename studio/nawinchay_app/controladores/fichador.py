@@ -10,7 +10,7 @@ ficha `origen: llm` y avisa que hay que cotejarla con la página (C3.3).
 
 from __future__ import annotations
 
-from gui_comun.qt import Property, QGuiApplication, QObject, Signal, Slot
+from gui_comun.qt import Property, QGuiApplication, QObject, QSettings, Signal, Slot
 
 from nawinchay_app import fichado
 
@@ -104,8 +104,8 @@ class Fichador(QObject):
             self.aviso.emit("Seleccione el pasaje o elija una glosa para fichar.", "pista")
             return
         self._cargar_escritos()
-        previo = self._datos.get("carpeta") or (self._escritos[0]["carpeta"] if self._escritos else "")
         cid = lector._libro.calibre_id
+        previo = self._ordenar_escritos(cid)
         self._glosa = clave_glosa
         self._datos = {"tipo": tipo, "literal": texto, "pagina": pagina, "carpeta": previo, "categoria":
                        "Cita clave" if tipo == "textual" else "Idea principal", "uso": "", "tema": "", "parafrasis": "",
@@ -115,6 +115,27 @@ class Fichador(QObject):
         self.cambiado.emit()
         self.simulacionCambiada.emit()
         self.pedirDialogo.emit()
+
+    def _ordenar_escritos(self, calibre_id) -> str:
+        """Primero los escritos que ya usan el libro (con su número de fichas); propone el último elegido si lo usa, o
+        el primero que lo usa, o el último elegido."""
+        usan = {}
+        try:
+            from nawinchay_app import estudio
+            usan = {u["proyecto"]: u.get("fichas", 0) for u in estudio._consulta().usos(int(calibre_id))}
+        except Exception:          # sin escritos legibles: el orden de siempre
+            usan = {}
+        for e in self._escritos:
+            e["usa"] = e["proyecto"] in usan
+            e["fichas"] = usan.get(e["proyecto"], 0)
+            e["texto"] = e["titulo"] + (f" · ya lo usa ({e['fichas']} fichas)" if e["usa"] else "")
+        self._escritos.sort(key=lambda e: (not e["usa"], e["titulo"].lower()))
+        self.escritosCambiados.emit()
+        ultimo = str(QSettings().value("fichar/escrito", "") or "")
+        carpetas = [e["carpeta"] for e in self._escritos]
+        if ultimo in carpetas and (usan.get(next(e["proyecto"] for e in self._escritos if e["carpeta"] == ultimo)) is not None or not usan):
+            return ultimo
+        return carpetas[0] if carpetas else ""
 
     @Slot(str, "QVariant")
     def fijar(self, campo: str, valor) -> None:
@@ -203,6 +224,7 @@ class Fichador(QObject):
             archivo = (r.get("archivo") or "").rsplit("/", 1)[-1]
             self._simulacion = dict(self._simulacion, escrito=True, archivo=archivo, estado=v.get("estado", ""))
             self.simulacionCambiada.emit()
+            QSettings().setValue("fichar/escrito", carpeta)
             self.lector.enlazarFicha(self._glosa, {"archivo": archivo, "carpeta": carpeta, "tipo": tipo,
                                                    "estado": v.get("estado", ""), "ia": bool(datos.get("origen"))})
             estado = {"verificada_script": "cotejada con la página", "observada": "observada: el literal no está en esa página",

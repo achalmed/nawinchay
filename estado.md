@@ -12,6 +12,9 @@ viven en [docs/decisiones.md](docs/decisiones.md).
 
 | fecha | qué | dónde se ve |
 |---|---|---|
+| 2026-11-19 | **Fase 4: Markdown, horas de todos los lectores y diccionario.** Markdown con el motor de flujo (índice de títulos, reubicación por cita tras editar); la pestaña «Lectura» (horas, sesiones, días y páginas por hora del libro en cada lector; 12 semanas de toda la base); «Definir» con los StarDict de KOReader o, sin ellos, el DLE y Wikipedia | `tests/run.sh` (47); `docs/figuras/nawinchay-markdown.png`, `-lectura.png`, `-definir.png` |
+| 2026-11-19 | **Fase 3: pasadas, ficha de obra y repaso.** Pasadas con cronómetro (C3.4) en el diario; la ficha de obra de Yachay por la base y `ficha-a-yachay` (simula; 409 sin pisar; palabras propias, corta o copiada); el repaso Leitner de las fichas del libro con `lib/repaso.py` | `tests/test_estudio.py` (Yachay con cliente falso); `docs/figuras/nawinchay-pasadas.png`, `-obra.png`, `-repaso.png` |
+| 2026-11-19 | **Fase 2: fichar, citar y la IA con origen.** Ficha textual o de paráfrasis con página impresa por `lib/consulta.py nueva_ficha` (simula; cotejo con el PDF; enlazada a su glosa); `\parencite[p.~N]{clave}`; el paso «paráfrasis» de los prompts y `origen: llm`. Probado con un libro y un escrito reales en simulación: «verificada_script» en 0,5 s, nada escrito | `tests/test_fichar.py`; `docs/figuras/nawinchay-fichar-oscuro.png` |
 | 2026-11-19 | **Fase 1: leer PDF y EPUB y anotar en la base de lectura.** Biblioteca (en curso en cualquier lector, abiertos aquí); PDF por QtPdf con su página impresa; EPUB por el motor de flujo con xpointers de KOReader; cinco intenciones, nota, copiar con página; el margen de glosas de todos los lectores; la cinta; progreso y sesiones; el diario del libro y el volcado a la base (simulado antes, con el respaldo de la puerta). Sin tocar biblioteca-studio (decisiones §1.3) | `tests/run.sh` (29); `docs/figuras/nawinchay-*.png`; probado con libros reales sobre una copia de la base (un PDF con 14 glosas de los cuatro lectores, un EPUB con 8 de KOReader) |
 | 2026-11-19 | **Nace Ñawinchay**: auditoría de KOReader, Okular, Zotero, Yachay «Leer», la base de lectura y la norma del flujo; propuesta y maqueta (claro, oscuro, celular), aprobadas por delegación del autor para su revisión | `docs/propuesta.md`, `docs/maqueta.html` |
 
@@ -29,11 +32,14 @@ Nada.
   EPUB. Con eso, lo anotado aquí en un EPUB podrá volver a KOReader.
 - 2026-11-19 · dueño: director, con la sesión de Yachay · que `POST /lector/{id}/resaltados` acepte `origen=nawinchay`
   (hoy solo propio, koreader, zotero, okular): lo que solo vive aquí no llega a Yachay.
-- 2026-11-19 · dueño: director · **fase 2**: fichar textual y de paráfrasis con página cotejada
-  (`fichas/lib/fichar.guardar`, `verificar.cotejar`), copiar la cita para LaTeX Studio (`\parencite[p.~N]{clave}`), la
-  ayuda de la IA con el origen marcado (C3.3), la muestra C14.3.
-- 2026-11-19 · dueño: director · **fase 3**: pasadas con cronómetro (C3.4), ficha de obra con Yachay (C3.1), repaso
-  Leitner (`lib/repaso.py`). **Fase 4**: Markdown, estadísticas unidas, diccionario StarDict de KOReader.
+- 2026-11-19 · dueño: **el autor** · probar con lo real lo que las pruebas vieron sobre muestras: fichar en un escrito
+  suyo (la simulación ya cotejó bien con un libro real), «Llevar a Yachay» una ficha de obra (necesita el token de los
+  studios en el llavero), el repaso de un libro con fichas, y copiar diccionarios StarDict en
+  `~/.config/koreader/data/dict` si quiere definir sin red.
+- 2026-11-19 · dueño: director, con la sesión de Yachay · que la API exponga las pasadas (hoy solo en el diario de
+  Ñawinchay) y que acepte `origen=nawinchay`.
+- 2026-11-19 · dueño: director · la muestra C14.3 desde el lector (hoy en Biblioteca Studio) y «Corregir…» una ficha
+  ya hecha desde su glosa (`lib/consulta.py guardar_ficha`).
 - 2026-11-19 · dueño: director · la prueba del cambio de claro a oscuro en vivo, aislada (HOME, `kdeglobals` y bus
   propios), como en los demás studios; las capturas ya salen en los dos esquemas.
 
