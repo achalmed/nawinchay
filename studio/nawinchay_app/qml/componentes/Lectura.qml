@@ -1,5 +1,6 @@
 // Lectura.qml — el libro abierto: el índice a la izquierda, la hoja (PDF) o el capítulo (EPUB) al centro, las glosas al
-// margen y la cinta de la lectura abajo. A poco ancho (celular), la hoja ocupa todo: el índice se esconde y las glosas
+// margen y la cinta de la lectura abajo. Los bordes de los paneles se arrastran (su ancho se recuerda) y cada panel se
+// muestra o se esconde (Ver › Índice, F9; Ver › Margen, F8). A poco ancho (celular), la hoja ocupa todo: el índice se esconde y las glosas
 // suben desde abajo en un cajón.
 import QtQuick
 import QtQuick.Layouts
@@ -20,23 +21,25 @@ Item {
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
-        RowLayout {
+        // los bordes entre el índice, la hoja y el margen se arrastran; el ancho se recuerda (lector.fijarAnchos)
+        QQC2.SplitView {
+            id: division
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: 0
+            orientation: Qt.Horizontal
+            onResizingChanged: if (!resizing) raiz.lector.fijarAnchos(indice.visible ? indice.width : 0, margen.visible ? margen.width : 0)
 
             PanelIndice {
-                Layout.fillWidth: false
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 13
-                Layout.maximumWidth: Kirigami.Units.gridUnit * 13
-                Layout.fillHeight: true
-                visible: !raiz.sinIndice && lector.abierto
+                id: indice
+                QQC2.SplitView.preferredWidth: raiz.lector.anchoIndice > 0 ? raiz.lector.anchoIndice : Kirigami.Units.gridUnit * 13
+                QQC2.SplitView.minimumWidth: Kirigami.Units.gridUnit * 8
+                QQC2.SplitView.maximumWidth: Kirigami.Units.gridUnit * 30
+                visible: !raiz.sinIndice && lector.abierto && lector.verIndice
             }
-            Kirigami.Separator { Layout.fillHeight: true; visible: !raiz.sinIndice && lector.abierto }
 
             Item {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
+                QQC2.SplitView.fillWidth: true
+                QQC2.SplitView.minimumWidth: Kirigami.Units.gridUnit * 16
                 ColumnLayout {
                     anchors.fill: parent
                     spacing: 0
@@ -57,24 +60,23 @@ Item {
                     visible: lector.haySeleccion
                 }
                 QQC2.RoundButton {
-                    visible: raiz.angosto && lector.abierto && !lector.haySeleccion
+                    visible: (raiz.angosto || !lector.verMargen) && lector.abierto && !lector.haySeleccion
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
                     anchors.margins: Kirigami.Units.largeSpacing
                     icon.name: "view-list-text"
                     text: lector.totalGlosas
-                    onClicked: cajon.open()
+                    onClicked: raiz.angosto ? cajon.open() : lector.fijarVerMargen(true)
                     Accessible.name: "Ver las glosas"
                 }
             }
 
-            Kirigami.Separator { Layout.fillHeight: true; visible: !raiz.angosto }
             PanelLateral {
-                Layout.fillWidth: false
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 21
-                Layout.maximumWidth: Kirigami.Units.gridUnit * 21
-                Layout.fillHeight: true
-                visible: !raiz.angosto
+                id: margen
+                QQC2.SplitView.preferredWidth: raiz.lector.anchoMargen > 0 ? raiz.lector.anchoMargen : Kirigami.Units.gridUnit * 21
+                QQC2.SplitView.minimumWidth: Kirigami.Units.gridUnit * 14
+                QQC2.SplitView.maximumWidth: Kirigami.Units.gridUnit * 40
+                visible: !raiz.angosto && lector.verMargen
             }
         }
         Kirigami.Separator { Layout.fillWidth: true }

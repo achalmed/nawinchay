@@ -12,6 +12,7 @@ viven en [docs/decisiones.md](docs/decisiones.md).
 
 | fecha | qué | dónde se ve |
 |---|---|---|
+| 2026-11-19 | **Lo que el autor encontró al usarlo** (decisiones §2.8): sin congelamientos con libros largos (el índice, «Obra», el repaso y las fichas de la Biblioteca), una glosa por pasaje al hacerla suya, seleccionar como en cualquier lector (arrastre en vivo, doble y triple clic), el menú de un resaltado al hacer clic, los bordes de los paneles arrastrables, el zoom, una o dos hojas y las miniaturas | `tests/run.sh` (81; `test_vista.py`, `test_raton.py`); `docs/figuras/nawinchay-pdf-menu-glosa.png`, `-dos-hojas.png`, `-miniaturas.png` |
 | 2026-11-19 | **La Guía, más técnicas y desde la selección** (decisiones §2.7): revisar lo subrayado, palabras desconocidas (con las buscadas en «Definir») y leer en inglés u otra lengua (reconoce el inglés); el botón «Guía» de la barra de la selección y Anotar › Guía (Ctrl+Alt+E explica) | `tests/test_guia.py` |
 | 2026-11-19 | **La Guía probada con obras reales** (Dunlosky, la Ley 26889, Solé) en una IA sin contexto: «hoja N» cuando el PDF no trae páginas impresas, sin el guion blando y un párrafo por artículo de una norma (decisiones §2.6) | `tests/test_guia.py`; `prompts/docs/historial/pruebas/2026-11-19-lectura-guiada/` |
 | 2026-11-19 | **La lectura guiada por prompt** (decisiones §2.6): la pestaña «Guía» (Ctrl+Alt+6) con el tipo de documento (sugerido por el título, recordado por libro), doce técnicas de antes, durante y después de leer y la unidad (pasaje, hoja, sección del índice o capítulo, obra) numerada por párrafos; «Copiar el prompt» (Ctrl+Alt+G) de `prompts/15 lectura guiada` (prompts d9e6fe3: las técnicas y los perfiles, con fuentes leídas), «Pegar lo de la IA», las sesiones en el diario y «Lo que sigue» hacia Glosas, Pasadas, Obra o Repaso | `tests/run.sh` (71; `tests/test_guia.py`); `docs/figuras/nawinchay-guia.png` |
@@ -30,7 +31,6 @@ Nada.
 ## Por hacer
 
 - 2026-11-19 · dueño: **el autor** · usar la pestaña Guía con un libro real y un chat de IA (el plan, párrafo a párrafo y recordar sin mirar, al menos) y anotar aquí lo que no convenza; las técnicas aún no se probaron con un modelo real.
-- 2026-11-19 · dueño: director · ensanchar el margen o acortar los títulos de las pestañas: con seis, «Pasadas» se lee «Pasad…».
 - 2026-11-19 · dueño: **el autor** · revisar el nombre y la propuesta (aprobados por delegación; la maqueta ya la aprobó
   él) y usarlo con libros reales: `/usr/bin/python3 ~/Documents/nawinchay/studio/main.py`. Lo que no convenza se anota aquí.
 - 2026-11-19 · dueño: **el autor** · la primera vuelta real de un EPUB a KOReader: anotar algo aquí en un EPUB que

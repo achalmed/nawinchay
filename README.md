@@ -26,6 +26,10 @@ de subrayados, notas, progreso y horas, y desde ella vuelve a los demás lectore
 
 ![El PDF con su índice, sus glosas y la barra de lectura](docs/figuras/nawinchay-pdf-claro.png)
 
+![Un clic sobre un resaltado: su menú](docs/figuras/nawinchay-pdf-menu-glosa.png)
+
+![Dos hojas, la hoja entera y el índice](docs/figuras/nawinchay-pdf-dos-hojas.png)
+
 ![La lectura guiada: el documento, la técnica, la unidad y lo que escribe quien lee](docs/figuras/nawinchay-guia.png)
 
 ## Uso
@@ -50,7 +54,7 @@ de aplicaciones como «Ñawinchay» y en «Abrir con» de los PDF, EPUB y Markdo
    (primero los que ya usan el libro), «Simular» y «Guardar la ficha». «Copiar la cita» deja `\parencite[p.~N]{clave}`.
 5. **Ficha de obra** (Ctrl+Alt+3): las seis preguntas con palabras propias; «Simular» y «Llevar a Yachay».
 6. **Repaso** (Ctrl+Alt+4): las fichas del libro que tocan hoy; «Guardar el repaso» al final.
-7. **Lectura** (Ctrl+Alt+5): las horas de este libro en todos los lectores y las de las últimas 12 semanas.
+7. **Horas** (Ctrl+Alt+5): las horas de este libro en todos los lectores y las de las últimas 12 semanas.
 8. **Guía** (Ctrl+Alt+6), en cualquier momento: la lectura guiada por prompt (abajo).
 
 ### Qué hace ya (fases 1 a 5)
@@ -64,7 +68,13 @@ de aplicaciones como «Ñawinchay» y en «Abrir con» de los PDF, EPUB y Markdo
   libro que se lee sin clave para citar (un clic lleva a su lugar). **Buscar** arriba encuentra en los títulos, autores y
   claves, en lo subrayado en cualquier lector y en las fichas de los escritos. A ancho de celular, una sola columna y,
   abajo, Biblioteca · Leer · Glosas · Pasadas · Repaso.
-- **La barra de lectura**: «Ajustar al ancho» (PDF), **Buscar en el libro** (Ctrl+F: cada aparición con su contexto; el
+- **Ver el PDF a su manera**: el zoom (al ancho, Ctrl+0; la hoja entera, Ctrl+Shift+0; o 50 a 300 %; Ctrl+rueda), **una o
+  dos hojas** lado a lado y, a la izquierda, el **índice** o las **miniaturas**; los bordes del índice y del margen se
+  **arrastran** para darles el ancho que quiera, y cada uno se muestra o se esconde (F9, F8). Todo se recuerda.
+- **Seleccionar como en cualquier lector**: arrastrar marca el texto en vivo; doble clic, la palabra; triple clic, el
+  párrafo. **Un clic sobre un resaltado** abre su menú: intención, nota, fichar, la Guía, copiar con su página, verlo
+  en el margen, hacerlo suyo o quitarlo (también en EPUB y Markdown).
+- **La barra de lectura**: **Buscar en el libro** (Ctrl+F: cada aparición con su contexto; el
   hallazgo queda seleccionado para anotarlo o ficharlo), **Aa** en EPUB y Markdown (fuente, tamaño, interlineado, columna
   y fondo papel, tema o sepia) y la **Intención** con que resalta Ctrl+H.
 - **El índice del PDF** por títulos, con su página impresa, y debajo sus hojas.
@@ -145,7 +155,7 @@ decisiones, maqueta y capturas).
 ### Probar
 
 ```bash
-tests/run.sh                                                     # 71 pruebas, sin pantalla y sin datos reales
+tests/run.sh                                                     # 81 pruebas, sin pantalla y sin datos reales
 /usr/bin/python3 studio/capturar.py salida.png --libro pdf --seleccion    # una captura sobre los libros de muestra
 ```
 

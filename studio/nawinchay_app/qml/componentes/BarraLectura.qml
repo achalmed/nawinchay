@@ -23,12 +23,59 @@ ColumnLayout {
         spacing: Kirigami.Units.smallSpacing
 
         QQC2.ToolButton {
+            icon.name: "view-sidetree"
+            checkable: true
+            checked: raiz.lector.verIndice
+            onToggled: raiz.lector.fijarVerIndice(checked)
+            QQC2.ToolTip.text: "Mostrar u ocultar el índice (F9)"
+            QQC2.ToolTip.visible: hovered
+            Accessible.name: "Mostrar u ocultar el índice"
+        }
+        // la vista del PDF: alejar, el zoom (al ancho, a la hoja entera o un porcentaje), acercar, una o dos hojas
+        QQC2.ToolButton {
             visible: !raiz.flujo
-            text: "Ajustar al ancho"
-            icon.name: "zoom-fit-width"
-            display: raiz.width > Kirigami.Units.gridUnit * 30 ? QQC2.AbstractButton.TextBesideIcon : QQC2.AbstractButton.IconOnly
-            onClicked: studio.espacio.pedir("ajustar", {})
-            Accessible.name: "Ajustar al ancho"
+            icon.name: "zoom-out"
+            onClicked: studio.espacio.pedir("zoom", { paso: -1 })
+            QQC2.ToolTip.text: "Alejar (Ctrl+menos)"
+            QQC2.ToolTip.visible: hovered
+            Accessible.name: "Alejar"
+        }
+        QQC2.ComboBox {
+            id: zoom
+            visible: !raiz.flujo
+            readonly property var opciones: [{ texto: "Al ancho", valor: 0 }, { texto: "La hoja entera", valor: -1 },
+                                             { texto: "50 %", valor: 0.5 }, { texto: "75 %", valor: 0.75 }, { texto: "100 %", valor: 1 },
+                                             { texto: "125 %", valor: 1.25 }, { texto: "150 %", valor: 1.5 }, { texto: "200 %", valor: 2 },
+                                             { texto: "300 %", valor: 3 }]
+            model: opciones
+            textRole: "texto"
+            displayText: raiz.lector.zoom === 0 ? "Al ancho" : (raiz.lector.zoom < 0 ? "La hoja entera" : Math.round(raiz.lector.zoom * 100) + " %")
+            currentIndex: { for (let i = 0; i < opciones.length; ++i) if (opciones[i].valor === raiz.lector.zoom) return i; return -1 }
+            onActivated: (i) => raiz.lector.fijarZoom(opciones[i].valor)
+            implicitWidth: Kirigami.Units.gridUnit * 7
+            QQC2.ToolTip.text: "Zoom: al ancho, la hoja entera o un porcentaje (Ctrl+rueda)"
+            QQC2.ToolTip.visible: hovered
+            Accessible.name: "Zoom"
+        }
+        QQC2.ToolButton {
+            visible: !raiz.flujo
+            icon.name: "zoom-in"
+            onClicked: studio.espacio.pedir("zoom", { paso: 1 })
+            QQC2.ToolTip.text: "Acercar (Ctrl+más)"
+            QQC2.ToolTip.visible: hovered
+            Accessible.name: "Acercar"
+        }
+        QQC2.ToolButton {
+            visible: !raiz.flujo
+            text: raiz.lector.dobleHoja ? "Dos hojas" : "Una hoja"
+            icon.name: raiz.lector.dobleHoja ? "view-dual-symbolic" : "view-pages-single"
+            checkable: true
+            checked: raiz.lector.dobleHoja
+            display: raiz.width > Kirigami.Units.gridUnit * 44 ? QQC2.AbstractButton.TextBesideIcon : QQC2.AbstractButton.IconOnly
+            onToggled: raiz.lector.fijarDobleHoja(checked)
+            QQC2.ToolTip.text: "Una hoja o dos hojas lado a lado"
+            QQC2.ToolTip.visible: hovered
+            Accessible.name: "Una hoja o dos hojas"
         }
         QQC2.ToolButton {
             text: "Buscar"
@@ -68,6 +115,15 @@ ColumnLayout {
             QQC2.ToolTip.text: "La intención con que resalta Ctrl+H"
             QQC2.ToolTip.visible: hovered
             Accessible.name: "Intención para resaltar"
+        }
+        QQC2.ToolButton {
+            icon.name: "view-right-new"
+            checkable: true
+            checked: raiz.lector.verMargen
+            onToggled: raiz.lector.fijarVerMargen(checked)
+            QQC2.ToolTip.text: "Mostrar u ocultar el margen (F8)"
+            QQC2.ToolTip.visible: hovered
+            Accessible.name: "Mostrar u ocultar el margen"
         }
     }
 

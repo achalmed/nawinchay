@@ -187,7 +187,7 @@ tipo de documento, con sustento científico y dentro del flujo de conocimiento.
   «[cap. 3 ¶7]» (EPUB y Markdown), para que toda afirmación de la IA se pueda cotejar y la persona encuentre el pasaje.
   Los párrafos del PDF salen de las líneas en blanco o, si no hay, del punto final seguido de una línea larga. Una
   unidad pasa de 40 000 caracteres solo recortada, con la nota de lo que falta.
-- **Probado con obras reales** (prompts, `docs/historial/pruebas/2026-11-19-lectura-guiada/`): un PDF sin `/PageLabels`
+- **Probado con obras reales** (la prueba de la lectura guiada en el repo de prompts, 2026-11-19): un PDF sin `/PageLabels`
   se rotula «hoja N», nunca «p. N» (la página impresa de Dunlosky era la 14, no la 3); el guion blando de QtPdf (U+FFFE)
   se quita; en una norma, cada línea que empieza con «Artículo N» abre párrafo (los numerales de un mismo artículo
   siguen juntos).
@@ -215,4 +215,33 @@ traducción de lecturas en inglés, con la bibliografía revisada a detalle y bu
 - **Desde la selección**: el botón «Guía» de la barra de anotar y Anotar › Guía copian de una vez explicar (Ctrl+Alt+E),
   palabras, otra lengua o párrafo a párrafo sobre el pasaje seleccionado y dejan el panel Guía a la vista para pegar la
   respuesta (`Guia.rapida`). La conversación sigue en el chat; Ñawinchay prepara y guarda, no conversa (§1.5).
+
+### §2.8 Lo que el autor encontró al usarlo (2026-11-19)
+
+Con sus capturas: seleccionar dibujaba un recuadro, no había opciones al hacer clic en un resaltado, los paneles no se
+podían ensanchar, faltaban formas de ver el PDF, «hacerla mía» duplicaba y la ventana se congelaba al abrir un libro
+largo o al cambiar de pestaña.
+
+- **Los congelamientos tenían cuatro causas**, medidas con un PDF de 900 hojas y el perfil del arranque: (1) el índice
+  del PDF marcaba la fila actual recorriendo en QML la lista entera y pidiéndola de nuevo a Python por cada fila, en cada
+  movimiento (≈ 0,9 s por movimiento): ahora `indice` se arma una vez por libro, `indiceActual` la calcula Python y cada
+  fila dice si abre su parte; (2) «Obra» extraía de golpe el texto del libro entero al abrir (para ver si una respuesta
+  copia el libro): ahora a ratos, 12 hojas cada vez que la ventana está libre, con «comprobando…»; (3) el repaso leía en
+  el hilo de la ventana las fichas del libro en sus escritos: ahora en un hilo aparte (`cargandoRepaso`); (4) la
+  Biblioteca releía unas 2 200 fichas al abrir y cerrar cada libro: `estudio.fichas_de` las guarda por carpeta mientras
+  sus archivos no cambien (2,75 s → 0,14 s). `consulta.fichas` sigue siendo de biblioteca-studio, sin cambios.
+- **Una glosa por pasaje**: `hacerMia` no copia lo que ya es suyo (`Diario.ya_es_mia`); el margen junta el mismo pasaje de
+  todos los lectores en una sola glosa con lo propio encima (`_juntar_repetidas`: el mismo texto normalizado y la misma
+  hoja); al abrir, `Diario.deduplicar` quita las repeticiones propias y el próximo volcado corrige la base.
+- **Seleccionar como en cualquier lector**: el arrastre pide la selección a Python cada 60 ms (crece en vivo); los clics
+  se cuentan en QML por tiempo y distancia (2: la palabra; 3: el párrafo, por `Pdf.palabra` y `Pdf.parrafo`), sin depender
+  del doble clic de la plataforma; un clic solo espera 280 ms por si llega el segundo y, si cae sobre un resaltado
+  (`glosaEnPdf`), abre `MenuGlosa`, que deja la glosa seleccionada para que la barra de anotar trabaje sobre ella. En el
+  EPUB, un `TapHandler` sobre el texto hace lo mismo con `glosaEn`.
+- **La vista**: el zoom (0 al ancho, -1 la hoja entera, o un factor), una o dos hojas, el ancho del índice y del margen
+  (un `SplitView` cuyos bordes se arrastran), qué panel se ve y el índice o las miniaturas viven en `Lector` y se guardan
+  en los ajustes; al cambiar la escala se vuelve a la hoja que se leía. «Lectura» en el margen pasa a «Horas» (lo que
+  muestra) y las pestañas se reparten en proporción a su texto para que ninguna se recorte.
+- **Pruebas**: `tests/test_vista.py` y `tests/test_raton.py` (el ratón sobre la ventana de verdad, con `QMouseEvent`:
+  el PySide6 del sistema no trae QtTest).
 

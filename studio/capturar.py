@@ -82,6 +82,10 @@ def main() -> int:
     parser.add_argument("--aa", action="store_true", help="abre «Aa» (fuente, tamaño, interlineado, columna y fondo) en un EPUB")
     parser.add_argument("--buscar", default="", help="busca ese texto en el libro abierto (la fila de «Buscar»)")
     parser.add_argument("--fondo", default="", help="papel · tema · sepia (el fondo de un libro de flujo)")
+    parser.add_argument("--zoom", default="", help="ancho · hoja · un factor (1.25): el zoom del PDF")
+    parser.add_argument("--doble", action="store_true", help="dos hojas lado a lado (PDF)")
+    parser.add_argument("--miniaturas", action="store_true", help="el panel de la izquierda en miniaturas (PDF)")
+    parser.add_argument("--menu", action="store_true", help="abre el menú del primer resaltado de la hoja (PDF)")
     parser.add_argument("--ancho", type=int, default=1440)
     parser.add_argument("--alto", type=int, default=900)
     args = parser.parse_args()
@@ -156,6 +160,9 @@ def main() -> int:
             lector.irAHoja(3)
         else:
             lector.irACapitulo(2)
+    lector.fijarZoom({"ancho": 0, "hoja": -1, "": 0}[args.zoom] if args.zoom in ("ancho", "hoja", "") else float(args.zoom))
+    lector.fijarDobleHoja(args.doble)
+    lector.fijarModoIndice("miniaturas" if args.miniaturas else "indice")
     if not app.cargar(aplicacion.QML_DIR / "Main.qml"):
         return 1
     raiz = app.motor.rootObjects()[0]
@@ -163,6 +170,13 @@ def main() -> int:
     raiz.setProperty("height", args.alto)
 
     def listo():
+        if args.menu and lector.abierto and lector.formato == "pdf":
+            from gui_comun.qt import QObject as _Q
+            menu = raiz.findChild(_Q, "menuGlosa")
+            clave = next((r["clave"] for r in lector.rectsDeHoja(lector.hoja)), "")
+            if menu is not None and clave:
+                from PySide6.QtCore import Q_ARG
+                QMetaObject.invokeMethod(menu, "abrirPara", Q_ARG("QVariant", clave))
         if args.seleccion and lector.abierto:
             if lector.formato == "pdf":
                 s = lector._pdf.buscar(4, "el capital humano no se vende")
@@ -213,6 +227,10 @@ def main() -> int:
                 f.guardar()
                 f.blockSignals(False)
                 est.recargarRepaso()
+                import time
+                while est.cargandoRepaso:                 # las fichas se leen en un hilo aparte
+                    app.app.processEvents()
+                    time.sleep(0.01)
                 est.mostrar()
         if args.definir and lector.abierto and lector.formato == "pdf":
             s = lector._pdf.buscar(3, "capital humano")

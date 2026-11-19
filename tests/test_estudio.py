@@ -14,6 +14,17 @@ def _diario(libros):
     return an.Diario.abrir(an.identificar(libros["pdf"]))
 
 
+def _obra_comprobada(est):
+    """Deja correr los ratos libres en que se extrae el texto del libro y devuelve la obra ya comprobada."""
+    from PySide6.QtCore import QCoreApplication
+    for _ in range(500):
+        obra = {o["clave"]: o for o in est.obra}
+        if all(o["estado"] != "comprobando" for o in obra.values()):
+            return obra
+        QCoreApplication.processEvents()
+    raise AssertionError("el texto del libro no terminó de extraerse")
+
+
 def test_pasadas_un_cronometro_a_la_vez_con_tope(libros):
     d = _diario(libros)
     p = es.Pasadas(d)
@@ -85,6 +96,8 @@ def test_ficha_de_obra_simula_y_luego_va_a_yachay(app, libro_en_calibre, yachay_
     est.fijarObra("pregunta", "¿Por qué la gente invierte en formarse y qué decide cuánto invierte?")
     est.fijarObra("hallazgo", "Se llama inversión en capital humano a todo gasto que eleva la capacidad productiva futura")
     obra = {o["clave"]: o for o in est.obra}
+    assert obra["pregunta"]["estado"] == "comprobando"              # el texto del libro se extrae a ratos, sin congelar
+    obra = _obra_comprobada(est)
     assert obra["pregunta"]["estado"] == "propia" and obra["hallazgo"]["estado"] == "copiada"
     est.simularObra()
     assert "Simulación" in est.estadoObra and not yachay_falso.exists(), "simular no envía"
@@ -130,6 +143,13 @@ def test_repaso_de_las_fichas_del_libro(app, escrito, libro_en_calibre, monkeypa
     fichador.simular()
     fichador.guardar()
     est.recargarRepaso()
+    from PySide6.QtCore import QCoreApplication
+    for _ in range(2000):                              # las fichas se leen en un hilo aparte (congelaban al abrir)
+        if not est.cargandoRepaso:
+            break
+        QCoreApplication.processEvents()
+        import time; time.sleep(0.005)
+    assert not est.cargandoRepaso
     t = est.tarjeta
     assert t["hay"] and t["nueva"] and "capital humano" in t["pregunta"] and t["cita"].startswith("Se llama")
     est.mostrar()

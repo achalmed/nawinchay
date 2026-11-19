@@ -1,7 +1,8 @@
 // LectorFlujo.qml — el EPUB que vuelve a fluir: un capítulo a la vez en un TextEdit de solo lectura, con la fuente, el
 // tamaño, el interlineado, la columna y el fondo que elija quien lee en «Aa» (el papel y el sepia son colores del
 // documento, como el blanco del PDF, y vienen de Python como dato). Las glosas las pinta Python sobre el mismo QTextDocument (`pintarFlujo`), sin
-// recargar el texto; la selección (dos posiciones del documento) va a Python, que la vuelve xpointers y una cita.
+// recargar el texto; la selección (dos posiciones del documento) va a Python, que la vuelve xpointers y una cita. Un clic
+// sobre un resaltado abre su menú (MenuGlosa).
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
@@ -44,6 +45,7 @@ Flickable {
         }
     }
     FontMetrics { id: medidas; font: texto.font }
+    MenuGlosa { id: menuGlosa }
 
     ColumnLayout {
         id: columna
@@ -86,6 +88,15 @@ Flickable {
             Connections {
                 target: lector
                 function onSeleccionCambiada() { if (!lector.haySeleccion && texto.selectedText.length > 0) texto.deselect() }
+            }
+            // un clic sobre un resaltado (sin arrastrar): su menú
+            TapHandler {
+                acceptedButtons: Qt.LeftButton
+                onSingleTapped: (punto) => {
+                    if (texto.selectedText.length > 0) return
+                    const clave = lector.glosaEn(texto.positionAt(punto.position.x, punto.position.y))
+                    if (clave !== "") menuGlosa.abrirPara(clave)
+                }
             }
         }
         RowLayout {

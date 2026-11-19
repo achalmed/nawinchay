@@ -1,0 +1,138 @@
+"""tests/test_vista.py — lo que el autor encontró al usarlo (2026-11-19): el índice de un PDF largo sin recorrerlo en cada
+movimiento, una sola glosa por pasaje aunque se haga «mía» dos veces, la palabra y el párrafo bajo el cursor, el clic
+sobre un resaltado, la página impresa de lo de otro lector, y la vista (zoom, una o dos hojas, anchos, paneles) que se
+recuerda."""
+
+import pytest
+
+from nawinchay_app import anotaciones as an
+
+
+def _sembrar(libros):
+    """Una glosa de KOReader en la base temporal: el pasaje de la hoja 3, sin rectángulos (se ubica por su texto)."""
+    from nawinchay_app import entorno
+    base, _c, _b = entorno.lectura_base()
+    lb = an.identificar(libros["pdf"])
+    base.importar([base.Lectura(origen="koreader", alcance=None, anotaciones=[
+        {"origen_id": "k:1", "md5": lb.md5, "hoja": 3, "texto": "el rendimiento llega después del gasto"}])], aplicar=True)
+
+
+def _lector(app):
+    from nawinchay_app.controladores.lector import Lector
+    lector = Lector()
+    lector.fijarVolcarSolo(False)
+    return lector
+
+
+# ------------------------------------------------------------------------------------------------------ el índice
+def test_el_indice_se_arma_una_vez_y_sabe_donde_se_esta(app, libros):
+    lector = _lector(app)
+    assert lector.abrir(str(libros["pdf"]))
+    primero = lector.indice
+    assert lector.indice is primero                                    # no se vuelve a armar en cada lectura
+    titulos = [e for e in primero if e["seccion"] == "Índice"]
+    assert primero[0]["primera"] and primero[len(titulos)]["primera"] and not primero[len(titulos) + 1]["primera"]
+    lector.irAHoja(3)
+    assert primero[lector.indiceActual]["seccion"] == "Hojas" and primero[lector.indiceActual]["capitulo"] == 3
+    lector.cerrar()
+    assert lector.abrir(str(libros["epub"]))
+    assert lector.indice is not primero and lector.indice[lector.indiceActual]["capitulo"] == lector.capitulo
+    lector.cerrar()
+
+
+# ---------------------------------------------------------------------------------------------- una sola glosa
+def test_juntar_repetidas_en_el_margen():
+    base = {"clave": "u1", "uid": "u1", "id": "", "propia": False, "texto": "La ciencia no es más que el refinamiento.",
+            "nota": "", "intencion": "", "color": "", "hoja": 46, "pagina": "", "capitulo": "", "rects": [[46, .1, .1, .5, .02]],
+            "posicion": {}, "vive_en": ["koreader", "zotero"], "origen": "koreader", "creada": "1", "pendiente": False, "fichas": []}
+    mia = dict(base, clave="nw-1", uid="", id="nw-1", propia=True, texto="La ciencia no es más que el refinamiento", nota="Mía",
+               intencion="cita", rects=[], vive_en=["nawinchay"], pendiente=True)
+    otra = dict(base, clave="nw-2", uid="u2", id="nw-2", propia=True, vive_en=["nawinchay"], pendiente=False)
+    juntas = an._juntar_repetidas([base, mia, otra])
+    assert len(juntas) == 1
+    g = juntas[0]
+    assert g["clave"] == "u1" and g["propia"] and g["id"] == "nw-1" and g["nota"] == "Mía" and g["pendiente"]
+    assert g["vive_en"] == ["koreader", "zotero", "nawinchay"] and g["rects"]
+    distinta = dict(base, clave="u3", hoja=47)
+    assert len(an._juntar_repetidas([base, distinta])) == 2            # el mismo texto en otra hoja es otra glosa
+
+
+def test_hacer_mia_dos_veces_no_duplica_y_el_diario_se_limpia(app, libros):
+    _sembrar(libros)
+    lector = _lector(app)
+    assert lector.abrir(str(libros["pdf"]))
+    ajena = next(g for g in lector._glosas if not g["propia"])
+    avisos = []
+    lector.aviso.connect(lambda t, n: avisos.append(t))
+    lector.hacerMia(ajena["clave"])
+    lector.hacerMia(ajena["clave"])                                   # el segundo clic (la ventana estaba ocupada)
+    iguales = [a for a in lector._diario.anotaciones if an.clave_texto(a["texto"]) == an.clave_texto(ajena["texto"])]
+    assert len(iguales) == 1                                           # el margen ya la muestra suya: no hay segunda copia
+    lector._glosas = [dict(g, propia=False) for g in lector._glosas]   # y aunque la ventana creyera que no, el diario no repite
+    lector.hacerMia(ajena["clave"])
+    assert len([a for a in lector._diario.anotaciones if an.clave_texto(a["texto"]) == an.clave_texto(ajena["texto"])]) == 1
+    assert "ya es suyo" in avisos[-1]
+    juntas = [g for g in lector._glosas if an.clave_texto(g["texto"]) == an.clave_texto(ajena["texto"])]
+    assert len(juntas) == 1 and juntas[0]["propia"] and "nawinchay" in juntas[0]["vive_en"]
+    # un diario con la repetición de antes se limpia al abrir
+    lector._diario.anotaciones.append(dict(iguales[0], id="nw-repetida"))
+    lector._diario.guardar()
+    lector.cerrar()
+    d = an.Diario.abrir(an.identificar(libros["pdf"]))
+    assert d.deduplicar() == 1 and d.pendiente
+    assert d.deduplicar() == 0
+
+
+# ----------------------------------------------------------------------------------------- seleccionar y el clic
+def test_palabra_parrafo_y_glosa_bajo_el_cursor(app, libros):
+    _sembrar(libros)
+    lector = _lector(app)
+    assert lector.abrir(str(libros["pdf"]))
+    pdf = lector._pdf
+    hoja = 3
+    s = pdf.buscar(hoja, "capital humano")
+    r = s["rects"][0]
+    ancho, alto = pdf.tamano(hoja)
+    x, y = (r[1] + r[3] * 0.1) * ancho, (r[2] + r[4] / 2) * alto       # dentro de «capital»
+    assert lector.seleccionarPalabraPdf(hoja, x, y) == "capital"
+    parrafo = lector.seleccionarParrafoPdf(hoja, x, y)
+    assert "capital humano" in parrafo and len(parrafo) > len("capital humano")
+    assert lector.seleccionarPalabraPdf(hoja, 2, 2) == ""              # fuera del texto: nada
+    g = next(g for g in lector.rectsDeHoja(hoja))
+    clave = lector.glosaEnPdf(hoja, g["x"] + g["ancho"] / 2, g["y"] + g["alto"] / 2)
+    assert clave == g["clave"] and lector.glosaEnPdf(hoja, 0.01, 0.99) == ""
+    datos = lector.glosa(clave)
+    assert datos["clave"] == clave and datos["lugar"].startswith("p. ")
+    lector.seleccionarGlosa(clave)
+    assert lector.haySeleccion and lector.seleccionHoja == hoja
+    lector.cerrar()
+
+
+def test_lo_ajeno_lleva_su_pagina_impresa(app, libros):
+    _sembrar(libros)
+    lector = _lector(app)
+    assert lector.abrir(str(libros["pdf"]))
+    sin_pagina = dict(lector._glosas[0], pagina="", hoja=3)
+    assert lector._lugar_glosa(sin_pagina) == f"p. {lector._pdf.etiqueta(3)}"
+    lector.cerrar()
+
+
+# ------------------------------------------------------------------------------------------------------ la vista
+def test_la_vista_se_recuerda(app, libros):
+    lector = _lector(app)
+    lector.fijarZoom(1.5)
+    lector.fijarDobleHoja(True)
+    lector.fijarAnchos(300, 420)
+    lector.fijarVerIndice(False)
+    lector.fijarModoIndice("miniaturas")
+    otro = _lector(app)                                                # otra ventana: lo mismo desde los ajustes
+    assert otro.zoom == 1.5 and otro.dobleHoja and otro.anchoIndice == 300 and otro.anchoMargen == 420
+    assert not otro.verIndice and otro.modoIndice == "miniaturas"
+    otro.fijarZoom(-3)
+    assert otro.zoom == -1                                             # cualquier negativo: la hoja entera
+    otro.fijarZoom(99)
+    assert otro.zoom == 5
+    otro.fijarModoIndice("rarezas")
+    assert otro.modoIndice == "miniaturas"
+    for l in (lector, otro):                                           # que no quede para las demás pruebas
+        l.fijarZoom(0); l.fijarDobleHoja(False); l.fijarVerIndice(True); l.fijarModoIndice("indice")

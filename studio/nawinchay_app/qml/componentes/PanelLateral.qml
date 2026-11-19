@@ -11,8 +11,14 @@ ColumnLayout {
     readonly property var espacio: studio.espacio
     spacing: 0
 
+    FontMetrics { id: medida; font: pestanas.font }
     QQC2.TabBar {
         id: pestanas
+        readonly property real textoTotal: {
+            let t = 0
+            for (let i = 0; i < espacio.paneles.length; ++i) t += medida.advanceWidth(espacio.paneles[i].texto) + Kirigami.Units.largeSpacing * 2
+            return Math.max(1, t)
+        }
         Layout.fillWidth: true
         Layout.preferredWidth: raiz.width
         currentIndex: espacio.indicePanel
@@ -21,7 +27,8 @@ ColumnLayout {
             model: espacio.paneles.length
             delegate: QQC2.TabButton {
                 required property int index
-                width: raiz.width / Math.max(1, espacio.paneles.length)          // todas caben en el margen
+                // cada pestaña en proporción a su texto: todas a la vista y sin recortar mientras el margen alcance
+                width: raiz.width * (medida.advanceWidth(text) + Kirigami.Units.largeSpacing * 2) / pestanas.textoTotal
                 text: espacio.paneles[index].texto
                 QQC2.ToolTip.text: "Ctrl+Alt+" + (index + 1)
                 QQC2.ToolTip.visible: hovered

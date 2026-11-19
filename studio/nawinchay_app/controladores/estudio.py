@@ -11,9 +11,13 @@
 
 from __future__ import annotations
 
-from gui_comun.qt import Property, QObject, QTimer, Signal, Slot
+import threading
+
+from gui_comun.qt import Property, QObject, Qt, QTimer, Signal, Slot
 
 from nawinchay_app import estudio as es
+
+TRAMO_HOJAS = 12                     # hojas del PDF que se extraen en cada rato libre
 
 
 class Estudio(QObject):
@@ -22,6 +26,7 @@ class Estudio(QObject):
     repasoCambiado = Signal()
     tic = Signal()
     aviso = Signal(str, str)
+    _repasoListo = Signal(object)       # lo que el hilo del repaso trae (las fichas del libro en sus escritos)
 
     def __init__(self, lector, parent=None):
         super().__init__(parent)
@@ -39,6 +44,14 @@ class Estudio(QObject):
         self._reloj = QTimer(self)
         self._reloj.setInterval(1000)
         self._reloj.timeout.connect(self.tic.emit)
+        self._repaso_gen = 0
+        self._cargando_repaso = False
+        self._repasoListo.connect(self._al_repaso, Qt.ConnectionType.QueuedConnection)
+        self._extrayendo = QTimer(self)          # el texto del libro para «Obra», a ratos (un libro de 864 hojas congelaba)
+        self._extrayendo.setInterval(0)
+        self._extrayendo.timeout.connect(self._extraer_tramo)
+        self._parcial: list[str] = []
+        self._siguiente = 1
         lector.cambiado.connect(self._libro_cambiado)
 
     # ------------------------------------------------------------------------------------------------ el libro
@@ -46,6 +59,7 @@ class Estudio(QObject):
         if self._pasadas and self._pasadas.curso:
             self._pasadas.pausar()             # cerrar el libro (o abrir otro) cierra el tramo
         self._hojas = None
+        self._extrayendo.stop()
         self._resultado_obra = {}
         self._respuestas, self._mostrada = [], False
         d = self.lector._diario
@@ -60,16 +74,28 @@ class Estudio(QObject):
         lb = self.lector._libro
         return lb.calibre_id if lb else None
 
-    def _textos_del_libro(self) -> list[str]:
-        if self._hojas is None:
-            lector = self.lector
-            if lector._pdf:
-                self._hojas = [lector._pdf.texto(h) for h in range(1, lector._pdf.hojas + 1)]
-            elif lector._epub:
-                self._hojas = [lector._mapa_de(c.indice).texto for c in lector._epub.capitulos]
-            else:
-                self._hojas = []
+    def _textos_del_libro(self) -> list[str] | None:
+        """El texto de cada hoja o capítulo para ver si una respuesta copia el libro. En un libro largo se extrae a ratos
+        (un tramo cada vez que la ventana está libre) y mientras tanto devuelve None: «comprobando…»."""
+        if self._hojas is None and not self._extrayendo.isActive():
+            self._parcial, self._siguiente = [], 1
+            self._extrayendo.start()
         return self._hojas
+
+    def _extraer_tramo(self) -> None:
+        lector = self.lector
+        total = lector._pdf.hojas if lector._pdf else (len(lector._epub.capitulos) if lector._epub else 0)
+        hasta = min(total, self._siguiente + (TRAMO_HOJAS if lector._pdf else 2) - 1)
+        for n in range(self._siguiente, hasta + 1):
+            if lector._pdf:
+                self._parcial.append(lector._pdf.texto(n))
+            elif lector._epub:
+                self._parcial.append(lector._mapa_de(lector._epub.capitulos[n - 1].indice).texto)
+        self._siguiente = hasta + 1
+        if self._siguiente > total:
+            self._extrayendo.stop()
+            self._hojas = self._parcial
+            self.obraCambiada.emit()
 
     # ------------------------------------------------------------------------------------------------- pasadas
     @Property("QVariantList", notify=pasadasCambiadas)
@@ -170,7 +196,12 @@ class Estudio(QObject):
             texto = self._obra.get(k, "") or ""
             if hojas is None and texto:
                 hojas = self._textos_del_libro()
-            estado = es.palabras_propias(texto, hojas or []) if texto else {"estado": "vacía", "pasajes": []}
+            if not texto:
+                estado = {"estado": "vacía", "pasajes": []}
+            elif hojas is None:
+                estado = {"estado": "comprobando", "pasajes": []}
+            else:
+                estado = es.palabras_propias(texto, hojas)
             salida.append({"clave": k, "titulo": es.TITULOS_OBRA[k], "guia": es.GUIAS_OBRA[k], "texto": texto,
                            "estado": estado["estado"], "pasaje": (estado["pasajes"] or [""])[0]})
         return salida
@@ -271,20 +302,42 @@ class Estudio(QObject):
     # ---------------------------------------------------------------------------------------------------- repaso
     @Slot()
     def recargarRepaso(self) -> None:
+        """Las fichas del libro en los escritos que lo usan, en un hilo aparte: leerlas (cientos de YAML) congelaba la
+        ventana al abrir un libro citado en muchos escritos. Mientras tanto, `cargandoRepaso`."""
         cid = self._calibre_id()
         self._tarjetas, self._cola, self._proxima = [], [], None
-        if cid is not None:
-            try:
-                self._tarjetas = es.fichas_del_libro(cid)
-                r = es.repaso()
-                claves = [t["clave"] for t in self._tarjetas]
-                pendientes = {x["clave"] for x in self._respuestas}
-                self._cola = [k for k in r.para_hoy(claves) if k not in pendientes]
-                self._proxima = r.proxima(claves)
-            except Exception as e:  # noqa: BLE001 — sin escritos o sin base del repaso: sin repaso, con su motivo
-                self.aviso.emit(f"Repaso: {e}", "pista")
         self._mostrada = False
+        self._repaso_gen += 1
+        self._cargando_repaso = cid is not None
         self.repasoCambiado.emit()
+        if cid is None:
+            return
+        gen, pendientes = self._repaso_gen, {x["clave"] for x in self._respuestas}
+
+        def trabajo():
+            try:
+                tarjetas = es.fichas_del_libro(cid)
+                r = es.repaso()
+                claves = [t["clave"] for t in tarjetas]
+                cola = [k for k in r.para_hoy(claves) if k not in pendientes]
+                self._repasoListo.emit((gen, tarjetas, cola, r.proxima(claves), ""))
+            except Exception as e:  # noqa: BLE001 — sin escritos o sin base del repaso: sin repaso, con su motivo
+                self._repasoListo.emit((gen, [], [], None, str(e)))
+
+        threading.Thread(target=trabajo, name="nawinchay-repaso", daemon=True).start()
+
+    def _al_repaso(self, datos) -> None:
+        gen, tarjetas, cola, proxima, error = datos
+        if gen != self._repaso_gen:                # otro libro (o otra recarga) llegó después: esto ya no vale
+            return
+        self._tarjetas, self._cola, self._proxima, self._cargando_repaso = tarjetas, cola, proxima, False
+        if error:
+            self.aviso.emit(f"Repaso: {error}", "pista")
+        self.repasoCambiado.emit()
+
+    @Property(bool, notify=repasoCambiado)
+    def cargandoRepaso(self):
+        return self._cargando_repaso
 
     @Property("QVariantMap", notify=repasoCambiado)
     def tarjeta(self):

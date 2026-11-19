@@ -150,7 +150,7 @@ def fichas_de_escritos() -> tuple[list[dict], list[dict]]:
     fichas = []
     for e in escritos:
         try:
-            lista = c.fichas(Path(e["carpeta"]))
+            lista = estudio.fichas_de(Path(e["carpeta"]))
         except (SystemExit, OSError, ValueError):
             continue
         for f in lista:

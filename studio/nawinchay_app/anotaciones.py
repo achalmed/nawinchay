@@ -146,6 +146,35 @@ class Diario:
         self.guardar()
         return a
 
+    def ya_es_mia(self, texto: str, hoja=None, capitulo: str = "") -> bool:
+        """¿Hay ya una anotación propia de ese mismo pasaje (y en la misma hoja o capítulo, si se sabe)?"""
+        k = clave_texto(texto)
+        return any(clave_texto(a["texto"]) == k and _mismo_lugar(a, hoja, capitulo) for a in self.anotaciones)
+
+    def deduplicar(self) -> int:
+        """Quita las anotaciones propias repetidas (el mismo pasaje en el mismo lugar, p. ej. «hacer mía» dos veces):
+        se queda la que tiene nota, ficha o la primera. Lo quitado se borra de la base en el próximo volcado."""
+        vistas: dict[tuple, dict] = {}
+        quitar = []
+        for a in self.anotaciones:
+            k = (clave_texto(a["texto"]), a.get("hoja") or "", (a.get("capitulo") or "").strip().lower())
+            if k not in vistas:
+                vistas[k] = a
+                continue
+            primera = vistas[k]
+            peso = lambda x: (bool(x.get("fichas")), bool(x.get("nota")))      # noqa: E731
+            if peso(a) > peso(primera):
+                quitar.append(primera)
+                vistas[k] = a
+            else:
+                quitar.append(a)
+        if quitar:
+            ids = {id(x) for x in quitar}
+            self.anotaciones = [a for a in self.anotaciones if id(a) not in ids]
+            self.pendiente = True
+            self.guardar()
+        return len(quitar)
+
     def buscar(self, id_: str) -> dict | None:
         return next((a for a in self.anotaciones if a["id"] == id_), None)
 
@@ -262,6 +291,50 @@ def _sin_volcar(a: dict, diario: Diario) -> bool:
     return diario.pendiente and (not diario.volcado or (a.get("modificada") or "") >= diario.volcado)
 
 
+def clave_texto(texto: str) -> str:
+    """El pasaje para compararlo: sin mayúsculas, sin signos ni guiones de corte, los espacios colapsados."""
+    import unicodedata
+    t = unicodedata.normalize("NFKC", texto or "").replace("\u00ad", "").lower()
+    return " ".join("".join(c if c.isalnum() else " " for c in t).split())
+
+
+def _mismo_lugar(a: dict, hoja, capitulo: str) -> bool:
+    if hoja and a.get("hoja"):
+        return int(a["hoja"]) == int(hoja)
+    return True
+
+
+def _juntar_repetidas(salida: list[dict]) -> list[dict]:
+    """Una sola glosa por pasaje: la de otro lector y la propia del mismo pasaje (hecha mía, aún sin volcar, o volcada
+    dos veces) se muestran como una, con todos los lectores donde vive y lo propio (nota, intención, fichas) encima."""
+    grupos: dict[tuple, list[dict]] = {}
+    orden = []
+    for g in salida:
+        k = (clave_texto(g["texto"]), g["hoja"] if g["hoja"] is not None else "")
+        if k not in grupos:
+            grupos[k] = []
+            orden.append(k)
+        grupos[k].append(g)
+    juntas = []
+    for k in orden:
+        grupo = grupos[k]
+        if len(grupo) == 1:
+            juntas.append(grupo[0])
+            continue
+        base = max(grupo, key=lambda g: (len(g["vive_en"]), bool(g["uid"])))
+        propia = next((g for g in grupo if g["propia"] and g["pendiente"]), None) or next((g for g in grupo if g["propia"]), None)
+        g = dict(base)
+        g["vive_en"] = list(dict.fromkeys(o for x in grupo for o in x["vive_en"]))
+        g["pendiente"] = any(x["pendiente"] for x in grupo)
+        g["fichas"] = [f for x in grupo for f in (x.get("fichas") or [])]
+        g["rects"] = base["rects"] or next((x["rects"] for x in grupo if x["rects"]), [])
+        if propia:
+            g.update(propia=True, id=propia["id"], nota=propia["nota"] or base["nota"], intencion=propia["intencion"] or base["intencion"],
+                     color=propia["color"] or base["color"], posicion=propia["posicion"] or base["posicion"])
+        juntas.append(g)
+    return juntas
+
+
 def glosas(diario: Diario) -> list[dict]:
     """Las anotaciones del libro de todos los orígenes (de la base, solo lectura) más lo propio aún sin volcar. Cada una:
     {clave, propia, uid, id, texto, nota, intencion, color, hoja, pagina, capitulo, rects, posicion, vive_en, origen, pendiente}."""
@@ -304,5 +377,6 @@ def glosas(diario: Diario) -> list[dict]:
                        "capitulo": a.get("capitulo") or "", "rects": a.get("rects") or [], "posicion": a.get("posicion") or {},
                        "vive_en": [ORIGEN], "origen": ORIGEN, "creada": a["creada"], "pendiente": True,
                        "fichas": a.get("fichas") or []})
+    salida = _juntar_repetidas(salida)
     salida.sort(key=lambda g: (g["hoja"] if g["hoja"] is not None else 10 ** 6, (g["rects"][0][2] if g["rects"] else 0), g["creada"]))
     return salida

@@ -37,6 +37,8 @@ class Lector(QObject):
     irA = Signal(int, float)         # hoja (PDF) o capítulo (EPUB), y la fracción vertical a la que ir
     marcarFlujo = Signal(int, int)   # que el TextEdit seleccione ese tramo (un hallazgo de «Buscar»)
     busquedaCambiada = Signal()
+    vistaCambiada = Signal()         # el zoom del PDF, una o dos hojas, los anchos y lo visible de los paneles
+    ubicacionCambiada = Signal()     # dónde se está en el índice (hoja o capítulo)
     aviso = Signal(str, str)
 
     def __init__(self, parent=None):
@@ -58,6 +60,8 @@ class Lector(QObject):
         self._revision = 0
         self._estado_base = ""
         self._esquema: list[dict] | None = None
+        self._indice: list[dict] | None = None            # el índice armado una vez por libro (el de 864 hojas costaba)
+        self._n_titulos = 0
         self._otros: list[dict] = []
         self._solo_hoja = False
         self._volcar_auto = True
@@ -72,6 +76,15 @@ class Lector(QObject):
         self._tamano = float(self._ajustes.value("lectura/tamano", 13) or 13)
         self._columna = int(self._ajustes.value("lectura/columna", 38) or 38)
         self._volcar_auto = str(self._ajustes.value("lectura/volcarSolo", "true")).lower() != "false"
+        self._zoom = float(self._ajustes.value("vista/zoom", 0) or 0)            # 0 al ancho · -1 la hoja entera · >0 factor
+        self._doble = str(self._ajustes.value("vista/doble", "false")).lower() == "true"
+        self._ancho_indice = float(self._ajustes.value("vista/anchoIndice", 0) or 0)
+        self._ancho_margen = float(self._ajustes.value("vista/anchoMargen", 0) or 0)
+        self._ver_indice = str(self._ajustes.value("vista/verIndice", "true")).lower() != "false"
+        self._ver_margen = str(self._ajustes.value("vista/verMargen", "true")).lower() != "false"
+        self._modo_indice = str(self._ajustes.value("vista/modoIndice", "indice") or "indice")
+        for senal in (self.posicionCambiada, self.capituloCambiado, self.cambiado):
+            senal.connect(self.ubicacionCambiada)
         self._temporizador = QTimer(self)
         self._temporizador.setSingleShot(True)
         self._temporizador.setInterval(ESPERA_VOLCADO_MS)
@@ -134,6 +147,24 @@ class Lector(QObject):
 
     @Property("QVariantList", notify=cambiado)
     def indice(self):
+        if self._indice is None:
+            self._indice = self._armar_indice()
+            for i, e in enumerate(self._indice):
+                e["primera"] = i == 0 or self._indice[i - 1].get("seccion") != e.get("seccion")
+            self._n_titulos = sum(1 for e in self._indice if e.get("seccion") == "Índice")
+        return self._indice
+
+    @Property(int, notify=ubicacionCambiada)
+    def indiceActual(self):
+        """La fila del índice donde se está: en un PDF, la de su hoja; en un EPUB, la primera de su capítulo."""
+        if not self._libro:
+            return -1
+        entradas = self.indice
+        if self._pdf:
+            return min(len(entradas) - 1, self._n_titulos + self._hoja - 1)
+        return next((i for i, e in enumerate(entradas) if e.get("capitulo") == self._capitulo), -1)
+
+    def _armar_indice(self) -> list[dict]:
         if self._epub:
             return [dict(e) for e in self._epub.indice]
         if self._pdf:
@@ -268,6 +299,7 @@ class Lector(QObject):
                 titulo, autores = self._epub.titulo, ", ".join(self._epub.autores)
             self._libro = an.identificar(ruta_p, titulo, autores)
             self._diario = an.Diario.abrir(self._libro)
+            repetidas = self._diario.deduplicar()
         except (motor_pdf.ErrorPdf, motor_epub.ErrorEpub, entorno.SinBaseDeLectura) as e:
             self._pdf = self._epub = self._libro = self._diario = None
             self.aviso.emit(str(e), "error")
@@ -282,9 +314,14 @@ class Lector(QObject):
         self._mapas.clear()
         self._capitulos_hallados.clear()
         self._esquema = None
+        self._indice = None
         self._mapa = self._mapa_de(self._capitulo) if self._epub else None
         self._sel = None
         self._releer_base()
+        if repetidas:
+            self.aviso.emit(f"Había {repetidas} {'glosa repetida' if repetidas == 1 else 'glosas repetidas'} de lo suyo: quedó una; "
+                            "la base se corrige en el próximo volcado.", "pista")
+            self._programar()
         bib.apuntar_reciente(str(ruta_p), self._libro.titulo, self._libro.autores, self._libro.formato, self.fraccion)
         self.cambiado.emit()
         self.capituloCambiado.emit()
@@ -443,6 +480,53 @@ class Lector(QObject):
         self.seleccionCambiada.emit()
         return self.seleccionTexto
 
+    @Slot(int, float, float, result=str)
+    def seleccionarPalabraPdf(self, hoja: int, x: float, y: float) -> str:
+        """Doble clic: la palabra bajo el cursor (en puntos de la hoja)."""
+        return self._elegir_pdf(hoja, self._pdf.palabra(hoja, x, y) if self._pdf else None)
+
+    @Slot(int, float, float, result=str)
+    def seleccionarParrafoPdf(self, hoja: int, x: float, y: float) -> str:
+        """Triple clic: el párrafo bajo el cursor."""
+        return self._elegir_pdf(hoja, self._pdf.parrafo(hoja, x, y) if self._pdf else None)
+
+    def _elegir_pdf(self, hoja: int, s: dict | None) -> str:
+        if not s or not s.get("texto", "").strip():
+            return ""
+        self._sel = dict(s, hoja=hoja)
+        self.seleccionCambiada.emit()
+        return self._sel["texto"]
+
+    @Slot(int, float, float, result=str)
+    def glosaEnPdf(self, hoja: int, fx: float, fy: float) -> str:
+        """La glosa bajo un punto de la hoja (en fracciones de la hoja), o "": el clic sobre un resaltado."""
+        holgura = 0.004
+        for r in self.rectsDeHoja(hoja):
+            if r["x"] - holgura <= fx <= r["x"] + r["ancho"] + holgura and r["y"] - holgura <= fy <= r["y"] + r["alto"] + holgura:
+                return r["clave"]
+        return ""
+
+    @Slot(str, result="QVariantMap")
+    def glosa(self, clave: str) -> dict:
+        """Lo que el menú de un resaltado necesita saber de su glosa."""
+        g = next((x for x in self._visibles_todas() if x["clave"] == clave), None)
+        return g or {}
+
+    @Slot(str)
+    def seleccionarGlosa(self, clave: str) -> None:
+        """La glosa como selección: la barra de anotar aparece con todo (fichar, definir, la Guía) sobre ese pasaje."""
+        g = next((x for x in self._glosas if x["clave"] == clave), None)
+        if g is None:
+            return
+        if self._pdf and g["hoja"]:
+            rects = g["rects"] or self._rects_calculados.get(clave) or []
+            self._sel = {"texto": g["texto"], "rects": rects, "hoja": int(g["hoja"]), "inicio": -1, "fin": -1}
+            self.seleccionCambiada.emit()
+        elif self._epub:
+            r = self._rango(g)
+            if r:
+                self.marcarFlujo.emit(r[0], r[1])
+
     @Slot()
     def limpiarSeleccion(self) -> None:
         if self._sel is not None:
@@ -522,6 +606,10 @@ class Lector(QObject):
         La base la reconoce como el mismo pasaje y le suma la presencia de Ñawinchay."""
         g = next((x for x in self._glosas if x["clave"] == clave), None)
         if g is None or g["propia"] or not self._diario:
+            return
+        if self._diario.ya_es_mia(g["texto"], g["hoja"], g["capitulo"]):
+            self.aviso.emit("Ese pasaje ya es suyo: está en el margen como glosa propia.", "pista")
+            self._refrescar_glosas()
             return
         rects = g["rects"] or self._rects_calculados.get(clave, [])
         self._diario.anotar(texto=g["texto"], intencion=g["intencion"] or "cita", nota=g["nota"], hoja=g["hoja"],
@@ -694,6 +782,13 @@ class Lector(QObject):
                 return self._epub.fraccion(cap, 0.5)
         return None
 
+    def _visibles_todas(self) -> list[dict]:
+        solo, self._solo_hoja = self._solo_hoja, False
+        try:
+            return self._visibles()
+        finally:
+            self._solo_hoja = solo
+
     def _visibles(self) -> list[dict]:
         salida = []
         for g in self._glosas:
@@ -711,9 +806,16 @@ class Lector(QObject):
                 for f in fichas)
             salida.append(dict(g, fichaTexto=ficha_texto, fichaOk=bool(fichas) and all(f.get("estado", "").startswith("verificada") for f in fichas),
                                intencionTexto=an.NOMBRE_INTENCION.get(g["intencion"], "Resaltado"),
-                               dondeVive=" · ".join(nombres), lugar=(f"p. {g['pagina']}" if g["pagina"] else
-                                                                     (f"hoja {g['hoja']}" if g["hoja"] else g["capitulo"]))))
+                               dondeVive=" · ".join(nombres), lugar=self._lugar_glosa(g)))
         return salida
+
+    def _lugar_glosa(self, g: dict) -> str:
+        if g["pagina"]:
+            return f"p. {g['pagina']}"
+        if g["hoja"] and self._pdf and 1 <= int(g["hoja"]) <= self._pdf.hojas:
+            e = self._pdf.etiqueta(int(g["hoja"]))
+            return f"p. {e}" if e != str(g["hoja"]) else f"hoja {g['hoja']}"
+        return f"hoja {g['hoja']}" if g["hoja"] else (g["capitulo"] or "")
 
     @Slot(bool)
     def fijarSoloHoja(self, valor: bool) -> None:
@@ -970,6 +1072,79 @@ class Lector(QObject):
             self.ajustesCambiados.emit()
 
     # -------------------------------------------------------------------------------------------------- ajustes
+    @Property(float, notify=vistaCambiada)
+    def zoom(self):
+        return self._zoom
+
+    @Slot(float)
+    def fijarZoom(self, z: float) -> None:
+        z = 0.0 if z == 0 else (-1.0 if z < 0 else max(0.25, min(5.0, float(z))))
+        if z != self._zoom:
+            self._zoom = z
+            self._ajustes.setValue("vista/zoom", z)
+            self.vistaCambiada.emit()
+
+    @Property(bool, notify=vistaCambiada)
+    def dobleHoja(self):
+        return self._doble
+
+    @Slot(bool)
+    def fijarDobleHoja(self, v: bool) -> None:
+        if bool(v) != self._doble:
+            self._doble = bool(v)
+            self._ajustes.setValue("vista/doble", "true" if v else "false")
+            self.vistaCambiada.emit()
+            self.irA.emit(self._hoja, 0.0)
+
+    @Property(float, notify=vistaCambiada)
+    def anchoIndice(self):
+        return self._ancho_indice
+
+    @Property(float, notify=vistaCambiada)
+    def anchoMargen(self):
+        return self._ancho_margen
+
+    @Slot(float, float)
+    def fijarAnchos(self, indice: float, margen: float) -> None:
+        """Lo que quien lee arrastró en los bordes de los paneles; se recuerda."""
+        if indice > 0:
+            self._ancho_indice = round(indice)
+            self._ajustes.setValue("vista/anchoIndice", self._ancho_indice)
+        if margen > 0:
+            self._ancho_margen = round(margen)
+            self._ajustes.setValue("vista/anchoMargen", self._ancho_margen)
+
+    @Property(bool, notify=vistaCambiada)
+    def verIndice(self):
+        return self._ver_indice
+
+    @Property(bool, notify=vistaCambiada)
+    def verMargen(self):
+        return self._ver_margen
+
+    @Slot(bool)
+    def fijarVerIndice(self, v: bool) -> None:
+        self._ver_indice = bool(v)
+        self._ajustes.setValue("vista/verIndice", "true" if v else "false")
+        self.vistaCambiada.emit()
+
+    @Slot(bool)
+    def fijarVerMargen(self, v: bool) -> None:
+        self._ver_margen = bool(v)
+        self._ajustes.setValue("vista/verMargen", "true" if v else "false")
+        self.vistaCambiada.emit()
+
+    @Property(str, notify=vistaCambiada)
+    def modoIndice(self):
+        return self._modo_indice if self._modo_indice in ("indice", "miniaturas") else "indice"
+
+    @Slot(str)
+    def fijarModoIndice(self, modo: str) -> None:
+        if modo in ("indice", "miniaturas") and modo != self._modo_indice:
+            self._modo_indice = modo
+            self._ajustes.setValue("vista/modoIndice", modo)
+            self.vistaCambiada.emit()
+
     @Slot(float)
     def fijarTamanoLetra(self, t: float) -> None:
         self._tamano = max(8.0, min(32.0, float(t)))

@@ -132,6 +132,62 @@ class Pdf:
         s = self.doc.getSelectionAtIndex(hoja - 1, inicio, largo)
         return {"texto": s.text(), "rects": self._rects(hoja, s), "inicio": inicio, "fin": inicio + largo}
 
+    def indice_en(self, hoja: int, x: float, y: float) -> int:
+        """El índice del carácter bajo un punto (en puntos de la hoja), o -1 si no cae sobre texto."""
+        for d in (1.5, 4.0):
+            sel = self.doc.getSelection(hoja - 1, QPointF(x - d, y), QPointF(x + d, y))
+            if sel.isValid() and sel.text().strip():
+                return sel.startIndex() + (len(sel.text()) - len(sel.text().lstrip()))
+        return -1
+
+    def _tramo(self, hoja: int, inicio: int, fin: int) -> dict:
+        texto = self.texto(hoja)
+        while inicio < fin and texto[inicio].isspace():
+            inicio += 1
+        while fin > inicio and texto[fin - 1].isspace():
+            fin -= 1
+        if fin <= inicio:
+            return {"texto": "", "rects": [], "inicio": -1, "fin": -1}
+        return self.seleccion_por_indice(hoja, inicio, fin - inicio)
+
+    def palabra(self, hoja: int, x: float, y: float) -> dict:
+        """La palabra bajo el punto (doble clic): letras, cifras y los guiones o apóstrofos de dentro."""
+        i, texto = self.indice_en(hoja, x, y), self.texto(hoja)
+        if i < 0 or i >= len(texto):
+            return {"texto": "", "rects": [], "inicio": -1, "fin": -1}
+        dentro = lambda c: c.isalnum() or c in "-'’\u00ad"            # noqa: E731
+        a = i
+        while a > 0 and dentro(texto[a - 1]):
+            a -= 1
+        b = i
+        while b < len(texto) and dentro(texto[b]):
+            b += 1
+        return self._tramo(hoja, a, b)
+
+    def parrafo(self, hoja: int, x: float, y: float) -> dict:
+        """El párrafo bajo el punto (triple clic): hasta una línea que acaba en punto (o una línea en blanco)."""
+        i, texto = self.indice_en(hoja, x, y), self.texto(hoja)
+        if i < 0 or i >= len(texto):
+            return {"texto": "", "rects": [], "inicio": -1, "fin": -1}
+        cierre = ".?!:»”"
+        a = i
+        while a > 0:
+            if texto[a - 1] == "\n":
+                previo = texto[:a - 1].rstrip(" \t")
+                if not previo or previo.endswith("\n") or previo[-1] in cierre:
+                    break
+            a -= 1
+        b = i
+        while b < len(texto):
+            if texto[b] == "\n":
+                linea = texto[:b].rstrip(" \t")
+                if linea and linea[-1] in cierre:
+                    break
+                if texto[b + 1:b + 2] == "\n":
+                    break
+            b += 1
+        return self._tramo(hoja, a, b)
+
     def todas(self, hoja: int, pasaje: str, limite: int = 50) -> list[dict]:
         """Cada aparición de `pasaje` en la hoja (sin mayúsculas, con los espacios colapsados): [{texto, rects, inicio, fin}]."""
         import re

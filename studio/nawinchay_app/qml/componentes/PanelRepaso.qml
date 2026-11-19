@@ -29,7 +29,13 @@ QQC2.ScrollView {
                 }
             }
         }
-        QQC2.Label { text: raiz.e.resumenRepaso; wrapMode: Text.Wrap; opacity: 0.8; Layout.fillWidth: true }
+        QQC2.BusyIndicator { visible: raiz.e.cargandoRepaso; running: visible; Layout.alignment: Qt.AlignHCenter }
+        QQC2.Label {
+            text: raiz.e.cargandoRepaso ? "Buscando las fichas de este libro en sus escritos…" : raiz.e.resumenRepaso
+            wrapMode: Text.Wrap
+            opacity: 0.8
+            Layout.fillWidth: true
+        }
 
         Kirigami.AbstractCard {
             visible: raiz.t.hay === true

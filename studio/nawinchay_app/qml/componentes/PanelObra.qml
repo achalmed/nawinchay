@@ -26,7 +26,7 @@ QQC2.ScrollView {
                 RowLayout {
                     QQC2.Label { text: campo.modelData.titulo; font.bold: true; Layout.fillWidth: true }
                     QQC2.Label {
-                        text: ({ "propia": "palabras propias", "corta": "corta", "copiada": "copiada del libro", "vacía": "vacía" })[campo.modelData.estado]
+                        text: ({ "propia": "palabras propias", "corta": "corta", "copiada": "copiada del libro", "vacía": "vacía", "comprobando": "comprobando…" })[campo.modelData.estado]
                         color: campo.modelData.estado === "propia" ? Kirigami.Theme.positiveTextColor
                              : campo.modelData.estado === "copiada" ? Kirigami.Theme.negativeTextColor
                              : campo.modelData.estado === "corta" ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.disabledTextColor

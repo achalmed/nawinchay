@@ -18,6 +18,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -209,6 +210,30 @@ def _consulta():
     return _modulo("nawinchay_bs_consulta", _bs() / "lib" / "consulta.py")
 
 
+_FICHAS: dict[str, tuple[tuple, list[dict]]] = {}
+_CANDADO_FICHAS = threading.Lock()
+
+
+def fichas_de(carpeta: Path) -> list[dict]:
+    """Las fichas de un escrito (`consulta.fichas`), guardadas mientras su carpeta no cambie: la Biblioteca y el repaso
+    las piden al abrir y cerrar cada libro, y releer cientos de YAML cada vez se comía la ventana (2026-11-19)."""
+    carpeta = Path(carpeta)
+    dir_fichas = carpeta / "fuentes" / "fichas"
+    try:
+        firma = tuple(sorted((e.name, e.stat().st_mtime_ns, e.stat().st_size) for e in os.scandir(dir_fichas) if e.name.endswith(".md")))
+    except OSError:
+        firma = ()
+    clave = str(carpeta.resolve())
+    with _CANDADO_FICHAS:
+        guardada = _FICHAS.get(clave)
+    if guardada and guardada[0] == firma:
+        return guardada[1]
+    lista = _consulta().fichas(carpeta)
+    with _CANDADO_FICHAS:
+        _FICHAS[clave] = (firma, lista)
+    return lista
+
+
 def fichas_del_libro(calibre_id: int) -> list[dict]:
     """Las fichas textuales y de paráfrasis del libro en los escritos que lo usan (solo lee), como tarjetas:
     {clave, tipo, pregunta, cita, pagina, escrito, citable}. Lo de la IA sin cotejar no se repasa (se repasaría un error)."""
@@ -217,7 +242,7 @@ def fichas_del_libro(calibre_id: int) -> list[dict]:
     for e in c.usos(int(calibre_id)):
         carpeta = Path(os.environ.get("WRITING_DIR") or entorno.core_env().WRITING_DIR) / e["proyecto"]
         try:
-            lista = c.fichas(carpeta)
+            lista = fichas_de(carpeta)
         except (SystemExit, OSError, ValueError):
             continue
         for f in lista:
