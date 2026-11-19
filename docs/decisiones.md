@@ -63,6 +63,9 @@ de KDE; los colores de las cinco intenciones son datos de la anotación (los de 
 - Probado el 2026-11-19 con seis EPUB y dos PDF de la biblioteca (solo lectura): de 0,03 a 0,3 s por libro y los
   xpointers de ida y vuelta. Un `Nodo` se compara por identidad (`eq=False`): por campos, `list.index` recorría el árbol
   en ciclo.
+- **Lo ajeno en un EPUB** llega con el nombre de capítulo de su lector (KOReader usa su propio índice): si no calza
+  con el del EPUB, el pasaje se busca por su texto en todos los capítulos (con caché). Con un EPUB real, 2 de 8
+  subrayados de KOReader se ubicaban por el nombre; con la búsqueda, 8 de 8 en 0,1 s.
 - WebEngine (EPUB de maquetación fija, MathML) y PyMuPDF quedan como mejoras: piden `sudo`.
 
 ### §1.5 Lo que no hace (y por qué)

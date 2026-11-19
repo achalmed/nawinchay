@@ -44,6 +44,8 @@ class Lector(QObject):
         self._glosas: list[dict] = []
         self._rects_calculados: dict[str, list] = {}
         self._rangos: dict[str, tuple[int, int]] = {}
+        self._mapas: dict[int, motor_epub.Mapa] = {}
+        self._capitulos_hallados: dict[str, int | None] = {}
         self._sel: dict | None = None
         self._revision = 0
         self._estado_base = ""
@@ -247,7 +249,9 @@ class Lector(QObject):
         elif self._epub and p.get("capitulo"):
             self._capitulo = max(1, min(int(p["capitulo"]), len(self._epub.capitulos)))
             self._fraccion_cap = float(p.get("fraccion_capitulo") or 0)
-        self._mapa = motor_epub.Mapa(self._epub.capitulo(self._capitulo)) if self._epub else None
+        self._mapas.clear()
+        self._capitulos_hallados.clear()
+        self._mapa = self._mapa_de(self._capitulo) if self._epub else None
         self._sel = None
         self._releer_base()
         bib.apuntar_reciente(str(ruta_p), self._libro.titulo, self._libro.autores, self._libro.formato, self.fraccion)
@@ -304,7 +308,7 @@ class Lector(QObject):
             return
         if n != self._capitulo:
             self._capitulo, self._fraccion_cap = n, 0.0
-            self._mapa = motor_epub.Mapa(self._epub.capitulo(n))
+            self._mapa = self._mapa_de(n)
             self._rangos.clear()
             self._sel = None
             self.capituloCambiado.emit()
@@ -562,7 +566,16 @@ class Lector(QObject):
         for e in self._epub.indice:
             if nombre and e["titulo"].strip().lower() == nombre:
                 return e["capitulo"]
-        return None
+        # el nombre no calza (KOReader nombra el capítulo por su propio índice): se busca el pasaje en el texto
+        if g["clave"] not in self._capitulos_hallados:
+            self._capitulos_hallados[g["clave"]] = next(
+                (c.indice for c in self._epub.capitulos if self._mapa_de(c.indice).buscar(g["texto"]) is not None), None)
+        return self._capitulos_hallados[g["clave"]]
+
+    def _mapa_de(self, n: int) -> motor_epub.Mapa:
+        if n not in self._mapas:
+            self._mapas[n] = motor_epub.Mapa(self._epub.capitulo(n))
+        return self._mapas[n]
 
     def _rango(self, g: dict) -> tuple[int, int] | None:
         """Dónde está una glosa en el capítulo abierto (o None si es de otro capítulo o no se encuentra)."""

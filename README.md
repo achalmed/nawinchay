@@ -79,7 +79,7 @@ decisiones, maqueta y capturas).
 ### Probar
 
 ```bash
-tests/run.sh                                                     # 24 pruebas, sin pantalla y sin datos reales
+tests/run.sh                                                     # 29 pruebas, sin pantalla y sin datos reales
 /usr/bin/python3 studio/capturar.py salida.png --libro pdf --seleccion    # una captura sobre los libros de muestra
 ```
 

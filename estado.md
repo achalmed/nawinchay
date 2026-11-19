@@ -12,7 +12,7 @@ viven en [docs/decisiones.md](docs/decisiones.md).
 
 | fecha | qué | dónde se ve |
 |---|---|---|
-| 2026-11-19 | **Fase 1: leer PDF y EPUB y anotar en la base de lectura.** Biblioteca (en curso en cualquier lector, abiertos aquí); PDF por QtPdf con su página impresa; EPUB por el motor de flujo con xpointers de KOReader; cinco intenciones, nota, copiar con página; el margen de glosas de todos los lectores; la cinta; progreso y sesiones; el diario del libro y el volcado a la base (simulado antes, con el respaldo de la puerta). Sin tocar biblioteca-studio (decisiones §1.3) | `tests/run.sh` (24); `docs/figuras/nawinchay-*.png` |
+| 2026-11-19 | **Fase 1: leer PDF y EPUB y anotar en la base de lectura.** Biblioteca (en curso en cualquier lector, abiertos aquí); PDF por QtPdf con su página impresa; EPUB por el motor de flujo con xpointers de KOReader; cinco intenciones, nota, copiar con página; el margen de glosas de todos los lectores; la cinta; progreso y sesiones; el diario del libro y el volcado a la base (simulado antes, con el respaldo de la puerta). Sin tocar biblioteca-studio (decisiones §1.3) | `tests/run.sh` (29); `docs/figuras/nawinchay-*.png`; probado con libros reales sobre una copia de la base (un PDF con 14 glosas de los cuatro lectores, un EPUB con 8 de KOReader) |
 | 2026-11-19 | **Nace Ñawinchay**: auditoría de KOReader, Okular, Zotero, Yachay «Leer», la base de lectura y la norma del flujo; propuesta y maqueta (claro, oscuro, celular), aprobadas por delegación del autor para su revisión | `docs/propuesta.md`, `docs/maqueta.html` |
 
 ## En curso
