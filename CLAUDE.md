@@ -1,0 +1,53 @@
+---
+tipo: guia_ia
+estado: activo
+---
+# CLAUDE.md — nawinchay
+
+Guía para el asistente. Rige la del raíz (`~/Documents/CLAUDE.md`); aquí solo lo propio. `AGENTS.md` es un enlace a
+este archivo. Léase antes: `README.md`, `estado.md`, `docs/decisiones.md`, `docs/propuesta.md` (el diseño y las fases)
+y, para la ventana, `studio/README.md` y `gui-comun/CLAUDE.md`.
+
+## Reglas que no se negocian
+
+- **La base de lectura es la fuente única** de subrayados, notas, progreso y horas, y es de biblioteca-studio: aquí se
+  escribe **solo por `base.importar`** (cargado por ruta con `entorno.lectura_base()`), con el origen `nawinchay`. Nada
+  de SQL de escritura sobre `lectura.sqlite`, nada de una base propia de anotaciones. Un cambio del esquema o de
+  `ORIGENES` se hace en biblioteca-studio, con esa sesión o con su acuerdo (decisiones §1.3).
+- **Calibre y Zotero, nunca**: ni se escriben ni se abren para escribir; la ruta de un libro sale de
+  `core/py-common/biblioteca.py` (solo lectura). Lo anotado llega a Zotero y KOReader por la vuelta de la base.
+- **Nunca se escribe en el libro** (PDF o EPUB). Lo propio va al diario (`<datos>/diario/`), fuera de los repos.
+- **Simular antes de escribir en la base**: `Diario.volcar()` simula por omisión; el volcado de la ventana simula y
+  luego aplica, y Ctrl+Intro confirma con sus consecuencias.
+- **Pruebas y capturas solo sobre la muestra** (`studio/nawinchay_app/muestra.py`, texto propio) y con la base, los datos,
+  los respaldos y la caché en carpetas temporales (`tests/conftest.py`, `studio/capturar.py`). Nunca la base real.
+- **La ventana, de la familia de los studios**: cero colores, fuentes o radios propios en QML (los de las intenciones
+  son datos que llegan de Python; `tests/test_ventana.py` lo vigila); Python no construye interfaz y QML no escribe;
+  una operación existe una vez, en `Acciones`; la barra de menú registra los atajos; avisos sin decisión a las
+  notificaciones de Plasma (`Mensajes`), lo efímero como `pista`.
+
+## Cómo se verifica un cambio
+
+```bash
+tests/run.sh                                                    # motores, diario y volcado, la ventana con /usr/bin/python3
+/usr/bin/python3 studio/capturar.py /tmp/x.png --libro epub --esquema ~/Documents/lliphi/generado/esquema/LliphiOscuro.colors
+( cd .. && python3 core/archivos.py validar nawinchay )         # requisitos V
+( cd .. && python3 core/suites.py validar )                     # suite.yml
+```
+
+`tests/run.sh` corre pytest con el `python3` del PATH (el que lo tiene); la ventana se prueba en un proceso hijo con
+`/usr/bin/python3` (el único con Kirigami).
+
+## Detalles que cuesta redescubrir
+
+- En `QTextDocument`, `<a name="nK">` marca solo el primer carácter del nodo (`Mapa` en `motor_epub.py`): el nodo va
+  hasta la siguiente ancla o el fin del bloque. Las posiciones del `TextEdit` de QML y las del `QTextDocument` de
+  Python coinciden porque ambos importan el mismo HTML.
+- `Nodo` es `@dataclass(eq=False)`: comparar por campos recorre padre ⇄ hijos en ciclo (RecursionError con EPUB reales).
+- Pintar las glosas del EPUB: `pintarFlujo(textEdit.textDocument)` cambia el formato en su lugar (sin recargar el texto,
+  sin perder el desplazamiento); quitar los fondos va fragmento por fragmento para no borrar las anclas.
+- `getSelection` de QtPdf necesita que el primer punto caiga sobre texto; `buscar` reubica un pasaje por su texto con
+  los espacios colapsados y sin guiones de corte de línea.
+- La base no es WAL y el ciclo de cada hora de biblioteca-studio puede tenerla ocupada: un volcado fallido deja lo
+  pendiente en el diario y se reintenta.
+- zsh no separa palabras: los bucles de capturas, con `bash -c`.

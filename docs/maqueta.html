@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maqueta de Ñawinchay</title>
+<style>
+/* La metáfora: el margen de las glosas. Hoja al centro, glosas a su derecha a la altura de su línea, índice a la izquierda, la cinta de la lectura abajo. Colores: Lliphi Claro y Oscuro (en la app salen de Kirigami.Theme). */
+:root{
+  --n0:#fbfcfd;--n1:#f2f3f5;--n2:#ecedef;--n3:#e0e1e5;--n4:#ccced2;--n5:#66676c;--n6:#4b4d53;--n7:#1d1f24;
+  --acento:#315bef;--acento-t:#2a4fd0;--pos:#137738;--neg:#b63132;--neu:#915b00;--info:#286cab;
+  --i-cita:#286cab;--i-par:#137738;--i-dato:#915b00;--i-conc:#6a46c2;--i-duda:#b63132;
+  --papel:#ffffff;--tinta:#1d1f24;
+  --ui:Inter,"Noto Sans",system-ui,sans-serif;--mono:"JetBrains Mono","JetBrainsMono Nerd Font",monospace;
+  --lectura:Literata,"Noto Serif",Georgia,serif;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --n0:#101012;--n1:#161719;--n2:#1b1c1e;--n3:#232426;--n4:#3d3e42;--n5:#97989c;--n6:#bcbec1;--n7:#eaebed;
+  --acento:#e22529;--acento-t:#ff968b;--pos:#6fc884;--neg:#fb817a;--neu:#ebb25f;--info:#7fb6ee;
+  --i-cita:#7fb6ee;--i-par:#6fc884;--i-dato:#ebb25f;--i-conc:#b79cf0;--i-duda:#fb817a;
+  --papel:#f4f1ea;--tinta:#1d1f24;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--n2);color:var(--n7);font:13px/1.5 var(--ui);padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.mandos{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin:0 auto 14px;max-width:1280px}
+.mandos .grupo{display:flex;gap:2px;flex-wrap:wrap;align-items:center}
+.mandos .rot{color:var(--n5);margin-right:6px}
+.mandos button{font:inherit;border:1px solid var(--n4);background:var(--n0);color:var(--n7);padding:4px 10px;border-radius:4px;cursor:pointer}
+.mandos button[aria-pressed="true"]{background:var(--acento);border-color:var(--acento);color:#fff}
+button:focus-visible{outline:2px solid var(--acento);outline-offset:1px}
+.nota-maqueta{max-width:1280px;margin:0 auto 10px;color:var(--n5)}
+
+.ventana{max-width:1280px;margin:0 auto;background:var(--n1);border:1px solid var(--n4);border-radius:8px;overflow:hidden;box-shadow:0 8px 30px rgb(0 0 0 / .12);display:flex;flex-direction:column}
+.ventana.celular{max-width:390px}
+.titulo{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--n2);border-bottom:1px solid var(--n3);color:var(--n6)}
+.titulo .t{flex:1;text-align:center;font-weight:500;color:var(--n7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.titulo i{width:12px;height:12px;border-radius:50%;background:var(--n4);display:inline-block}
+.menu{display:flex;gap:14px;padding:4px 12px;border-bottom:1px solid var(--n3);color:var(--n7);flex-wrap:wrap}
+.menu span:first-child{font-weight:500}
+.barra{display:flex;align-items:center;gap:6px;padding:6px 10px;border-bottom:1px solid var(--n3);flex-wrap:wrap}
+.barra .b{border:1px solid transparent;padding:3px 8px;border-radius:4px;color:var(--n7);white-space:nowrap}
+.barra .b.marco{border-color:var(--n4);background:var(--n0)}
+.barra .sep{width:1px;height:18px;background:var(--n3)}
+.barra .esp{flex:1}
+.barra .pasada{font-variant-numeric:tabular-nums;color:var(--n7)}
+.barra .pasada b{font-weight:500;color:var(--acento-t)}
+.celular .menu,.celular .solo-escritorio{display:none!important}
+
+.cuerpo{display:grid;grid-template-columns:200px minmax(0,1fr) 300px;min-height:600px}
+.cuerpo.ancho-obra{grid-template-columns:200px minmax(0,1fr) 380px}
+.celular .cuerpo,.celular .cuerpo.ancho-obra{grid-template-columns:minmax(0,1fr);min-height:0}
+.indice{border-right:1px solid var(--n3);padding:10px;overflow:hidden;background:var(--n1)}
+.celular .indice{display:none}
+.indice h4,.lateral h4{margin:4px 0 6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--n5);font-weight:500}
+.indice ol{list-style:none;margin:0 0 12px;padding:0}
+.indice li{padding:3px 6px;border-radius:4px;color:var(--n6);display:flex;justify-content:space-between;gap:6px}
+.indice li.actual{background:color-mix(in oklab,var(--acento) 16%,transparent);color:var(--n7)}
+.indice li small{color:var(--n5);font-variant-numeric:tabular-nums}
+.minis{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.minis div{aspect-ratio:3/4;background:var(--papel);border:1px solid var(--n4);border-radius:2px;position:relative}
+.minis div.actual{outline:2px solid var(--acento)}
+.minis div::after{content:attr(data-p);position:absolute;bottom:-16px;left:0;right:0;text-align:center;font-size:11px;color:var(--n5)}
+.minis div span{position:absolute;left:12%;right:12%;height:3px;border-radius:1px}
+
+.mesa{background:var(--n3);padding:22px;overflow:hidden;position:relative;min-width:0}
+.celular .mesa{padding:10px 18px 10px 10px}
+.hoja{background:var(--papel);color:var(--tinta);max-width:600px;margin:0 auto;padding:44px 52px 36px;box-shadow:0 1px 4px rgb(0 0 0 / .18);position:relative;font:14.5px/1.62 var(--lectura)}
+.celular .hoja{padding:22px 18px;font-size:15px}
+.hoja .cab{display:flex;justify-content:space-between;font:11px var(--ui);color:#66676c;margin-bottom:22px}
+.hoja h2{font:600 19px/1.3 var(--lectura);margin:0 0 14px;text-wrap:balance}
+.hoja h3{font:600 15px/1.3 var(--lectura);margin:18px 0 8px}
+.hoja p{margin:0 0 11px;text-align:justify;hyphens:auto}
+.hoja .pie{text-align:center;font:11px var(--ui);color:#66676c;margin-top:16px}
+.hoja.epub{max-width:560px;font-size:16px;line-height:1.7;padding:36px 48px}
+.hoja.epub p{text-align:left;text-indent:1.4em}
+.hoja.md{font:14px/1.6 var(--ui);max-width:620px}
+.hoja.md h2{font:600 18px/1.3 var(--ui)}
+.hoja.md h3{font:600 14.5px/1.3 var(--ui)}
+.hoja.md p{text-align:left}
+.hoja.md code{font:12.5px var(--mono);background:#ecedef;padding:1px 4px;border-radius:3px}
+.hoja.md ul{margin:0 0 11px;padding-left:20px}
+.hoja.md table{border-collapse:collapse;font-size:12.5px;margin:4px 0 12px}
+.hoja.md td,.hoja.md th{border:1px solid #ccced2;padding:3px 8px;text-align:left}
+mark{color:inherit;padding:1px 0;border-radius:2px}
+mark.cita{background:color-mix(in oklab,#286cab 22%,transparent);border-bottom:2px solid #286cab}
+mark.par{background:color-mix(in oklab,#137738 20%,transparent);border-bottom:2px solid #137738}
+mark.dato{background:color-mix(in oklab,#c58a10 28%,transparent);border-bottom:2px solid #a26b00}
+mark.conc{background:color-mix(in oklab,#6a46c2 20%,transparent);border-bottom:2px solid #6a46c2}
+mark.duda{background:color-mix(in oklab,#b63132 18%,transparent);border-bottom:2px dashed #b63132}
+mark.sel{background:color-mix(in oklab,#315bef 30%,transparent)}
+mark.ajena{border-bottom-style:dotted}
+.flotante{position:relative;width:max-content;max-width:100%;margin:-4px auto 8px;display:flex;flex-wrap:wrap;gap:2px;align-items:center;background:var(--n0);color:var(--n7);border:1px solid var(--n4);border-radius:6px;padding:4px;box-shadow:0 4px 14px rgb(0 0 0 / .18);font:12px var(--ui);white-space:nowrap;z-index:2}
+.flotante span{padding:3px 7px;border-radius:4px;display:flex;align-items:center;gap:5px}
+.flotante span.on{background:var(--n2)}
+.flotante .pt{width:9px;height:9px;border-radius:50%}
+.flotante .sep{width:1px;height:16px;background:var(--n3);padding:0}
+.celular .flotante{white-space:normal}
+.margen-cel{display:none}
+.celular .margen-cel{display:block;position:absolute;right:4px;top:10px;bottom:10px;width:6px}
+.margen-cel i{position:absolute;left:0;width:6px;height:18px;border-radius:2px}
+.ajustes-aa{position:absolute;top:8px;right:8px;background:var(--n0);color:var(--n7);border:1px solid var(--n4);border-radius:6px;padding:10px 12px;box-shadow:0 4px 14px rgb(0 0 0 / .18);font:12px var(--ui);width:210px;display:grid;gap:6px;z-index:2}
+.ajustes-aa div{display:flex;justify-content:space-between;gap:8px}
+.ajustes-aa b{font-weight:500}
+.celular .ajustes-aa{display:none}
+
+.lateral{border-left:1px solid var(--n3);background:var(--n1);display:flex;flex-direction:column;min-width:0}
+.celular .lateral{border-left:0;border-top:1px solid var(--n4);border-radius:12px 12px 0 0;margin-top:-10px;position:relative;box-shadow:0 -6px 18px rgb(0 0 0 / .12)}
+.celular .lateral::before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:var(--n4);margin:8px auto 0}
+.pestanas{display:flex;border-bottom:1px solid var(--n3);padding:0 6px}
+.pestanas span{padding:8px 9px;color:var(--n5);border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+.pestanas span.on{color:var(--n7);border-bottom-color:var(--acento)}
+.panel{padding:10px;display:none;gap:8px;flex-direction:column;overflow:hidden}
+.panel.on{display:flex}
+.glosa{background:var(--n0);border:1px solid var(--n3);border-left:3px solid var(--c);border-radius:0 4px 4px 0;padding:7px 9px;display:grid;gap:3px}
+.glosa .cab{display:flex;justify-content:space-between;color:var(--n5);font-size:11.5px;gap:6px}
+.glosa .cab b{color:var(--c);font-weight:500}
+.glosa q{font-family:var(--lectura);color:var(--n6);quotes:"«" "»"}
+.glosa .nota{color:var(--n7)}
+.glosa .ficha{font-size:11.5px;color:var(--n5)}
+.glosa .ficha.ok{color:var(--pos)}
+.glosa .ficha.falta{color:var(--neu)}
+.glosa .acc{color:var(--acento-t);font-size:12px}
+.hueco{height:var(--h)}
+.celular .hueco{display:none}
+.filtros{display:flex;justify-content:space-between;color:var(--n5);font-size:11.5px}
+
+.cinta{border-top:1px solid var(--n3);background:var(--n1);padding:8px 12px 10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:center}
+.celular .cinta{grid-template-columns:minmax(0,1fr);padding:8px 10px}
+.riel{position:relative;height:26px}
+.riel .base{position:absolute;left:0;right:0;top:11px;height:4px;background:var(--n3);border-radius:2px}
+.riel .leido{position:absolute;left:0;top:11px;height:4px;background:var(--n5);border-radius:2px}
+.riel .cap{position:absolute;top:7px;width:1px;height:12px;background:var(--n4)}
+.riel .m{position:absolute;top:2px;width:2px;height:8px;border-radius:1px}
+.riel .yo{position:absolute;top:5px;width:3px;height:16px;background:var(--acento);border-radius:1px}
+.riel .otro{position:absolute;top:16px;font-size:10.5px;color:var(--n5);transform:translateX(-50%);white-space:nowrap;padding-top:6px}
+.riel .otro::before{content:"";position:absolute;left:50%;top:0;width:1px;height:6px;background:var(--n5)}
+.leyenda{display:flex;gap:12px;flex-wrap:wrap;color:var(--n5);font-size:11.5px}
+.leyenda span{display:flex;gap:5px;align-items:center}
+.leyenda i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.reloj{font-variant-numeric:tabular-nums;text-align:right;color:var(--n6)}
+.reloj b{font-weight:500;color:var(--n7);font-size:15px}
+.celular .reloj{text-align:left}
+.estado{display:flex;gap:14px;padding:4px 12px;border-top:1px solid var(--n3);background:var(--n2);color:var(--n5);font-size:11.5px;flex-wrap:wrap}
+.estado .ok{color:var(--pos)}
+.celular .estado{display:none}
+.abajo-cel{display:none}
+.celular .abajo-cel{display:flex;justify-content:space-around;border-top:1px solid var(--n3);background:var(--n1);padding:6px 4px 8px;font-size:11px;color:var(--n5)}
+.abajo-cel span{display:grid;justify-items:center;gap:2px}
+.abajo-cel span::before{content:"";width:18px;height:18px;border-radius:4px;border:1.5px solid currentColor}
+.abajo-cel span.on{color:var(--acento-t)}
+
+.paso{background:var(--n0);border:1px solid var(--n3);border-radius:4px;padding:8px 10px;display:grid;gap:4px}
+.paso .fila{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.paso .fila b{font-weight:500}
+.paso .t{font-variant-numeric:tabular-nums;color:var(--n5)}
+.paso.curso{border-color:var(--acento)}
+.paso.curso .t{color:var(--acento-t);font-weight:500}
+.paso .acc{display:flex;gap:6px;flex-wrap:wrap}
+.btn{display:inline-block;border:1px solid var(--n4);background:var(--n0);color:var(--n7);border-radius:4px;padding:3px 9px;font-size:12px;white-space:nowrap}
+.btn.prim{background:var(--acento);border-color:var(--acento);color:#fff}
+.campo{border:1px solid var(--n4);background:var(--n0);border-radius:4px;padding:5px 8px;color:var(--n7);min-height:28px}
+.campo.area{min-height:52px}
+.campo.vacio{color:var(--n5)}
+.lbl{font-size:11.5px;color:var(--n5);display:flex;justify-content:space-between;gap:8px}
+.lbl .ok{color:var(--pos)}
+.lbl .mal{color:var(--neg)}
+.lbl .neu{color:var(--neu)}
+.suave{color:var(--n5);font-size:11.5px}
+.mensaje{border:1px solid color-mix(in oklab,var(--c) 45%,transparent);background:color-mix(in oklab,var(--c) 10%,transparent);border-radius:4px;padding:6px 9px;font-size:12px;color:var(--n7)}
+.cajas{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;text-align:center;font-size:11px;color:var(--n5)}
+.cajas div{background:var(--n0);border:1px solid var(--n3);border-radius:4px;padding:4px 0}
+.cajas div b{display:block;font-size:15px;font-weight:500;color:var(--n7);font-variant-numeric:tabular-nums}
+.cajas div.hoy{border-color:var(--acento)}
+.tarjeta{background:var(--papel);color:var(--tinta);border:1px solid var(--n4);border-radius:6px;padding:14px;display:grid;gap:8px;font-family:var(--lectura)}
+.tarjeta .meta{font:11.5px var(--ui);color:#66676c;display:flex;justify-content:space-between}
+.tarjeta .dorso{border-top:1px dashed #ccced2;padding-top:8px;font-size:13.5px}
+
+.capa{position:absolute;inset:0;background:rgb(16 16 18 / .42);display:flex;align-items:flex-start;justify-content:center;padding-top:40px;z-index:3}
+.celular .capa{padding-top:0;align-items:flex-end}
+.dialogo{background:var(--n1);color:var(--n7);border:1px solid var(--n4);border-radius:8px;width:min(560px,94%);box-shadow:0 12px 40px rgb(0 0 0 / .3);display:grid}
+.celular .dialogo{width:100%;border-radius:12px 12px 0 0}
+.dialogo .cab{padding:10px 14px;border-bottom:1px solid var(--n3);font-weight:500;display:flex;justify-content:space-between}
+.dialogo .cuerpo-d{padding:12px 14px;display:grid;gap:10px}
+.dialogo .dos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.celular .dialogo .dos{grid-template-columns:1fr}
+.dialogo .pie{padding:10px 14px;border-top:1px solid var(--n3);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.segm{display:inline-flex;border:1px solid var(--n4);border-radius:4px;overflow:hidden}
+.segm span{padding:3px 10px;background:var(--n0)}
+.segm span.on{background:var(--acento);color:#fff}
+.mono{font-family:var(--mono);font-size:12px}
+
+.estante{display:grid;grid-template-columns:200px minmax(0,1fr) 300px;min-height:640px}
+.celular .estante{grid-template-columns:minmax(0,1fr)}
+.lista{padding:14px 18px;display:grid;gap:8px;align-content:start;min-width:0}
+.lista h3{margin:6px 0 2px;font-size:13px;font-weight:500;color:var(--n6)}
+.libro{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px;background:var(--n0);border:1px solid var(--n3);border-radius:6px}
+.celular .libro{grid-template-columns:40px minmax(0,1fr)}
+.tapa{width:48px;height:66px;border-radius:2px 4px 4px 2px;display:flex;align-items:flex-end;padding:4px;font:600 8.5px/1.1 var(--lectura);color:#fff;background:var(--tc)}
+.celular .tapa{width:40px;height:56px}
+.libro .tit{font-weight:500;color:var(--n7)}
+.libro .sub{color:var(--n5);font-size:12px}
+.prog{position:relative;height:6px;background:var(--n3);border-radius:3px;margin:6px 0 3px}
+.prog i{position:absolute;top:0;height:6px;border-radius:3px;background:var(--n5)}
+.prog b{position:absolute;top:-3px;width:3px;height:12px;border-radius:1px}
+.libro .der{text-align:right;color:var(--n5);font-size:12px;font-variant-numeric:tabular-nums;display:grid;gap:2px}
+.celular .libro .der{display:none}
+.libro .der b{color:var(--n7);font-weight:500}
+.hoy-lista{padding:12px;display:grid;gap:8px;align-content:start;border-left:1px solid var(--n3);background:var(--n1)}
+.celular .hoy-lista{border-left:0;border-top:1px solid var(--n3)}
+.pendiente{background:var(--n0);border:1px solid var(--n3);border-radius:4px;padding:8px 10px;display:grid;gap:2px}
+.pendiente b{font-weight:500}
+.pendiente .n{font-variant-numeric:tabular-nums;color:var(--acento-t);font-weight:500}
+.nav-izq{border-right:1px solid var(--n3);padding:10px;display:grid;gap:2px;align-content:start}
+.celular .nav-izq{display:none}
+.nav-izq span{padding:4px 8px;border-radius:4px;color:var(--n6);display:flex;justify-content:space-between}
+.nav-izq span.on{background:color-mix(in oklab,var(--acento) 16%,transparent);color:var(--n7)}
+.nav-izq small{color:var(--n5)}
+.buscar{border:1px solid var(--n4);background:var(--n0);border-radius:4px;padding:5px 9px;color:var(--n5);min-width:220px}
+.celular .buscar{min-width:0;flex:1}
+#s-lectura{position:relative}
+[hidden]{display:none!important}
+@media (max-width:760px){.cuerpo,.cuerpo.ancho-obra,.estante{grid-template-columns:minmax(0,1fr)}.indice,.nav-izq{display:none}}
+</style>
+</head>
+<body>
+
+<div class="mandos" role="toolbar" aria-label="Mandos de la maqueta">
+  <div class="grupo" id="g-pantalla"><span class="rot">Pantalla</span>
+    <button data-p="biblioteca" aria-pressed="true">Biblioteca</button>
+    <button data-p="pdf">PDF</button>
+    <button data-p="epub">EPUB</button>
+    <button data-p="md">Markdown</button>
+    <button data-p="fichar">Fichar</button>
+    <button data-p="pasadas">Pasadas</button>
+    <button data-p="obra">Ficha de obra</button>
+    <button data-p="repaso">Repaso</button>
+  </div>
+  <div class="grupo" id="g-tema"><span class="rot">Tema</span>
+    <button data-t="light" aria-pressed="true">Lliphi Claro</button>
+    <button data-t="dark">Lliphi Oscuro</button>
+  </div>
+  <div class="grupo" id="g-ancho"><span class="rot">Ancho</span>
+    <button data-a="escritorio" aria-pressed="true">Escritorio</button>
+    <button data-a="celular">Celular (390 px)</button>
+  </div>
+</div>
+<p class="nota-maqueta">Maqueta de composición: los libros son reales, los párrafos y las cifras son de ejemplo. En la aplicación, el color y los tamaños salen del tema de KDE.</p>
+
+<div class="ventana" id="ventana">
+  <div class="titulo"><i></i><i></i><i></i><span class="t" id="t-ventana">Biblioteca · Ñawinchay</span></div>
+  <div class="menu"><span>Archivo</span><span>Leer</span><span>Anotar</span><span>Fichar</span><span>Ver</span><span>Ir</span><span>Ayuda</span></div>
+
+  <!-- BIBLIOTECA -->
+  <section id="s-biblioteca">
+    <div class="barra">
+      <span class="buscar">Buscar en la biblioteca, en lo subrayado o en las fichas</span>
+      <span class="esp"></span>
+      <span class="b solo-escritorio">Ordenar: última lectura</span>
+      <span class="b marco solo-escritorio">Abrir archivo… Ctrl+O</span>
+    </div>
+    <div class="estante">
+      <nav class="nav-izq" aria-label="Estantes">
+        <span class="on">Leyendo ahora <small>4</small></span>
+        <span>Por fichar <small>23</small></span>
+        <span>Para repasar hoy <small>7</small></span>
+        <span>Leídos <small>61</small></span>
+        <span>Toda la biblioteca <small>11 263</small></span>
+        <h4 style="margin:12px 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--n5);font-weight:500">Colecciones de Calibre</h4>
+        <span>Tesis de retornos <small>38</small></span>
+        <span>Métodos de datafw <small>16</small></span>
+        <span>Econometría I <small>22</small></span>
+        <h4 style="margin:12px 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--n5);font-weight:500">Markdown</h4>
+        <span>Notas de escritura <small>12</small></span>
+      </nav>
+      <div class="lista">
+        <h3>Leyendo ahora</h3>
+        <div class="libro">
+          <div class="tapa" style="--tc:#5b3a29">Human Capital</div>
+          <div><div class="tit">Human capital: a theoretical and empirical analysis</div>
+            <div class="sub">Becker, G. S. · 1964 · PDF · becker1964</div>
+            <div class="prog" aria-label="Progreso"><i style="width:38%"></i><b style="left:38%;background:var(--acento)"></b><b style="left:27%;background:var(--n5)"></b></div>
+            <div class="sub">Aquí, p. 47 (hoja 59) · KOReader, p. 31 · pasada 2 en curso</div></div>
+          <div class="der"><b>11 h 20 min</b><span>48 subrayados</span><span>12 sin ficha</span></div>
+        </div>
+        <div class="libro">
+          <div class="tapa" style="--tc:#2d4a6b">Mostly Harmless</div>
+          <div><div class="tit">Mostly harmless econometrics</div>
+            <div class="sub">Angrist, J. D. y Pischke, J.-S. · 2009 · EPUB · angrist2009</div>
+            <div class="prog"><i style="width:61%"></i><b style="left:61%;background:var(--acento)"></b><b style="left:64%;background:var(--n5)"></b></div>
+            <div class="sub">KOReader va delante: cap. 4, «Instrumental variables» · seguir ahí</div></div>
+          <div class="der"><b>19 h 05 min</b><span>91 subrayados</span><span>ficha de obra 4/6</span></div>
+        </div>
+        <div class="libro">
+          <div class="tapa" style="--tc:#3c5a3a">Schooling</div>
+          <div><div class="tit">Schooling, experience, and earnings</div>
+            <div class="sub">Mincer, J. · 1974 · PDF · mincer1974</div>
+            <div class="prog"><i style="width:12%"></i><b style="left:12%;background:var(--acento)"></b></div>
+            <div class="sub">Pasada 1 terminada (9 min) · falta la 2</div></div>
+          <div class="der"><b>1 h 02 min</b><span>6 subrayados</span><span>0 sin ficha</span></div>
+        </div>
+        <div class="libro">
+          <div class="tapa" style="--tc:#6b5a2d">notas-metodo</div>
+          <div><div class="tit">notas-metodo.md</div>
+            <div class="sub">Markdown · escritura/tesis-retornos/notas</div>
+            <div class="prog"><i style="width:80%"></i><b style="left:80%;background:var(--acento)"></b></div>
+            <div class="sub">3 glosas · editado ayer: las glosas siguen en su sitio</div></div>
+          <div class="der"><b>25 min</b><span>3 glosas</span></div>
+        </div>
+      </div>
+      <aside class="hoy-lista" aria-label="Para hoy">
+        <h4 style="margin:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--n5);font-weight:500">Para hoy</h4>
+        <div class="pendiente"><span class="n">7 tarjetas</span><b>Repaso Leitner</b><span class="suave">3 de Becker, 4 de Angrist y Pischke</span></div>
+        <div class="pendiente"><span class="n">12 subrayados</span><b>Por fichar en Becker (1964)</b><span class="suave">8 citas y 4 paráfrasis; la página ya está</span></div>
+        <div class="pendiente"><span class="n">2 paráfrasis</span><b>Muestra C14.3 sin cotejar</b><span class="suave">semilla 20261118 · tesis de retornos</span></div>
+        <div class="pendiente"><span class="n">4 de 6</span><b>Ficha de obra de Angrist y Pischke</b><span class="suave">faltan Límites y Uso que le daré</span></div>
+        <div class="mensaje" style="--c:var(--neu)">Schooling, experience, and earnings no tiene clave de Zotero. Sin ella no se puede citar.</div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- LECTURA (PDF, EPUB, Markdown, con sus paneles) -->
+  <section id="s-lectura" hidden>
+    <div class="barra">
+      <span class="b solo-escritorio">‹ Biblioteca</span><span class="sep solo-escritorio"></span>
+      <span class="b marco" id="b-hoja">Hoja 59 de 412 · p. 47</span>
+      <span class="b solo-escritorio" id="b-zoom">Ajustar al ancho</span>
+      <span class="b solo-escritorio">Buscar Ctrl+F</span>
+      <span class="b" id="b-aa" hidden>Aa</span>
+      <span class="sep solo-escritorio"></span>
+      <span class="b solo-escritorio">Intención: <b style="color:var(--i-cita);font-weight:500">cita</b></span>
+      <span class="esp"></span>
+      <span class="pasada">Pasada <b>2. Comprensión</b> · 00:23:41</span>
+    </div>
+    <div class="cuerpo" id="cuerpo">
+      <aside class="indice" aria-label="Índice">
+        <h4>Índice</h4>
+        <ol id="indice-lista">
+          <li>I. Introducción <small>1</small></li>
+          <li class="actual">II. Inversión en capital humano <small>41</small></li>
+          <li>III. Efectos en los ingresos <small>73</small></li>
+          <li>IV. Tasas de retorno <small>112</small></li>
+          <li>V. Distribución del ingreso <small>149</small></li>
+        </ol>
+        <div id="minis-bloque"><h4>Hojas</h4>
+        <div class="minis">
+          <div data-p="58"><span style="top:30%;background:#286cab"></span></div>
+          <div data-p="59" class="actual"><span style="top:22%;background:#286cab"></span><span style="top:48%;background:#137738"></span><span style="top:70%;background:#c58a10"></span></div>
+          <div data-p="60"><span style="top:40%;background:#6a46c2"></span></div>
+          <div data-p="61"></div>
+        </div></div>
+      </aside>
+
+      <div class="mesa">
+        <div class="margen-cel" aria-hidden="true"><i style="top:14%;background:#286cab"></i><i style="top:38%;background:#137738"></i><i style="top:57%;background:#c58a10"></i><i style="top:76%;background:#b63132"></i></div>
+
+        <article class="hoja" id="h-pdf">
+          <div class="cab"><span>Inversión en capital humano</span><span>47</span></div>
+          <h2>II. La inversión en capital humano</h2>
+          <p>Se llama inversión en capital humano a todo gasto que eleva la capacidad productiva futura de una persona: la escuela, el aprendizaje en el trabajo, la salud y la búsqueda de información sobre empleos. <mark class="cita">Su rasgo común es que el rendimiento llega después del gasto y queda incorporado en quien lo recibe.</mark></p>
+          <p>Por eso el capital humano no se vende ni se hipoteca como una máquina. <mark class="par ajena">Quien financia su formación con préstamo enfrenta un mercado de crédito estrecho, porque no puede ofrecer su capacidad como garantía.</mark> La consecuencia es que la inversión depende más de lo que la familia puede adelantar que del retorno esperado.</p>
+          <div class="flotante" id="flot">
+            <span class="on"><i class="pt" style="background:var(--i-cita)"></i>Cita</span>
+            <span><i class="pt" style="background:var(--i-par)"></i>Paráfrasis</span>
+            <span><i class="pt" style="background:var(--i-dato)"></i>Dato</span>
+            <span><i class="pt" style="background:var(--i-conc)"></i>Concepto</span>
+            <span><i class="pt" style="background:var(--i-duda)"></i>Duda</span>
+            <span class="sep"></span><span>Nota</span><span>Fichar</span><span>Citar</span>
+          </div>
+          <p>La decisión, sin embargo, sigue la lógica de cualquier inversión: <mark class="sel">se invierte mientras el valor presente de los ingresos adicionales supere el costo, que incluye los ingresos que se dejan de percibir durante la formación.</mark></p>
+          <p>En la muestra de varones urbanos de 1949, <mark class="dato">la diferencia de ingresos entre quienes terminaron la universidad y quienes solo terminaron la secundaria rondaba el 60 %</mark>, una cifra que, descontada a tasas razonables, implica un retorno privado cercano al 13 % anual.</p>
+          <p>Que esta tasa sea mayor que la de los activos físicos no prueba por sí sola que haya poca inversión: <mark class="duda">falta separar lo que se debe a la habilidad de quien estudia</mark>, tema del capítulo siguiente.</p>
+          <div class="pie">— 47 —</div>
+        </article>
+
+        <article class="hoja epub" id="h-epub" hidden>
+          <div class="cab"><span>Capítulo 4 · Instrumental variables in action</span><span>61 %</span></div>
+          <h2>4.1 IV and causality</h2>
+          <p>Un instrumento sirve cuando mueve la variable de interés y no toca el resultado por ningún otro camino. <mark class="conc">Esa doble condición, relevancia y exclusión, es todo el método</mark>; lo demás es cuidar que se cumpla.</p>
+          <p>La primera condición se ve en los datos: basta mirar si el instrumento predice la variable tratada. <mark class="cita ajena">La segunda no se puede comprobar con los datos y descansa en el argumento.</mark> Por eso un buen trabajo dedica más páginas a defender la exclusión que a estimar.</p>
+          <p>El ejemplo clásico es el trimestre de nacimiento: por las leyes de escolaridad obligatoria, quienes nacen al inicio del año pueden dejar la escuela con algo menos de estudios. <mark class="dato">La diferencia es pequeña, de una décima de año, pero alcanza para estimar el retorno de un año de escuela.</mark></p>
+          <p>Con una muestra grande, esa variación mínima basta. Con una pequeña, el instrumento débil sesga el resultado hacia la estimación por mínimos cuadrados.</p>
+          <div class="ajustes-aa" aria-label="Ajustes de lectura">
+            <div><b>Fuente</b><span>Literata</span></div>
+            <div><b>Tamaño</b><span>‹ 16 pt ›</span></div>
+            <div><b>Interlineado</b><span>1,7</span></div>
+            <div><b>Columna</b><span>34 em</span></div>
+            <div><b>Fondo</b><span>Papel · Tema · Sepia</span></div>
+          </div>
+        </article>
+
+        <article class="hoja md" id="h-md" hidden>
+          <div class="cab"><span>escritura/tesis-retornos/notas/notas-metodo.md</span><span>línea 34</span></div>
+          <h2>Notas de método</h2>
+          <h3>Estrategia de identificación</h3>
+          <p>La ecuación de Mincer se estima con <code>log(ingreso)</code> sobre años de estudio, experiencia y su cuadrado. <mark class="conc">El coeficiente de estudios se lee como retorno solo si la habilidad no omitida está controlada.</mark></p>
+          <ul>
+            <li>Instrumento candidato: distancia a la universidad pública más cercana.</li>
+            <li><mark class="duda">¿Cumple la exclusión si la distancia también mide ruralidad?</mark></li>
+            <li>Datos: ENAHO 2019 a 2023, módulo 500.</li>
+          </ul>
+          <table><tr><th>modelo</th><th>estimador</th><th>estado</th></tr><tr><td>base</td><td>MCO</td><td>listo</td></tr><tr><td>IV</td><td>MC2E</td><td>falta el instrumento</td></tr></table>
+          <p>Antes de escribir el capítulo: cotejar las fichas de Card (1995) con su página.</p>
+        </article>
+      </div>
+
+      <aside class="lateral" aria-label="Panel lateral">
+        <div class="pestanas" id="pestanas"><span data-q="glosas" class="on">Glosas</span><span data-q="pasadas">Pasadas</span><span data-q="obra">Obra</span><span data-q="repaso">Repaso</span></div>
+
+        <div class="panel on" id="q-glosas">
+          <div class="filtros"><span>Esta hoja · 5</span><span>Todos los orígenes</span></div>
+          <div class="hueco" data-f="pdf" style="--h:46px"></div>
+          <div class="glosa" data-f="pdf" style="--c:var(--i-cita)"><div class="cab"><b>Cita</b><span>aquí · hoy</span></div><q>Su rasgo común es que el rendimiento llega después…</q><span class="ficha ok">Ficha textual · cotejada en la p. 47</span></div>
+          <div class="glosa" data-f="pdf" style="--c:var(--i-par)"><div class="cab"><b>Paráfrasis</b><span>KOReader · 12 nov</span></div><q>Quien financia su formación con préstamo…</q><span class="nota">Liga con el racionamiento del crédito de la tesis, cap. 2.</span><span class="ficha falta">Sin ficha · <span class="acc">Fichar</span> · <span class="acc">Hacerlo mío</span></span></div>
+          <div class="hueco" data-f="pdf" style="--h:28px"></div>
+          <div class="glosa" data-f="pdf" style="--c:var(--i-dato)"><div class="cab"><b>Dato</b><span>Zotero · 3 nov</span></div><q>la diferencia de ingresos… rondaba el 60 %</q><span class="ficha falta">Sin ficha · <span class="acc">Fichar</span></span></div>
+          <div class="glosa" data-f="pdf" style="--c:var(--i-duda)"><div class="cab"><b>Duda</b><span>aquí · hoy</span></div><q>falta separar lo que se debe a la habilidad</q><span class="nota">Ver el cap. III y Card (1995).</span></div>
+          <div class="glosa" data-f="epub" style="--c:var(--i-conc)"><div class="cab"><b>Concepto</b><span>aquí · hoy</span></div><q>Esa doble condición, relevancia y exclusión…</q><span class="ficha falta">Sin ficha · <span class="acc">Fichar</span></span><span class="suave mono">xpointer DocFragment[12]/p[1] · cap. 4</span></div>
+          <div class="glosa" data-f="epub" style="--c:var(--i-cita)"><div class="cab"><b>Cita</b><span>KOReader · 9 nov</span></div><q>La segunda no se puede comprobar con los datos…</q><span class="ficha ok">Ficha textual · cotejada en el cap. 4</span></div>
+          <div class="glosa" data-f="epub" style="--c:var(--i-dato)"><div class="cab"><b>Dato</b><span>aquí · ayer</span></div><q>La diferencia es pequeña, de una décima de año…</q><span class="nota">El instrumento débil de Bound, Jaeger y Baker.</span></div>
+          <div class="glosa" data-f="md" style="--c:var(--i-conc)"><div class="cab"><b>Concepto</b><span>aquí · hoy</span></div><q>El coeficiente de estudios se lee como retorno…</q><span class="suave mono">línea 9 · sigue en su sitio tras editar</span></div>
+          <div class="glosa" data-f="md" style="--c:var(--i-duda)"><div class="cab"><b>Duda</b><span>aquí · ayer</span></div><q>¿Cumple la exclusión si la distancia también mide ruralidad?</q><span class="nota">Preguntar en el seminario del jueves.</span></div>
+        </div>
+
+        <div class="panel" id="q-pasadas">
+          <div class="paso"><div class="fila"><b>1. Vistazo</b><span class="t">9 min</span></div><span class="suave">Terminada el 14 nov · títulos, introducción, conclusiones</span><span class="nota">Tesis: la escuela es inversión; el capítulo III separa la habilidad.</span></div>
+          <div class="paso curso"><div class="fila"><b>2. Comprensión</b><span class="t">00:23:41</span></div><span class="suave">En curso · tramo 3 de hoy · tope 240 min</span>
+            <div class="lbl">Lo que saqué de esta pasada</div><div class="campo area">El costo incluye lo que se deja de ganar; el crédito no cubre el capital humano.</div>
+            <div class="acc"><span class="btn">Pausar</span><span class="btn prim">Terminar la pasada</span><span class="btn">Corregir el tiempo</span></div></div>
+          <div class="paso"><div class="fila"><b>3. Crítica</b><span class="t">—</span></div><span class="suave">Sin empezar · de 1 a 5 h</span><div class="acc"><span class="btn">Empezar</span></div></div>
+          <div class="suave">Horas en este libro: aquí 3 h 12 min · KOReader 8 h 08 min · un solo cronómetro a la vez.</div>
+        </div>
+
+        <div class="panel" id="q-obra">
+          <div class="lbl"><span>Pregunta</span><span class="ok">palabras propias</span></div><div class="campo area">¿Por qué la gente invierte en su formación y qué determina cuánto?</div>
+          <div class="lbl"><span>Método</span><span class="ok">palabras propias</span></div><div class="campo">Teoría de la inversión y tasas de retorno con censos de 1940 y 1950.</div>
+          <div class="lbl"><span>Datos</span><span class="ok">palabras propias</span></div><div class="campo">Censo de EE. UU.; varones urbanos blancos; ingresos por nivel educativo.</div>
+          <div class="lbl"><span>Hallazgo</span><span class="mal">copiada: 9 palabras seguidas de la p. 47</span></div><div class="campo area">Su rasgo común es que el rendimiento llega después del gasto y queda incorporado</div>
+          <div class="lbl"><span>Límites</span><span class="neu">corta</span></div><div class="campo">La habilidad.</div>
+          <div class="lbl"><span>Uso que le daré</span><span>vacía</span></div><div class="campo vacio">Para qué te sirve en el escrito</div>
+          <div class="lbl"><span>Temas o variables · signo</span></div><div class="campo">retorno de la educación, crédito · signo +</div>
+          <div class="acc" style="display:flex;gap:6px;flex-wrap:wrap"><span class="btn">Dar por leída</span><span class="btn">Llevar al escrito</span></div>
+          <div class="suave">Falta: reescribir Hallazgo, ampliar Límites, Uso que le daré. Yachay al día (versión 4).</div>
+        </div>
+
+        <div class="panel" id="q-repaso">
+          <div class="cajas"><div class="hoy">caja 1<b>2</b></div><div class="hoy">caja 2<b>3</b></div><div>caja 3<b>5</b></div><div class="hoy">caja 4<b>2</b></div><div>caja 5<b>9</b></div></div>
+          <div class="suave">Hoy 7 · respondidas 3 (sin guardar)</div>
+          <div class="tarjeta"><div class="meta"><span>Becker (1964), p. 47 · caja 2</span><span>textual</span></div>
+            <div>¿Qué tienen en común todas las formas de inversión en capital humano?</div>
+            <div class="dorso">El rendimiento llega después del gasto y queda incorporado en quien lo recibe.</div></div>
+          <div class="acc" style="display:flex;gap:6px;flex-wrap:wrap"><span class="btn">La sabía</span><span class="btn">Repasar luego</span><span class="btn">Abrir la hoja</span></div>
+          <div class="acc" style="display:flex;gap:6px;justify-content:flex-end"><span class="btn prim">Guardar el repaso · Ctrl+Intro</span></div>
+        </div>
+      </aside>
+    </div>
+
+    <div class="cinta" aria-label="La cinta de la lectura">
+      <div class="riel" id="riel">
+        <div class="base"></div><div class="leido" style="width:38%"></div>
+        <div class="cap" style="left:0%"></div><div class="cap" style="left:10%"></div><div class="cap" style="left:18%"></div><div class="cap" style="left:27%"></div><div class="cap" style="left:36%"></div>
+        <i class="m" style="left:4%;background:var(--i-cita)"></i><i class="m" style="left:6%;background:var(--i-conc)"></i><i class="m" style="left:11%;background:var(--i-cita)"></i><i class="m" style="left:14%;background:var(--i-par)"></i><i class="m" style="left:20%;background:var(--i-dato)"></i><i class="m" style="left:22%;background:var(--i-cita)"></i><i class="m" style="left:25%;background:var(--i-par)"></i><i class="m" style="left:29%;background:var(--i-duda)"></i><i class="m" style="left:33%;background:var(--i-cita)"></i><i class="m" style="left:35%;background:var(--i-dato)"></i><i class="m" style="left:37%;background:var(--i-cita)"></i>
+        <div class="yo" style="left:38%"></div>
+        <div class="otro" style="left:27%">KOReader p. 31</div>
+        <div class="otro" style="left:20%">Zotero p. 22</div>
+      </div>
+      <div class="reloj solo-escritorio"><b>00:23:41</b> pasada 2</div>
+      <div class="leyenda"><span><i style="background:var(--i-cita)"></i>cita 21</span><span><i style="background:var(--i-par)"></i>paráfrasis 9</span><span><i style="background:var(--i-dato)"></i>dato 8</span><span><i style="background:var(--i-conc)"></i>concepto 6</span><span><i style="background:var(--i-duda)"></i>duda 4</span><span>· aquí 38 %, hoja 59 de 412</span></div>
+    </div>
+
+    <div class="capa" id="capa-fichar" hidden>
+      <div class="dialogo" role="dialog" aria-label="Fichar">
+        <div class="cab"><span>Fichar el subrayado</span><span class="suave">Esc</span></div>
+        <div class="cuerpo-d">
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="segm"><span class="on">Textual</span><span>Paráfrasis</span></span><span class="suave">origen: persona · Ctrl+Alt+A copia el prompt de paráfrasis</span></div>
+          <div><div class="lbl">Cita exacta</div><div class="campo" style="font-family:var(--lectura)">se invierte mientras el valor presente de los ingresos adicionales supere el costo, que incluye los ingresos que se dejan de percibir durante la formación.</div></div>
+          <div class="dos">
+            <div><div class="lbl"><span>Página impresa</span><span class="ok">cotejada</span></div><div class="campo">47 <span class="suave">(hoja 59 del PDF)</span></div><div class="suave">El literal está en la hoja 59 (pdftotext, búsqueda exacta).</div></div>
+            <div><div class="lbl">Proyecto</div><div class="campo">Tesis de retornos (abierto en LaTeX Studio)</div></div>
+            <div><div class="lbl">Categoría</div><div class="campo">definición</div></div>
+            <div><div class="lbl">Clave</div><div class="campo mono">becker1964 · Calibre 8812 · Zotero K7QX2M4A</div></div>
+          </div>
+          <div><div class="lbl">Uso</div><div class="campo">Definir el costo de oportunidad de estudiar en el marco teórico.</div></div>
+          <div class="mensaje" style="--c:var(--info)">Simulación: se escribirá <span class="mono">fuentes/fichas/becker1964-p047-textual-costo-de-estudiar.md</span>; pasa la validación y nace verificada_script.</div>
+        </div>
+        <div class="pie"><span class="btn">Copiar la cita: \parencite[p.~47]{becker1964}</span><span class="btn">Simular · F5</span><span class="btn prim">Guardar la ficha · Ctrl+Intro</span></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="estado" id="estado"><span>Base de lectura: 48 subrayados de este libro · KOReader 21 · Zotero 9 · Okular 3 · aquí 15</span><span class="ok">sincronizada a las 10:00</span><span>Yachay al día</span></div>
+  <div class="abajo-cel" aria-label="Navegación"><span id="c-bib">Biblioteca</span><span id="c-leer" class="on">Leer</span><span id="c-glo">Glosas</span><span id="c-pas">Pasadas</span><span id="c-rep">Repaso</span></div>
+</div>
+
+<script>
+(function(){
+  var v=document.getElementById('ventana'), raiz=document.documentElement;
+  var titulos={biblioteca:'Biblioteca · Ñawinchay',pdf:'Becker (1964), Human capital · p. 47',epub:'Angrist y Pischke (2009) · cap. 4',md:'notas-metodo.md',fichar:'Becker (1964), Human capital · p. 47',pasadas:'Becker (1964), Human capital · p. 47',obra:'Becker (1964), Human capital · ficha de obra',repaso:'Becker (1964), Human capital · repaso'};
+  var indices={
+    pdf:'<li>I. Introducción <small>1</small></li><li class="actual">II. Inversión en capital humano <small>41</small></li><li>III. Efectos en los ingresos <small>73</small></li><li>IV. Tasas de retorno <small>112</small></li><li>V. Distribución del ingreso <small>149</small></li>',
+    epub:'<li>1. Questions about questions <small>8 %</small></li><li>2. The experimental ideal <small>15 %</small></li><li>3. Making regression make sense <small>27 %</small></li><li class="actual">4. Instrumental variables <small>48 %</small></li><li>5. Parallel worlds <small>70 %</small></li><li>6. Getting a little jumpy <small>81 %</small></li>',
+    md:'<li>Notas de método <small>1</small></li><li class="actual">Estrategia de identificación <small>5</small></li><li>Datos <small>21</small></li><li>Pendientes <small>40</small></li>'};
+  var hojas={pdf:'Hoja 59 de 412 · p. 47',epub:'Capítulo 4 · 61 %',md:'Línea 34 de 48'};
+  function panel(q){
+    ['glosas','pasadas','obra','repaso'].forEach(function(n){document.getElementById('q-'+n).classList.toggle('on',n===q)});
+    document.querySelectorAll('#pestanas span').forEach(function(s){s.classList.toggle('on',s.dataset.q===q)});
+    document.getElementById('cuerpo').classList.toggle('ancho-obra',q==='obra');
+  }
+  function pantalla(p){
+    document.querySelectorAll('#g-pantalla button').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.p===p)});
+    document.getElementById('t-ventana').textContent=titulos[p];
+    var bib=p==='biblioteca';
+    document.getElementById('s-biblioteca').hidden=!bib;
+    document.getElementById('s-lectura').hidden=bib;
+    if(bib) return;
+    var f=(p==='epub'||p==='md')?p:'pdf';
+    ['pdf','epub','md'].forEach(function(n){document.getElementById('h-'+n).hidden=n!==f});
+    document.getElementById('b-hoja').textContent=hojas[f];
+    document.getElementById('b-aa').hidden=f!=='epub';
+    document.getElementById('b-zoom').hidden=f!=='pdf';
+    document.getElementById('minis-bloque').hidden=f!=='pdf';
+    document.querySelectorAll('#q-glosas [data-f]').forEach(function(g){g.hidden=g.dataset.f!==f});
+    document.getElementById('indice-lista').innerHTML=indices[f];
+    document.querySelector('#q-glosas .filtros span').textContent={pdf:'Esta hoja · 5',epub:'Este capítulo · 3',md:'Este archivo · 2'}[f];
+    document.getElementById('flot').hidden=!(p==='pdf');
+    document.getElementById('capa-fichar').hidden=p!=='fichar';
+    panel({pasadas:'pasadas',obra:'obra',repaso:'repaso'}[p]||'glosas');
+  }
+  document.querySelectorAll('#g-pantalla button').forEach(function(b){b.onclick=function(){pantalla(b.dataset.p)}});
+  document.querySelectorAll('#pestanas span').forEach(function(s){s.onclick=function(){panel(s.dataset.q)}});
+  document.querySelectorAll('#g-tema button').forEach(function(b){b.onclick=function(){
+    raiz.setAttribute('data-theme',b.dataset.t);
+    document.querySelectorAll('#g-tema button').forEach(function(x){x.setAttribute('aria-pressed',x===b)});}});
+  document.querySelectorAll('#g-ancho button').forEach(function(b){b.onclick=function(){
+    v.classList.toggle('celular',b.dataset.a==='celular');
+    document.querySelectorAll('#g-ancho button').forEach(function(x){x.setAttribute('aria-pressed',x===b)});}});
+  var cel={'c-bib':'biblioteca','c-leer':'pdf','c-glo':'pdf','c-pas':'pasadas','c-rep':'repaso'};
+  Object.keys(cel).forEach(function(id){document.getElementById(id).onclick=function(){
+    pantalla(cel[id]);document.querySelectorAll('.abajo-cel span').forEach(function(s){s.classList.toggle('on',s.id===id)});}});
+  var h=(location.hash||'').slice(1); if(titulos[h]) pantalla(h);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,154 @@
+#!/usr/bin/python3
+"""studio/capturar.py — una captura de Ñawinchay para la documentación, sobre los LIBROS DE MUESTRA (`nawinchay_app/muestra.py`:
+texto propio, nunca libros reales) y una base de lectura de muestra (con glosas de «KOReader» y «Zotero» inventadas), con
+HOME de datos, configuración y caché temporales, sin pantalla, y el esquema de color que se pida.
+
+    /usr/bin/python3 studio/capturar.py docs/figuras/nawinchay-pdf-claro.png --esquema ~/Documents/lliphi/generado/esquema/LliphiClaro.colors --libro pdf --seleccion
+    /usr/bin/python3 studio/capturar.py docs/figuras/nawinchay-epub-oscuro.png --esquema …/LliphiOscuro.colors --libro epub
+    /usr/bin/python3 studio/capturar.py docs/figuras/nawinchay-biblioteca.png --libro ninguno
+    /usr/bin/python3 studio/capturar.py docs/figuras/nawinchay-celular.png --libro pdf --ancho 390 --alto 844
+
+`preparar_muestra(carpeta)` también lo usan las pruebas de la ventana (tests/test_ventana.py).
+"""
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+AQUI = Path(__file__).resolve().parent
+sys.path.insert(0, str(AQUI))
+
+
+def preparar_muestra(carpeta: Path) -> dict:
+    """Los libros de muestra en carpetas con forma de Calibre (`Autora/Título (9001)/`), y en la base de lectura de
+    muestra (LECTURA_DB ya fijada) dos glosas y el progreso de otros lectores. Devuelve las rutas de los libros."""
+    from nawinchay_app import entorno, muestra
+
+    pdf_dir = carpeta / "biblioteca" / "Muestra" / "Capital humano (9001)"
+    epub_dir = carpeta / "biblioteca" / "Autora de Muestra" / "Metodos de muestra (9002)"
+    pdf_dir.mkdir(parents=True, exist_ok=True)
+    epub_dir.mkdir(parents=True, exist_ok=True)
+    pdf = muestra.pdf(pdf_dir / "Capital humano - Muestra.pdf")
+    epub = muestra.epub(epub_dir / "Metodos de muestra - Autora de Muestra.epub")
+    base, _c, bib = entorno.lectura_base()
+    libros = {9001: {"md5": bib.md5_parcial(pdf), "titulo": "Capital humano: muestra de Ñawinchay", "autores": "Muestra"},
+              9002: {"md5": bib.md5_parcial(epub), "titulo": "Métodos de muestra", "autores": "Autora de Muestra"}}
+    koreader = base.Lectura(origen="koreader", libros=libros, alcance=None, anotaciones=[
+        {"origen_id": "k:1", "calibre_id": 9001, "hoja": 4, "pagina": "46", "texto": "el crédito para financiarlo es escaso",
+         "intencion": "", "color": "#ffd400", "nota": "Liga con el racionamiento del crédito.", "creada": "2026-11-12T15:00:00Z"},
+        {"origen_id": "k:2", "calibre_id": 9002, "capitulo": "2. Variables instrumentales",
+         "texto": "Un instrumento sirve cuando mueve la variable de interés", "color": "#5fb236", "creada": "2026-11-09T21:00:00Z"}],
+        progreso=[{"calibre_id": 9001, "hoja": 4, "hojas": 5, "fraccion": 0.8, "estado": "reading", "ultima": "2026-11-18T22:00:00Z"},
+                  {"calibre_id": 9002, "fraccion": 0.55, "estado": "reading", "ultima": "2026-11-17T22:00:00Z"}])
+    zotero = base.Lectura(origen="zotero", alcance=None, anotaciones=[
+        {"origen_id": "z:1", "calibre_id": 9001, "hoja": 5, "pagina": "47", "texto": "ronda el 60 por ciento",
+         "color": "#ff6666", "nota": "Cifra de ejemplo: no citar.", "creada": "2026-11-03T10:00:00Z"}])
+    base.importar([koreader, zotero], aplicar=True)
+    return {"pdf": pdf, "epub": epub}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Captura de Ñawinchay sobre los libros de muestra")
+    parser.add_argument("salida")
+    parser.add_argument("--esquema", help="archivo .colors de KDE (relanza con XDG_CONFIG_HOME temporal)")
+    parser.add_argument("--libro", default="pdf", help="pdf · epub · ninguno (la biblioteca)")
+    parser.add_argument("--seleccion", action="store_true", help="deja un pasaje seleccionado (la barra de anotar a la vista)")
+    parser.add_argument("--ancho", type=int, default=1440)
+    parser.add_argument("--alto", type=int, default=900)
+    args = parser.parse_args()
+
+    if "NAWINCHAY_CAPTURA" not in os.environ:          # primera pasada: entorno temporal (y esquema) y relanzar
+        from nawinchay_app import aplicacion  # noqa: F401  (localiza gui_comun)
+        from gui_comun.galeria.esquema import entorno_con_esquema
+        carpeta = Path(tempfile.mkdtemp(prefix="nawinchay-captura-", dir=os.environ.get("XDG_CACHE_HOME") or None))
+        (carpeta / "config").mkdir(parents=True, exist_ok=True)
+        config_usuario = Path(os.environ.get("XDG_CONFIG_HOME") or Path(os.path.expanduser("~")) / ".config")
+        for nombre in ("kdeglobals", "Kvantum"):
+            origen = config_usuario / nombre
+            if origen.is_dir():
+                shutil.copytree(origen, carpeta / "config" / nombre, dirs_exist_ok=True)
+            elif origen.is_file():
+                shutil.copy2(origen, carpeta / "config" / nombre)
+        if args.esquema:
+            env = entorno_con_esquema(Path(args.esquema).expanduser(), carpeta / "config")
+            tema, kv = Path(args.esquema).stem, carpeta / "config" / "Kvantum"
+            if (kv / tema).is_dir():
+                (kv / "kvantum.kvconfig").write_text(f"[General]\ntheme={tema}\n", encoding="utf-8")
+        else:
+            env = dict(os.environ, XDG_CONFIG_HOME=str(carpeta / "config"))
+        env.update(XDG_CACHE_HOME=str(carpeta / "cache"), XDG_STATE_HOME=str(carpeta / "estado"),
+                   LECTURA_DB=str(carpeta / "lectura" / "lectura.sqlite"), NAWINCHAY_DATOS=str(carpeta / "datos"),
+                   PUERTA_RESPALDOS=str(carpeta / "respaldos"), NAWINCHAY_CAPTURA=str(carpeta),
+                   GUI_COMUN_SIN_NOTIFICACIONES="1", QT_QPA_PLATFORM=os.environ.get("QT_QPA_PLATFORM", "offscreen"))
+        env.setdefault("QT_QPA_PLATFORMTHEME", "kde")
+        (carpeta / "lectura").mkdir(parents=True, exist_ok=True)
+        orden = [sys.executable, str(AQUI / "capturar.py")] + [a for a in sys.argv[1:] if not a.startswith("--esquema") and a != args.esquema]
+        codigo = subprocess.run(orden, env=env).returncode
+        shutil.rmtree(carpeta, ignore_errors=True)
+        return codigo
+
+    from nawinchay_app import aplicacion
+    from gui_comun.nucleo import Aplicacion
+    from gui_comun.qt import QTimer
+
+    app = Aplicacion(aplicacion.APP_ID, aplicacion.NOMBRE, version=aplicacion.APP_VERSION, nombre_ajustes=aplicacion.APP_NAME)
+    libros = preparar_muestra(Path(os.environ["NAWINCHAY_CAPTURA"]))
+    piezas = aplicacion.construir(app)
+    lector, biblioteca = piezas["lector"], piezas["biblioteca"]
+    # lo anotado «aquí» en la muestra: una cita y una duda en el PDF, un concepto en el EPUB (y se vuelca)
+    lector.abrir(str(libros["pdf"]))
+    for hoja, pasaje, intencion, nota in ((3, "el rendimiento llega después del gasto", "cita", "Definición para el marco teórico."),
+                                          (5, "Se invierte mientras el valor presente", "concepto", ""),
+                                          (5, "una cifra de ejemplo", "duda", "¿De qué año es la cifra?")):
+        s = lector._pdf.buscar(hoja, pasaje)
+        lector._sel = dict(s, hoja=hoja)
+        lector.anotarConNota(intencion, nota)
+    lector.volcar(True)
+    lector.irAHoja(3)
+    lector.cerrar()
+    lector.abrir(str(libros["epub"]))
+    lector.irACapitulo(2)
+    i, f = lector._mapa.buscar("relevancia y exclusión")
+    lector.seleccionarFlujo(i, f)
+    lector.anotar("concepto")
+    lector.volcar(True)
+    lector.cerrar()
+    biblioteca.recargar()
+    if args.libro in ("pdf", "epub"):
+        biblioteca.abrirRuta.emit(str(libros[args.libro]))
+        if args.libro == "pdf":
+            lector.irAHoja(3)
+        else:
+            lector.irACapitulo(2)
+    if not app.cargar(aplicacion.QML_DIR / "Main.qml"):
+        return 1
+    raiz = app.motor.rootObjects()[0]
+    raiz.setProperty("width", args.ancho)
+    raiz.setProperty("height", args.alto)
+
+    def listo():
+        if args.seleccion and lector.abierto:
+            if lector.formato == "pdf":
+                s = lector._pdf.buscar(4, "el capital humano no se vende")
+                lector._sel = dict(s, hoja=4)
+                lector.seleccionCambiada.emit()
+            else:
+                i, f = lector._mapa.buscar("Un instrumento sirve")
+                lector.seleccionarFlujo(i, f + 40)
+        if lector.abierto:
+            lector.irA.emit(lector.hoja if lector.formato == "pdf" else lector.capitulo, 0.0)
+        app.capturar(args.salida, espera_ms=1500)
+
+    QTimer.singleShot(600, listo)
+    codigo = app.app.exec()
+    app.cerrar()
+    print("CAPTURA", args.salida)
+    return codigo
+
+
+if __name__ == "__main__":
+    sys.exit(main())

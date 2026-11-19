@@ -1,0 +1,27 @@
+# studio/suite.yml — suite nawinchay: Ñawinchay, el lector del ecosistema (PDF y EPUB) que anota en la base de lectura.
+# Contrato: core/suite.schema.yml (v2); core/suites.py validar lo comprueba y generar escribe los índices y README.
+esquema_version: 2
+id: nawinchay
+objetivo: biblioteca
+resumen: 'El lector del ecosistema (QML + Kirigami sobre gui-comun 4.x): PDF por QtPdf con su página impresa y EPUB sin convertir por un motor de flujo propio; anotar con las cinco intenciones de Yachay; el margen con las glosas de todos los lectores (KOReader, Zotero, Okular, Yachay) y la cinta de la lectura; lo anotado, el progreso y las horas van a la base de lectura de biblioteca-studio como origen nawinchay.'
+estado: activo
+creado: 2026-11-19
+escribe_en:
+- archivos
+simula_por_defecto: false
+comandos:
+- main.py [libro.pdf|libro.epub]   # ejecutable; su intérprete es /usr/bin/python3 (el Qt del sistema, con Kirigami y QtPdf)
+- main.py --smoke
+- ../install.sh
+interfaz: gui
+lee_de:
+- biblioteca-studio
+- gui-comun
+- core
+entorno: sistema
+pruebas: nawinchay/tests/run.sh   # desde ~/Documents; los libros de muestra, la base de lectura, los datos y los respaldos en temporales; la ventana con /usr/bin/python3 sin pantalla
+depende_de:
+- /usr/bin/python3 con PySide6 del sistema (python3-pyside6.qtpdf y compañía) y Kirigami (qml6-module-org-kde-kirigami, qml6-module-qtquick-pdf)
+- gui-comun 4.x (módulo QML GuiComun; QApplication para los diálogos de KDE)
+- biblioteca-studio/lectura_base (base.importar, el único escritor de la base de lectura)
+nota: 'Anotar escribe al instante en el diario del libro (~/.local/share/nawinchay, fuera de los repos); la base de lectura se escribe solo por base.importar de biblioteca-studio, simulado antes y con el respaldo de la puerta (15 s después del último cambio, al cerrar el libro, o con Ctrl+Intro tras confirmar; F5 simula). Nunca escribe en el libro, en Calibre ni en Zotero.'

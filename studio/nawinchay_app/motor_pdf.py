@@ -1,0 +1,124 @@
+"""nawinchay_app/motor_pdf.py — el PDF por QtPdf (el `QPdfDocument` del PySide6 del sistema): número de hojas, su tamaño
+en puntos, la página impresa (`/PageLabels`), el texto de una selección y sus rectángulos, y volver a encontrar un pasaje
+en su hoja (para dibujar lo que llegó de otro lector sin rectángulos).
+
+Los rectángulos salen en la forma de la base de lectura: `[hoja, x, y, ancho, alto]` en fracciones de la hoja, con el
+origen arriba a la izquierda y la hoja 1-based. QML pinta las hojas con `PdfPageImage` sobre el mismo documento; aquí
+solo se calcula. Necesita una QGuiApplication viva (la ventana o el conftest de las pruebas).
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from PySide6.QtCore import QPointF
+from PySide6.QtPdf import QPdfDocument
+
+ESPACIOS = re.compile(r"\s+")
+
+
+class ErrorPdf(RuntimeError):
+    pass
+
+
+def _normalizar_con_mapa(texto: str) -> tuple[str, list[int]]:
+    """El texto con los espacios colapsados (y sin guiones de corte de línea) y, para cada carácter, su índice en el
+    original: así un pasaje copiado de otro lector se encuentra aunque los saltos de línea no coincidan."""
+    salida, mapa = [], []
+    i, n = 0, len(texto)
+    while i < n:
+        ch = texto[i]
+        if ch == "-" and i + 1 < n and texto[i + 1] in "\r\n":          # palabra cortada al final de la línea
+            i += 1
+            while i < n and texto[i].isspace():
+                i += 1
+            continue
+        if ch.isspace():
+            if salida and salida[-1] != " ":
+                salida.append(" ")
+                mapa.append(i)
+            i += 1
+            continue
+        salida.append(ch.lower())
+        mapa.append(i)
+        i += 1
+    return "".join(salida), mapa
+
+
+class Pdf:
+    """Un PDF abierto con QtPdf."""
+
+    def __init__(self, ruta: str | Path):
+        self.ruta = Path(ruta)
+        self.doc = QPdfDocument()
+        error = self.doc.load(str(self.ruta))
+        if error != QPdfDocument.Error.None_ or self.doc.pageCount() <= 0:
+            raise ErrorPdf(f"no se pudo abrir el PDF ({getattr(error, 'name', error)}): {self.ruta.name}")
+        self._textos: dict[int, str] = {}
+
+    # ------------------------------------------------------------------------------------------- lo que se sabe del PDF
+    @property
+    def hojas(self) -> int:
+        return self.doc.pageCount()
+
+    def tamano(self, hoja: int) -> tuple[float, float]:
+        s = self.doc.pagePointSize(hoja - 1)
+        return float(s.width()), float(s.height())
+
+    def etiqueta(self, hoja: int) -> str:
+        """La página impresa de una hoja (`/PageLabels`); sin etiquetas, el número de la hoja."""
+        try:
+            e = self.doc.pageLabel(hoja - 1)
+        except (AttributeError, RuntimeError):
+            e = ""
+        return e or str(hoja)
+
+    def tiene_etiquetas(self) -> bool:
+        return any(self.etiqueta(h) != str(h) for h in range(1, min(self.hojas, 40) + 1))
+
+    def titulo(self) -> str:
+        try:
+            return str(self.doc.metaData(QPdfDocument.MetaDataField.Title) or "")
+        except (AttributeError, RuntimeError):
+            return ""
+
+    def texto(self, hoja: int) -> str:
+        if hoja not in self._textos:
+            self._textos[hoja] = self.doc.getAllText(hoja - 1).text()
+        return self._textos[hoja]
+
+    # ------------------------------------------------------------------------------------------------- las selecciones
+    def _rects(self, hoja: int, seleccion) -> list[list[float]]:
+        ancho, alto = self.tamano(hoja)
+        salida = []
+        for poligono in seleccion.bounds():
+            r = poligono.boundingRect()
+            if r.width() <= 0 or r.height() <= 0:
+                continue
+            salida.append([hoja, round(r.x() / ancho, 5), round(r.y() / alto, 5), round(r.width() / ancho, 5), round(r.height() / alto, 5)])
+        return salida
+
+    def seleccion(self, hoja: int, x0: float, y0: float, x1: float, y1: float) -> dict:
+        """El texto y los rectángulos entre dos puntos de una hoja (en puntos, origen arriba a la izquierda)."""
+        s = self.doc.getSelection(hoja - 1, QPointF(x0, y0), QPointF(x1, y1))
+        if not s.isValid() or not s.text().strip():
+            return {"texto": "", "rects": [], "inicio": -1, "fin": -1}
+        return {"texto": s.text(), "rects": self._rects(hoja, s), "inicio": s.startIndex(), "fin": s.endIndex()}
+
+    def seleccion_por_indice(self, hoja: int, inicio: int, largo: int) -> dict:
+        s = self.doc.getSelectionAtIndex(hoja - 1, inicio, largo)
+        return {"texto": s.text(), "rects": self._rects(hoja, s), "inicio": inicio, "fin": inicio + largo}
+
+    def buscar(self, hoja: int, pasaje: str) -> dict | None:
+        """Vuelve a encontrar un pasaje en su hoja (o None): con los espacios colapsados, sin distinguir mayúsculas."""
+        aguja, _ = _normalizar_con_mapa(pasaje.strip())
+        if len(aguja) < 3:
+            return None
+        texto = self.texto(hoja)
+        normal, mapa = _normalizar_con_mapa(texto)
+        i = normal.find(aguja)
+        if i < 0:
+            return None
+        inicio, fin = mapa[i], mapa[i + len(aguja) - 1] + 1
+        return self.seleccion_por_indice(hoja, inicio, fin - inicio)

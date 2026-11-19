@@ -1,0 +1,96 @@
+// LectorFlujo.qml — el EPUB que vuelve a fluir: un capítulo a la vez en un TextEdit de solo lectura, con la letra y el
+// ancho de columna que elija quien lee. Las glosas las pinta Python sobre el mismo QTextDocument (`pintarFlujo`), sin
+// recargar el texto; la selección (dos posiciones del documento) va a Python, que la vuelve xpointers y una cita.
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls as QQC2
+import org.kde.kirigami as Kirigami
+
+Flickable {
+    id: raiz
+    readonly property var lector: studio.lector
+    readonly property real margen: Kirigami.Units.gridUnit * 2
+    clip: true
+    contentWidth: width
+    contentHeight: columna.height + margen * 2
+    boundsBehavior: Flickable.StopAtBounds
+    QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
+
+    function pintar() { lector.pintarFlujo(texto.textDocument) }
+    property bool ubicada: false
+    onContentYChanged: if (ubicada) vigia.restart()
+    Component.onCompleted: Qt.callLater(() => { raiz.ubicada = true })
+    Timer {
+        id: vigia
+        interval: 400
+        onTriggered: lector.fijarFraccionCapitulo(raiz.contentY / Math.max(1, raiz.contentHeight - raiz.height))
+    }
+    Connections {
+        target: lector
+        function onRevisionChanged() { Qt.callLater(raiz.pintar) }
+        function onIrA(n, f) {
+            if (lector.formato !== "epub") return
+            Qt.callLater(() => { raiz.contentY = Math.max(0, f * texto.height - raiz.height / 3) })
+        }
+    }
+    FontMetrics { id: medidas; font: texto.font }
+
+    ColumnLayout {
+        id: columna
+        x: Math.max(raiz.margen, (raiz.width - width) / 2)
+        y: raiz.margen
+        width: Math.min(raiz.width - raiz.margen * 2, medidas.averageCharacterWidth * lector.columna * 1.9)
+        spacing: Kirigami.Units.largeSpacing
+
+        QQC2.Label {
+            text: lector.tituloCapitulo
+            opacity: 0.7
+            Layout.fillWidth: true
+            elide: Text.ElideRight
+        }
+        TextEdit {
+            id: texto
+            Layout.fillWidth: true
+            readOnly: true
+            selectByMouse: true
+            persistentSelection: true
+            textFormat: TextEdit.RichText
+            wrapMode: TextEdit.Wrap
+            text: lector.htmlCapitulo
+            color: Kirigami.Theme.textColor
+            selectionColor: Kirigami.Theme.highlightColor
+            selectedTextColor: Kirigami.Theme.highlightedTextColor
+            font.pointSize: lector.tamanoLetra
+            onTextChanged: Qt.callLater(raiz.pintar)
+            onSelectedTextChanged: elegido.restart()
+            Accessible.name: "Texto del capítulo " + lector.tituloCapitulo
+            Timer {
+                id: elegido
+                interval: 350
+                onTriggered: {
+                    if (texto.selectedText.length > 0) lector.seleccionarFlujo(texto.selectionStart, texto.selectionEnd)
+                    else lector.limpiarSeleccion()
+                }
+            }
+            Connections {
+                target: lector
+                function onSeleccionCambiada() { if (!lector.haySeleccion && texto.selectedText.length > 0) texto.deselect() }
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.topMargin: Kirigami.Units.gridUnit
+            QQC2.Button {
+                text: "‹ Capítulo anterior"
+                visible: lector.capitulo > 1
+                onClicked: lector.paso(-1)
+            }
+            Item { Layout.fillWidth: true }
+            QQC2.Button {
+                text: "Capítulo siguiente ›"
+                visible: lector.capitulo < lector.capitulos
+                onClicked: lector.paso(1)
+            }
+        }
+    }
+}

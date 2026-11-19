@@ -1,0 +1,263 @@
+"""nawinchay_app/anotaciones.py — lo que se anota en Ñawinchay y cómo llega a la base de lectura de biblioteca-studio.
+
+La base de lectura es la fuente única de verdad de subrayados, notas, progreso y horas: Ñawinchay es un origen más
+(`nawinchay`), como KOReader, Zotero, Okular y Yachay, y escribe en ella solo por `base.importar` (biblioteca-studio
+sigue siendo el único que escribe la base, con su respaldo verificado antes de aplicar). Lo que se muestra al leer sale
+de la base: lo de todos los orígenes, cada uno con su marca.
+
+El **diario** de cada libro (`<datos>/diario/<clave>.json`) es a Ñawinchay lo que el sidecar `.sdr` es a KOReader: guarda
+lo propio con su posición exacta (rectángulos en el PDF; capítulo, xpointers y el pasaje con su contexto en el EPUB) y
+lo que todavía no se volcó. Se escribe al instante (archivo temporal y reemplazo); el volcado a la base va en lote, al
+cerrar el libro, unos segundos después del último cambio o a pedido, y **simula por omisión** (`aplicar=False`: la base
+se concilia en una copia en memoria y se devuelve el plan). El alcance del volcado es el libro entero: lo que se quitó
+aquí queda «ausente» en la base, y solo se borra si ya no vive en ningún otro lector (la regla de §9.6).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import secrets
+import time
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+
+from nawinchay_app import entorno
+
+ORIGEN = "nawinchay"
+# las cinco intenciones de Yachay (yachay/lector.py) y su color en la base: los de las anotaciones de Zotero, para que la
+# vuelta a Zotero, KOReader y Okular las muestre igual (son datos de la anotación, no estilo de la ventana)
+INTENCIONES = (
+    ("cita", "Cita", "#2ea8e5"),
+    ("parafrasis", "Paráfrasis", "#5fb236"),
+    ("dato", "Dato", "#ffd400"),
+    ("concepto", "Concepto", "#a28ae5"),
+    ("duda", "Duda", "#ff6666"),
+)
+COLOR = {k: c for k, _t, c in INTENCIONES}
+NOMBRE_INTENCION = {k: t for k, t, _c in INTENCIONES}
+NOMBRES_ORIGEN = {"koreader": "KOReader", "zotero": "Zotero", "okular": "Okular", "yachay": "Yachay", ORIGEN: "aquí"}
+PAUSA_SESION = 600          # como la base con KOReader: más de 10 min sin pasar de hoja cierra la sesión
+
+
+def ahora() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+# ------------------------------------------------------------------------------------------------------------- el libro
+@dataclass
+class Libro:
+    ruta: Path
+    formato: str                 # pdf · epub
+    calibre_id: int | None
+    md5: str
+    titulo: str = ""
+    autores: str = ""
+
+    @property
+    def clave(self) -> str:
+        return f"c{int(self.calibre_id)}" if self.calibre_id is not None else f"m{self.md5}"
+
+
+def identificar(ruta: str | Path, titulo: str = "", autores: str = "") -> Libro:
+    """El libro de un archivo, con la regla de la base: el `(<id>)` de la carpeta de Calibre o el MD5 parcial de KOReader
+    (y, si la base ya conoce ese MD5, su `calibre_id`)."""
+    ruta = Path(ruta)
+    formato = ruta.suffix.lower().lstrip(".")
+    _base, _consulta, bib = entorno.lectura_base()
+    calibre_id = bib.id_de_ruta(str(ruta))
+    md5 = bib.md5_parcial(ruta)
+    datos = _libro_en_base(calibre_id, md5)
+    if datos:
+        calibre_id = calibre_id if calibre_id is not None else datos["calibre_id"]
+        titulo = datos["titulo"] or titulo
+        autores = datos["autores"] or autores
+    return Libro(ruta, formato, calibre_id, md5, titulo or ruta.stem, autores)
+
+
+def _libro_en_base(calibre_id, md5) -> dict | None:
+    base, _c, _b = entorno.lectura_base()
+    with base.lector() as c:
+        if c is None:
+            return None
+        if calibre_id is not None:
+            f = c.execute("SELECT * FROM libros WHERE calibre_id = ?", (int(calibre_id),)).fetchone()
+        else:
+            f = c.execute("SELECT * FROM libros WHERE md5 = ? AND md5 != ''", (md5,)).fetchone()
+        return dict(f) if f else None
+
+
+# ------------------------------------------------------------------------------------------------------------ el diario
+@dataclass
+class Diario:
+    """Lo propio de un libro: anotaciones con su posición, progreso y sesiones; y si falta volcarlo a la base."""
+    libro: Libro
+    anotaciones: list[dict] = field(default_factory=list)
+    progreso: dict = field(default_factory=dict)
+    sesiones: list[dict] = field(default_factory=list)
+    volcado: str = ""
+    pendiente: bool = False
+
+    @staticmethod
+    def ruta_de(libro: Libro) -> Path:
+        return entorno.datos_dir() / "diario" / f"{libro.clave}.json"
+
+    @classmethod
+    def abrir(cls, libro: Libro) -> "Diario":
+        ruta = cls.ruta_de(libro)
+        if not ruta.is_file():
+            return cls(libro)
+        d = json.loads(ruta.read_text(encoding="utf-8"))
+        return cls(libro, d.get("anotaciones", []), d.get("progreso", {}), d.get("sesiones", []), d.get("volcado", ""), d.get("pendiente", False))
+
+    def guardar(self) -> Path:
+        ruta = self.ruta_de(self.libro)
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        datos = {"libro": {"ruta": str(self.libro.ruta), "formato": self.libro.formato, "calibre_id": self.libro.calibre_id,
+                           "md5": self.libro.md5, "titulo": self.libro.titulo},
+                 "anotaciones": self.anotaciones, "progreso": self.progreso, "sesiones": self.sesiones,
+                 "volcado": self.volcado, "pendiente": self.pendiente}
+        tmp = ruta.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(datos, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(tmp, ruta)
+        return ruta
+
+    # -------------------------------------------------------------------------------------------------------- anotar
+    def anotar(self, *, texto: str, intencion: str = "cita", nota: str = "", hoja: int | None = None, pagina: str = "",
+               capitulo: str = "", rects: list | None = None, posicion: dict | None = None) -> dict:
+        if intencion not in COLOR:
+            raise ValueError(f"intención desconocida: {intencion}")
+        if not texto.strip():
+            raise ValueError("no hay texto seleccionado")
+        momento = ahora()
+        a = {"id": f"nw-{secrets.token_hex(6)}", "texto": " ".join(texto.split()), "intencion": intencion, "color": COLOR[intencion],
+             "nota": nota.strip(), "hoja": hoja, "pagina": pagina, "capitulo": capitulo, "rects": rects or [],
+             "posicion": posicion or {}, "tipo": "resaltado", "creada": momento, "modificada": momento}
+        self.anotaciones.append(a)
+        self.pendiente = True
+        self.guardar()
+        return a
+
+    def buscar(self, id_: str) -> dict | None:
+        return next((a for a in self.anotaciones if a["id"] == id_), None)
+
+    def cambiar(self, id_: str, *, intencion: str | None = None, nota: str | None = None) -> dict:
+        a = self.buscar(id_)
+        if a is None:
+            raise KeyError(id_)
+        if intencion is not None:
+            if intencion not in COLOR:
+                raise ValueError(f"intención desconocida: {intencion}")
+            a["intencion"], a["color"] = intencion, COLOR[intencion]
+        if nota is not None:
+            a["nota"] = nota.strip()
+        a["modificada"] = ahora()
+        self.pendiente = True
+        self.guardar()
+        return a
+
+    def quitar(self, id_: str) -> bool:
+        antes = len(self.anotaciones)
+        self.anotaciones = [a for a in self.anotaciones if a["id"] != id_]
+        if len(self.anotaciones) != antes:
+            self.pendiente = True
+            self.guardar()
+            return True
+        return False
+
+    # ------------------------------------------------------------------------------------------- progreso y sesiones
+    def avanzar(self, *, hoja: int | None, hojas: int | None, fraccion: float, momento: float | None = None) -> None:
+        """Dónde quedó y cuánto tiempo se leyó: una sesión sigue mientras no pasen más de 10 min sin moverse."""
+        t = int(momento if momento is not None else time.time())
+        s = self.sesiones[-1] if self.sesiones else None
+        if s is None or t - s["fin"] > PAUSA_SESION:
+            s = {"origen_id": f"nw-s{t}", "inicio": t, "fin": t, "segundos": 0, "paginas": 0, "desde": hoja, "hasta": hoja, "_hojas": []}
+            self.sesiones.append(s)
+        s["segundos"] += max(0, t - s["fin"])
+        s["fin"] = t
+        if hoja is not None:
+            vistas = set(s.get("_hojas", []))
+            vistas.add(int(hoja))
+            s["_hojas"] = sorted(vistas)
+            s["paginas"] = len(vistas)
+            s["hasta"] = hoja
+        primera = self.progreso.get("primera") or ahora()
+        segundos = sum(x["segundos"] for x in self.sesiones)
+        self.progreso = {"hoja": hoja, "hojas": hojas, "fraccion": round(float(fraccion), 4), "estado": "leyendo",
+                         "segundos": segundos, "primera": primera, "ultima": ahora()}
+        self.pendiente = True
+
+    # ---------------------------------------------------------------------------------------------------- a la base
+    def lectura(self):
+        """Lo del diario en la forma de la base (`lectura_base.lib.base.Lectura`), con el libro entero como alcance."""
+        base, _c, _b = entorno.lectura_base()
+        lb = self.libro
+        anotaciones = [{"origen_id": a["id"], "calibre_id": lb.calibre_id, "md5": lb.md5, "hoja": a.get("hoja"),
+                        "pagina": a.get("pagina") or "", "capitulo": a.get("capitulo") or "", "texto": a["texto"],
+                        "rects": a.get("rects") or [], "color": a.get("color") or "", "tipo": a.get("tipo") or "resaltado",
+                        "intencion": a.get("intencion") or "", "nota": a.get("nota") or "", "creada": a["creada"],
+                        "modificada": a["modificada"]} for a in self.anotaciones]
+        sesiones = [{"origen_id": s["origen_id"], "calibre_id": lb.calibre_id, "md5": lb.md5, "inicio": s["inicio"], "fin": s["fin"],
+                     "segundos": s["segundos"], "paginas": s.get("paginas", 0), "desde": s.get("desde"), "hasta": s.get("hasta")}
+                    for s in self.sesiones if s["segundos"] > 0]
+        progreso = [dict(self.progreso, calibre_id=lb.calibre_id, md5=lb.md5)] if self.progreso else []
+        libros = {int(lb.calibre_id): {"md5": lb.md5, "titulo": lb.titulo, "autores": lb.autores}} if lb.calibre_id is not None else {}
+        return base.Lectura(origen=ORIGEN, anotaciones=anotaciones, sesiones=sesiones, progreso=progreso, libros=libros,
+                            alcance={base.clave_libro(lb.calibre_id, lb.md5)})
+
+    def volcar(self, aplicar: bool = False) -> dict:
+        """Concilia el diario con la base. Sin `aplicar`, sobre una copia en memoria: devuelve el plan y no escribe nada."""
+        base, _c, _b = entorno.lectura_base()
+        plan = base.importar([self.lectura()], aplicar=aplicar)[0]
+        resumen = plan.resumen()
+        if aplicar:
+            self.volcado = ahora()
+            self.pendiente = False
+            self.guardar()
+        return resumen
+
+
+# ------------------------------------------------------------------------------------------------- lo que se muestra
+def glosas(diario: Diario) -> list[dict]:
+    """Las anotaciones del libro de todos los orígenes (de la base, solo lectura) más lo propio aún sin volcar. Cada una:
+    {clave, propia, uid, id, texto, nota, intencion, color, hoja, pagina, capitulo, rects, posicion, vive_en, origen, pendiente}."""
+    base, _c, _b = entorno.lectura_base()
+    lb = diario.libro
+    propias = {a["id"]: a for a in diario.anotaciones}
+    salida, vistas = [], set()
+    with base.lector() as c:
+        filas = []
+        if c is not None:
+            if lb.calibre_id is not None:
+                filas = c.execute("SELECT * FROM anotaciones WHERE calibre_id = ? AND borrada IS NULL", (int(lb.calibre_id),)).fetchall()
+            else:
+                filas = c.execute("SELECT * FROM anotaciones WHERE calibre_id IS NULL AND md5 = ? AND borrada IS NULL", (lb.md5,)).fetchall()
+        for f in filas:
+            d = base.anotacion_publica(c, f)
+            vivas = [o for o in d["origenes"] if not o["ausente"]]
+            mia = next((o["origen_id"] for o in d["origenes"] if o["origen"] == ORIGEN), None)
+            if mia is not None and mia not in propias:
+                continue                     # la quité aquí y el volcado aún no llegó: no se muestra
+            propia = propias.get(mia) if mia else None
+            if mia:
+                vistas.add(mia)
+            # lo propio cambiado aquí y aún sin volcar manda sobre lo que la base sabe; si no, manda la base (una nota
+            # corregida en Yachay llega por la base)
+            fuente = propia if (propia and diario.pendiente) else d
+            salida.append({"clave": d["uid"], "uid": d["uid"], "id": mia or "", "propia": propia is not None,
+                           "texto": d["texto"], "nota": fuente.get("nota") or "",
+                           "intencion": fuente.get("intencion") or "", "color": fuente.get("color") or "", "hoja": d.get("hoja"),
+                           "pagina": d.get("pagina") or "", "capitulo": d.get("capitulo") or "", "rects": d["rects"],
+                           "posicion": (propia or {}).get("posicion") or {}, "vive_en": [o["origen"] for o in vivas],
+                           "origen": (vivas[0]["origen"] if vivas else ""), "creada": d.get("creada") or "",
+                           "pendiente": bool(propia and diario.pendiente)})
+    for a in diario.anotaciones:
+        if a["id"] in vistas:
+            continue
+        salida.append({"clave": a["id"], "uid": "", "id": a["id"], "propia": True, "texto": a["texto"], "nota": a["nota"],
+                       "intencion": a["intencion"], "color": a["color"], "hoja": a.get("hoja"), "pagina": a.get("pagina") or "",
+                       "capitulo": a.get("capitulo") or "", "rects": a.get("rects") or [], "posicion": a.get("posicion") or {},
+                       "vive_en": [ORIGEN], "origen": ORIGEN, "creada": a["creada"], "pendiente": True})
+    salida.sort(key=lambda g: (g["hoja"] if g["hoja"] is not None else 10 ** 6, (g["rects"][0][2] if g["rects"] else 0), g["creada"]))
+    return salida

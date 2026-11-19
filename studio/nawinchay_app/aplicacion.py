@@ -1,0 +1,240 @@
+"""nawinchay_app/aplicacion.py — arma Ñawinchay: la aplicación (gui_comun.nucleo), los controladores (biblioteca y lector),
+el registro de acciones (menú, barra, paleta y atajos: la barra de menú es la única que los registra) y carga
+`qml/Main.qml` sobre `GuiComun.VentanaBase`.
+
+Dos vistas en la misma ventana: **Biblioteca** (lo que se está leyendo en cualquier lector, según la base de lectura, y
+lo abierto aquí) y **Lectura** (el índice, la hoja o el capítulo, las glosas al margen y la cinta de la lectura). Toda
+operación existe una sola vez, aquí, en `Acciones`. Anotar escribe en el diario del libro; F5 simula el volcado a la
+base de lectura y Ctrl+Intro lo aplica tras confirmar (además corre solo, simulado antes, 15 s después del último
+cambio y al cerrar el libro; se apaga en Ajustes). Python no construye interfaz; QML no escribe nada por su cuenta.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from gui_comun.acciones import Acciones, StandardKey
+from gui_comun.consola import Consola
+from gui_comun.nucleo import Aplicacion
+from gui_comun.qt import Property, QObject, Signal, Slot
+from gui_comun.tareas import Tareas
+
+from nawinchay_app.anotaciones import INTENCIONES
+from nawinchay_app.controladores.biblioteca import Biblioteca
+from nawinchay_app.controladores.lector import Lector
+
+APP_DIR = Path(__file__).resolve().parent
+QML_DIR = APP_DIR / "qml"
+RECURSOS_DIR = APP_DIR / "recursos"
+APP_ID = "nawinchay"
+NOMBRE = "Ñawinchay"
+APP_VERSION = "0.1.0"
+ORG_NAME = "EdisonAchalma"
+APP_NAME = "Nawinchay"
+DESCRIPCION = ("El lector del ecosistema: PDF y EPUB con las anotaciones de todos los lectores (KOReader, Zotero, Okular, "
+               "Yachay y lo anotado aquí) en un solo margen. Lo que se anota va a la base de lectura de Biblioteca Studio, "
+               "la fuente única de subrayados, notas, progreso y horas, y desde ella vuelve a los demás lectores.")
+ACENTO = "teal"                            # el icono del lanzador: la única marca del studio
+VISTAS = (("biblioteca", "Biblioteca", "bookcase"), ("lectura", "Lectura", "document-preview"))
+
+
+def datos_lanzador() -> dict:
+    return dict(app_id=APP_ID, nombre=NOMBRE, comentario="Leer PDF y EPUB y anotar en la base de lectura del ecosistema",
+                orden=["/usr/bin/python3", str(APP_DIR.parent / "main.py")],
+                logo_svg=(RECURSOS_DIR / "marca.svg").read_text(encoding="utf-8"), acento=ACENTO,
+                categorias="Office;Viewer;Education;", palabras="leer;pdf;epub;subrayar;anotar;fichas;lectura;",
+                archivos=True, mimetypes="application/pdf;application/epub+zip;")
+
+
+class Espacio(QObject):
+    """La vista visible (Biblioteca o Lectura), el resumen de la barra de estado y los avisos hacia la ventana."""
+
+    vistaCambiada = Signal()
+    resumenCambiado = Signal()
+    aviso = Signal(str, str)
+    pedir = Signal(str, "QVariantMap")
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._vista = "biblioteca"
+        self._resumen = ""
+
+    @Property(str, notify=vistaCambiada)
+    def vista(self):
+        return self._vista
+
+    @Property(int, notify=vistaCambiada)
+    def indiceVista(self):
+        return [n for n, *_r in VISTAS].index(self._vista)
+
+    @Property("QVariantList", constant=True)
+    def vistas(self):
+        return [{"nombre": n, "texto": t, "icono": i} for n, t, i in VISTAS]
+
+    @Slot(str)
+    def fijarVista(self, nombre: str) -> None:
+        if nombre != self._vista and nombre in [n for n, *_r in VISTAS]:
+            self._vista = nombre
+            self.vistaCambiada.emit()
+
+    @Slot(int)
+    def fijarVistaPorIndice(self, i: int) -> None:
+        if 0 <= i < len(VISTAS):
+            self.fijarVista(VISTAS[i][0])
+
+    @Property(str, notify=resumenCambiado)
+    def resumen(self):
+        return self._resumen
+
+    def fijarResumen(self, texto: str) -> None:
+        if texto != self._resumen:
+            self._resumen = texto
+            self.resumenCambiado.emit()
+
+
+def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
+    """Crea controladores y acciones y los expone al QML. Devuelve lo creado (para las pruebas y las capturas)."""
+    consola = Consola()
+    tareas = Tareas(consola)
+    espacio = Espacio()
+    biblioteca = Biblioteca()
+    lector = Lector()
+    acciones = Acciones()
+    acciones.estandar(NOMBRE, paneles=False)
+    pedir = lambda que, **datos: (lambda *_: espacio.pedir.emit(que, datos))       # noqa: E731
+
+    def abrir(ruta: str) -> None:
+        if lector.abrir(ruta):
+            espacio.fijarVista("lectura")
+            biblioteca.recargar()
+
+    biblioteca.abrirRuta.connect(abrir)
+
+    # --- Archivo
+    acciones.registrar("archivo.abrir", "&Abrir…", "document-open", StandardKey.Open, "Archivo", al_disparar=pedir("abrir"),
+                       descripcion="Un PDF o un EPUB, con el diálogo de archivos del escritorio")
+    acciones.registrar("archivo.cerrar", "&Cerrar el libro", "document-close", StandardKey.Close, "Archivo", habilitada=False,
+                       al_disparar=lambda *_: (lector.cerrar(), espacio.fijarVista("biblioteca"), biblioteca.recargar()),
+                       descripcion="Guarda dónde quedó y vuelca lo pendiente a la base de lectura")
+    acciones.registrar("archivo.okular", "Abrir en &Okular", "okular", None, "Archivo", habilitada=False,
+                       al_disparar=lambda *_: _abrir_con("okular", lector.ruta),
+                       descripcion="Formularios, firmas digitales y sellos siguen en Okular; sus anotaciones vuelven a la base")
+    acciones.registrar("archivo.carpeta", "Mostrar en &Dolphin", "system-file-manager", None, "Archivo", habilitada=False,
+                       al_disparar=lambda *_: _abrir_con("dolphin", "--select", lector.ruta))
+    # --- Ver
+    for i, (nombre, texto, icono) in enumerate(VISTAS, start=1):
+        acciones.registrar(f"ver.{nombre}", f"&{i} {texto}", icono, f"Ctrl+{i}", "Ver", marcable=True,
+                           al_disparar=lambda *_, n=nombre: espacio.fijarVista(n))
+    acciones.registrar("ver.solo_hoja", "Glosas de esta &hoja", "view-filter", "Ctrl+Shift+H", "Ver", marcable=True,
+                       al_disparar=lambda *_: lector.fijarSoloHoja(not lector.soloHoja),
+                       descripcion="El margen muestra solo las glosas de la hoja (o el capítulo) que se está leyendo")
+    acciones.registrar("ver.letra_mas", "Letra más &grande", "zoom-in", StandardKey.ZoomIn, "Ver",
+                       al_disparar=lambda *_: (lector.fijarTamanoLetra(lector.tamanoLetra + 1), espacio.pedir.emit("zoom", {"paso": 1})))
+    acciones.registrar("ver.letra_menos", "Letra más &pequeña", "zoom-out", StandardKey.ZoomOut, "Ver",
+                       al_disparar=lambda *_: (lector.fijarTamanoLetra(lector.tamanoLetra - 1), espacio.pedir.emit("zoom", {"paso": -1})))
+    # --- Ir
+    acciones.registrar("ir.siguiente", "&Siguiente hoja o capítulo", "go-next", "Ctrl+PgDown", "Ir", habilitada=False,
+                       al_disparar=lambda *_: lector.paso(1))
+    acciones.registrar("ir.anterior", "&Anterior hoja o capítulo", "go-previous", "Ctrl+PgUp", "Ir", habilitada=False,
+                       al_disparar=lambda *_: lector.paso(-1))
+    acciones.registrar("ir.hoja", "&Ir a la hoja o al capítulo…", "go-jump", "Ctrl+G", "Ir", habilitada=False,
+                       al_disparar=pedir("ir"))
+    # --- Anotar
+    for i, (clave, texto, _color) in enumerate(INTENCIONES, start=1):
+        acciones.registrar(f"anotar.{clave}", f"Anotar como &{texto.lower()}", "draw-highlight", f"Alt+{i}", "Anotar", habilitada=False,
+                           al_disparar=lambda *_, c=clave: lector.anotar(c),
+                           descripcion=f"La selección, como {texto.lower()}; queda en el diario del libro y va a la base de lectura")
+    acciones.registrar("anotar.nota", "Anotar con &nota…", "document-edit", "Ctrl+Alt+N", "Anotar", habilitada=False,
+                       al_disparar=pedir("nota"), descripcion="La selección con una nota propia (la intención se elige en el diálogo)")
+    acciones.registrar("anotar.copiar", "&Copiar el pasaje con su página", "edit-copy", "Ctrl+Shift+C", "Anotar", habilitada=False,
+                       al_disparar=pedir("copiar"))
+    # --- Lectura (la base)
+    acciones.registrar("base.simular", "&Simular el volcado", "system-run", StandardKey.Refresh, "Lectura", habilitada=False,
+                       al_disparar=lambda *_: lector.simularVolcado(),
+                       descripcion="Qué se escribiría en la base de lectura (en una copia en memoria: no escribe nada)")
+    acciones.registrar("base.volcar", "&Volcar a la base de lectura…", "document-save", "Ctrl+Return", "Lectura", habilitada=False,
+                       al_disparar=lambda *_: lector.volcar(False), operacion="escritura", confirmar=True,
+                       consecuencias=lector.consecuencias_volcado,
+                       descripcion="Escribe lo anotado aquí en la base de lectura, tras el respaldo verificado de la puerta")
+    acciones.registrar("base.releer", "&Releer la base", "view-refresh", "F6", "Lectura", habilitada=False, al_disparar=lambda *_: lector.releerBase(),
+                       descripcion="Vuelve a leer las glosas y el progreso de todos los lectores")
+    acciones.registrar("base.auto", "Volcar &solo (15 s después de anotar)", "chronometer", None, "Lectura", marcable=True,
+                       marcada=lector.volcarSolo, al_disparar=lambda *_: lector.fijarVolcarSolo(not lector.volcarSolo))
+
+    acciones.definir_menus([
+        ("&Archivo", ["archivo.abrir", "archivo.cerrar", "|", "archivo.okular", "archivo.carpeta", "|", "app.salir"]),
+        ("&Ver", [f"ver.{n}" for n, *_r in VISTAS] + ["|", "ver.solo_hoja", "|", "ver.letra_mas", "ver.letra_menos", "|", "ventana.pantalla_completa"]),
+        ("&Ir", ["ir.siguiente", "ir.anterior", "ir.hoja"]),
+        ("A&notar", [f"anotar.{c}" for c, *_r in INTENCIONES] + ["|", "anotar.nota", "anotar.copiar"]),
+        ("&Lectura", ["base.simular", "base.volcar", "base.releer", "|", "base.auto"]),
+        ("&Herramientas", ["ventana.paleta"]),
+        ("A&justes", ["app.ajustes"]),
+        ("Ay&uda", ["app.acerca"]),
+    ])
+    acciones.definir_barra(["archivo.abrir", "|", "base.simular", "base.volcar"])
+
+    def entradas_paleta(texto: str) -> list[dict]:
+        salida = [{"nombre": f"rec.{i}", "texto": f"Abrir: {r['titulo']}", "grupo": "Recientes", "icono": "document-open-recent",
+                   "ejecutar": lambda r=r: abrir(r["ruta"])} for i, r in enumerate(biblioteca.recientes) if r.get("existe")]
+        salida += [{"nombre": f"cap.{e['capitulo']}.{i}", "texto": f"Ir a: {e['titulo']}", "grupo": "Índice", "icono": "go-jump",
+                    "ejecutar": lambda n=e["capitulo"]: lector.irACapitulo(n)} for i, e in enumerate(lector.indice[:400])]
+        return salida
+    acciones.anadir_fuente(entradas_paleta)
+
+    def disponibilidad():
+        abierto = lector.abierto
+        for nombre in ("archivo.cerrar", "archivo.carpeta", "ir.siguiente", "ir.anterior", "ir.hoja", "base.simular", "base.releer"):
+            acciones.habilitar(nombre, abierto)
+        acciones.habilitar("archivo.okular", abierto and lector.formato == "pdf")
+        acciones.habilitar("base.volcar", abierto and lector.pendiente)
+        for c, *_r in INTENCIONES:
+            acciones.habilitar(f"anotar.{c}", lector.haySeleccion)
+        acciones.habilitar("anotar.nota", lector.haySeleccion)
+        acciones.habilitar("anotar.copiar", lector.haySeleccion)
+        acciones.marcar("ver.solo_hoja", lector.soloHoja)
+        acciones.marcar("base.auto", lector.volcarSolo)
+        for n, *_r in VISTAS:
+            acciones.marcar(f"ver.{n}", n == espacio.vista)
+
+    def resumen():
+        if lector.abierto:
+            espacio.fijarResumen(" · ".join(x for x in (lector.titulo, lector.lugar, lector.estadoBase) if x))
+        else:
+            espacio.fijarResumen(biblioteca.resumen)
+
+    for senal in (lector.cambiado, lector.seleccionCambiada, lector.glosasCambiadas, lector.baseCambiada, lector.ajustesCambiados, espacio.vistaCambiada):
+        senal.connect(disponibilidad)
+    for senal in (lector.cambiado, lector.posicionCambiada, lector.baseCambiada, biblioteca.cambiado):
+        senal.connect(resumen)
+    lector.aviso.connect(espacio.aviso)
+    biblioteca.aviso.connect(espacio.aviso)
+    biblioteca.recargar()
+    disponibilidad()
+    resumen()
+
+    piezas = dict(consola=consola, tareas=tareas, espacio=espacio, biblioteca=biblioteca, lector=lector, acciones=acciones)
+    for nombre, objeto in piezas.items():
+        app.exponer(nombre, objeto)
+    app.exponer("descripcionStudio", DESCRIPCION)
+    app.app.aboutToQuit.connect(lector.cerrar)               # lo pendiente se vuelca al salir
+    app._piezas = piezas
+    if libro_inicial:
+        abrir(libro_inicial)
+    return piezas
+
+
+def _abrir_con(programa: str, *args: str) -> None:
+    from gui_comun.qt import QProcess
+
+    QProcess.startDetached(programa, [a for a in args if a])
+
+
+def main(argv: list[str]) -> int:
+    from gui_comun import lanzador
+    atendido = lanzador.desde_main(argv, **datos_lanzador())         # --instalar-lanzador / --quitar-lanzador
+    if atendido is not None:
+        return atendido
+    app = Aplicacion(APP_ID, NOMBRE, version=APP_VERSION, organizacion=ORG_NAME, nombre_ajustes=APP_NAME)
+    libro = next((a for a in argv if not a.startswith("-")), "")
+    construir(app, libro)
+    return app.ejecutar(QML_DIR / "Main.qml", humo="--smoke" in argv)

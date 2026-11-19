@@ -1,0 +1,5 @@
+# .gitignore de nawinchay. Los datos (el diario de cada libro, los recientes) viven fuera, en ~/.local/share/nawinchay.
+__pycache__/
+*.pyc
+.directory
+*.tmp
