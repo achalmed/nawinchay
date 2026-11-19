@@ -29,10 +29,12 @@ QQC2.Pane {
     }
     readonly property bool oscuro: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
 
-    function conAtajo(texto, nombre) {
+    // el atajo de una acción con lo que va delante («Ctrl+H» → «: también con Ctrl+H»), o nada si no tiene
+    function atajoDe(nombre, prefijo) {
         const a = studio.acciones.accion(nombre)
-        return a && a.atajoTexto ? texto + " · " + a.atajoTexto : texto
+        return a && a.atajoTexto ? prefijo + a.atajoTexto : ""
     }
+    function conAtajo(texto, nombre) { return texto + atajoDe(nombre, " · ") }
 
     padding: Kirigami.Units.smallSpacing + Kirigami.Units.smallSpacing / 2
     Kirigami.Theme.colorSet: Kirigami.Theme.View
@@ -86,7 +88,7 @@ QQC2.Pane {
                         onClicked: raiz.lector.anotar(modelData.clave)
                         Accessible.name: "Anotar como " + modelData.texto + (elegida ? ", la intención elegida" : "")
                         QQC2.ToolTip.text: "Anotar como " + modelData.texto.toLowerCase() + " · " + modelData.atajo
-                                           + (elegida ? "\n" + raiz.conAtajo("La intención elegida: también", "anotar.resaltar") : "")
+                                           + (elegida ? "\nEs la intención elegida" + raiz.atajoDe("anotar.resaltar", ": también con ") : "")
                         QQC2.ToolTip.visible: hovered || visualFocus
                         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
 
@@ -100,11 +102,13 @@ QQC2.Pane {
                         background: Rectangle {
                             radius: height / 2
                             color: chip.pressed ? Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, chip.modelData.color, 0.42)
-                                 : chip.elegida ? Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, chip.modelData.color, 0.28)
+                                 : chip.elegida ? Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, chip.modelData.color, chip.hovered ? 0.36 : 0.28)
                                  : chip.hovered ? Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, chip.modelData.color, 0.16)
                                  : "transparent"
+                            // el foco por teclado, un borde doble del color de la intención: el color de foco del tema
+                            // (rojo en Lliphi) se confundiría con la Duda
                             border.width: chip.visualFocus ? 2 : 1
-                            border.color: chip.visualFocus ? Kirigami.Theme.focusColor
+                            border.color: chip.visualFocus ? chip.modelData.color
                                         : chip.elegida ? chip.modelData.color
                                         : chip.hovered ? Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, chip.modelData.color, 0.55)
                                         : "transparent"
@@ -179,12 +183,13 @@ QQC2.Pane {
                 icon.name: "help-hint"
                 display: raiz.compacta ? QQC2.AbstractButton.IconOnly : QQC2.AbstractButton.TextBesideIcon
                 down: menuGuia.visible
-                onClicked: menuGuia.popup(botonGuia, 0, botonGuia.height)
+                onClicked: menuGuia.open()
                 QQC2.ToolTip.text: "Copiar el prompt de una técnica sobre este pasaje"
                 QQC2.ToolTip.visible: hovered && !menuGuia.visible
                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                 QQC2.Menu {
                     id: menuGuia
+                    y: -height                  // hacia arriba: la barra flota al pie de la hoja
                     QQC2.MenuItem { text: raiz.conAtajo("Explicar el pasaje (después de intentarlo)", "guia.explicar"); icon.name: "help-hint"; onTriggered: studio.acciones.accion("guia.explicar").disparar() }
                     QQC2.MenuItem { text: "Palabras desconocidas"; icon.name: "accessories-dictionary"; onTriggered: studio.acciones.accion("guia.vocabulario").disparar() }
                     QQC2.MenuItem { text: "Leer en inglés u otra lengua"; icon.name: "preferences-desktop-locale"; onTriggered: studio.acciones.accion("guia.otra_lengua").disparar() }

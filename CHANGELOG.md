@@ -10,6 +10,10 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   propio (la elegida para Ctrl+H, rellena y con borde; las demás se tiñen al pasar el ratón), las acciones aparte, el
   cierre es una X monocroma y discreta, y cada ayuda emergente dice su atajo. Se ajusta al ancho: con texto, solo
   iconos o, en el celular, las intenciones arriba y las acciones abajo.
+- 2026-11-19 · La barra, comprobada con ratón, teclado y clic sobre la muestra (claro y oscuro): el menú «Guía» se abre
+  hacia arriba (abría hacia el borde de la ventana), el foco por teclado es un borde doble del color de la intención
+  (el de foco de Lliphi es rojo y parecía la Duda), la elegida también responde al ratón y su ayuda dice «también con
+  Ctrl+H».
 
 ### Added
 
