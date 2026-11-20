@@ -22,6 +22,7 @@ COMIENZO_OBRA = 12_000            # caracteres del comienzo de la obra que acomp
 class Guia(QObject):
     cambiado = Signal()
     sesionesCambiadas = Signal()
+    tareasCambiadas = Signal()             # la respuesta en curso o las sesiones cambiaron: las tareas a la vista también
     aviso = Signal(str, str)
     irAPanel = Signal(str)
 
@@ -37,6 +38,8 @@ class Guia(QObject):
         self._ultima_fuente = ""
         self._con_etiquetas: bool | None = None
         lector.cambiado.connect(self._libro_cambiado)
+        self.cambiado.connect(self.tareasCambiadas)
+        self.sesionesCambiadas.connect(self.tareasCambiadas)
         lector.seleccionCambiada.connect(self._ajustar_unidad)
 
     # ------------------------------------------------------------------------------------------------ el libro
@@ -318,6 +321,36 @@ class Guia(QObject):
             self.aviso.emit(f"La respuesta se guarda, pero sin sus tarjetas: {problema}.", "aviso")
         elif texto and nueva:
             self.aviso.emit("Lo propuso la IA: cotéjelo con las páginas que cita antes de usarlo; no reemplaza su lectura.", "aviso")
+
+    @Slot(str, str, bool)
+    def marcarTarea(self, id_sesion: str, titulo: str, hecha: bool) -> None:
+        """Una tarea del plan que dio la IA, cumplida o no (en la respuesta en curso o en una sesión guardada)."""
+        if not id_sesion:
+            if not self._estructura:
+                return
+            self._estructura["hechas"] = gu.marcar_tarea(self._estructura.get("hechas") or [], titulo, hecha)
+            self.cambiado.emit()
+        elif self._sesiones and self._sesiones.marcar(id_sesion, titulo, hecha):
+            self.sesionesCambiadas.emit()
+
+    @Property("QVariantMap", notify=tareasCambiadas)
+    def tareasEnCurso(self) -> dict:
+        """Las tareas del plan para tenerlas a la vista mientras se lee: las de la respuesta en curso o, si no, las de la
+        sesión guardada más reciente que las trae. {id (vacío: en curso), de, tareas: [{…, hecha}], hechas, minutos}."""
+        fuente, id_, de = None, "", ""
+        if self._estructura and self._estructura.get("tareas"):
+            fuente, de = self._estructura, gu.tecnica(self._tecnica)["titulo"]
+        elif self._sesiones:
+            for s in reversed(self._sesiones.lista):
+                if (s.get("estructura") or {}).get("tareas"):
+                    fuente, id_, de = s["estructura"], s["id"], gu.tecnica(s["tecnica"])["titulo"] if s.get("tecnica") else ""
+                    break
+        if not fuente:
+            return {"hay": False}
+        hechas = set(fuente.get("hechas") or [])
+        tareas = [dict(t, hecha=t["titulo"] in hechas) for t in fuente["tareas"]]
+        return {"hay": True, "id": id_, "de": de, "tareas": tareas, "hechas": sum(t["hecha"] for t in tareas),
+                "minutos": sum(t["minutos"] for t in tareas), "minutosHechos": sum(t["minutos"] for t in tareas if t["hecha"])}
 
     @Slot(str, str, str, str)
     def responder(self, id_sesion: str, clave: str, pregunta: str, texto: str) -> None:

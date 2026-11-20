@@ -71,12 +71,24 @@ def preparar_muestra(carpeta: Path) -> dict:
 
 
 # una respuesta de la IA inventada, sobre el libro de muestra (para --respuesta): texto propio, nunca de una obra real
-RESPUESTA_MUESTRA = """**Su versión**
+RESPUESTA_MUESTRA = """PROPÓSITO: entender por qué estudiar es invertir · TIEMPO: 45 min · UNIDAD: «La inversión en capital humano» [p. 45 ¶1]
 
-Captó que estudiar es invertir. Le faltó el costo de lo que se deja de ganar.
+| Paso | Momento | Qué hace quien lee | Minutos |
+|---|---|---|---:|
+| 1 | Antes | Escribe en una línea qué espera del capítulo | 3 |
+| 2 | Durante | Lee párrafo a párrafo y predice lo que sigue | 25 |
+| 3 | Después | Resume sin mirar y lo compara con el texto | 10 |
+
+**Su versión**
+
+Captó que estudiar es invertir: "se gasta hoy y el rendimiento llega después" [p. 45 ¶1]. Le faltó el costo de lo que se deja de ganar.
 
 ```yaml
 nawinchay:
+  tareas:
+    - {titulo: "Escriba qué espera del capítulo", detalle: "Una línea, antes de leer.", minutos: 3, momento: antes}
+    - {titulo: "Lea párrafo a párrafo y prediga", detalle: "Antes de cada párrafo, anote qué cree que dirá.", minutos: 25, momento: durante}
+    - {titulo: "Resuma sin mirar", detalle: "Cinco líneas; luego compárelas con el texto.", minutos: 10, momento: despues}
   captado:
     - texto: "Estudiar es una inversión: se gasta hoy y el rendimiento llega después"
       lugar: "p. 45 ¶1"
@@ -130,6 +142,7 @@ def main() -> int:
     parser.add_argument("--miniaturas", action="store_true", help="el panel de la izquierda en miniaturas (PDF)")
     parser.add_argument("--menu", action="store_true", help="abre el menú del primer resaltado de la hoja (PDF)")
     parser.add_argument("--respuesta", action="store_true", help="la Guía con una respuesta de muestra de la IA y su ventana de lectura")
+    parser.add_argument("--vista-ia", default="tarjetas", help="con --respuesta: tarjetas · texto · panel (la ventana cerrada: el plan en el panel)")
     parser.add_argument("--ancho", type=int, default=1440)
     parser.add_argument("--alto", type=int, default=900)
     args = parser.parse_args()
@@ -295,7 +308,12 @@ def main() -> int:
         if args.respuesta and lector.abierto:
             piezas["espacio"].fijarPanel("guia")
             piezas["guia"].fijarRespuesta(RESPUESTA_MUESTRA)
-            QMetaObject.invokeMethod(raiz.findChild(QObject, "ventanaLeer"), "abrirActual")
+            piezas["guia"].marcarTarea("", "Escriba qué espera del capítulo", True)
+            if args.vista_ia != "panel":
+                v = raiz.findChild(QObject, "ventanaLeer")
+                QMetaObject.invokeMethod(v, "abrirActual")
+                if args.vista_ia == "texto":
+                    QTimer.singleShot(300, lambda: v.setProperty("vista", "texto"))
         app.capturar(args.salida, espera_ms=2500)
 
     QTimer.singleShot(600, listo)

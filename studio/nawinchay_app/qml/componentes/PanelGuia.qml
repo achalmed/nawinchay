@@ -56,6 +56,41 @@ QQC2.ScrollView {
             }
         }
 
+        // el plan de la IA a la vista mientras se lee (el de la respuesta en curso o el de la última sesión que lo trae)
+        Rectangle {
+            visible: raiz.g.tareasEnCurso.hay === true
+            Layout.fillWidth: true
+            implicitHeight: plan.implicitHeight + Kirigami.Units.largeSpacing * 2
+            radius: Kirigami.Units.cornerRadius * 2
+            color: Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.highlightColor, 0.07)
+            border.width: 1
+            border.color: Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.highlightColor, 0.35)
+            ColumnLayout {
+                id: plan
+                anchors.fill: parent
+                anchors.margins: Kirigami.Units.largeSpacing
+                spacing: Kirigami.Units.smallSpacing
+                RowLayout {
+                    Kirigami.Icon { source: "view-task"; implicitWidth: Kirigami.Units.iconSizes.small; implicitHeight: implicitWidth }
+                    QQC2.Label { text: "Por hacer en esta lectura"; font.weight: Font.DemiBold; Layout.fillWidth: true; elide: Text.ElideRight }
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    visible: text !== ""
+                    text: raiz.g.tareasEnCurso.de ? "El plan de «" + raiz.g.tareasEnCurso.de + "»" : ""
+                    font: Kirigami.Theme.smallFont
+                    color: Kirigami.Theme.disabledTextColor
+                    elide: Text.ElideRight
+                }
+                ListaTareas {
+                    Layout.fillWidth: true
+                    compacta: true
+                    tareas: raiz.g.tareasEnCurso.tareas || []
+                    onMarcada: (titulo, hecha) => raiz.g.marcarTarea(raiz.g.tareasEnCurso.id, titulo, hecha)
+                }
+            }
+        }
+
         Kirigami.Heading { level: 4; text: "Técnica" }
         // 2026-11-19: cada momento (antes, mientras, después de leer, al cerrar la obra) es un grupo de verdad: una tarjeta
         // tenue con su insignia numerada, su nombre y cuántas técnicas trae; dentro, las técnicas con la elegida teñida
@@ -388,6 +423,7 @@ QQC2.ScrollView {
                 TarjetasRespuesta {
                     estructura: ventanaLeer.estructura
                     onRespondido: (clave, pregunta, texto) => { raiz.g.responder(ventanaLeer.idSesion, clave, pregunta, texto); ventanaLeer.releer() }
+                    onTareaMarcada: (titulo, hecha) => { raiz.g.marcarTarea(ventanaLeer.idSesion, titulo, hecha); ventanaLeer.releer() }
                     onIrAPasaje: texto => { studio.lector.buscarEnLibro(texto); ventanaLeer.close() }
                     leftPadding: Kirigami.Units.largeSpacing * 2; rightPadding: Kirigami.Units.largeSpacing * 2
                 }

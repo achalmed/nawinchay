@@ -302,6 +302,10 @@ def prompt(tecnica_clave: str, perfil_clave: str, entrada: str) -> dict:
 
 
 # ------------------------------------------------------------------------------------------------------- sesiones
+def marcar_tarea(hechas: list[str], titulo: str, hecha: bool) -> list[str]:
+    return [h for h in hechas if h != titulo] + ([titulo] if hecha else [])
+
+
 def anotar_respuesta(respuestas: list[dict], clave: str, pregunta: str, texto: str) -> list[dict]:
     """La lista de respuestas con la de (clave, pregunta) puesta, cambiada o, si el texto está vacío, quitada."""
     otras = [r for r in respuestas if not (r.get("clave") == clave and r.get("pregunta") == pregunta)]
@@ -369,6 +373,15 @@ class Sesiones:
         self.datos["borrador"].pop(tecnica_clave, None)
         self.diario.guardar()
         return s
+
+    def marcar(self, id_: str, titulo: str, hecha: bool) -> bool:
+        """Una tarea del plan de una sesión guardada, cumplida o no."""
+        for s in self.datos["sesiones"]:
+            if s["id"] == id_ and s.get("estructura"):
+                s["estructura"]["hechas"] = marcar_tarea(s["estructura"].get("hechas") or [], titulo, hecha)
+                self.diario.guardar()
+                return True
+        return False
 
     def responder(self, id_: str, clave: str, pregunta: str, texto: str) -> bool:
         """La respuesta de quien lee a una tarjeta (lo que faltó, lo entendido distinto, una pregunta) de una sesión guardada."""

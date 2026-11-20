@@ -14,6 +14,7 @@ QQC2.ScrollView {
     property var estructura: ({})
     signal respondido(string clave, string pregunta, string texto)
     signal irAPasaje(string texto)
+    signal tareaMarcada(string titulo, bool hecha)
     readonly property bool oscuro: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
     readonly property var e: estructura || {}
     readonly property var nombresTipo: ({ causa: "causa", contrasta: "contrasta con", ejemplifica: "ejemplifica", define: "define",
@@ -129,9 +130,21 @@ QQC2.ScrollView {
 
         Kirigami.PlaceholderMessage {
             Layout.fillWidth: true
-            visible: !(raiz.e.captado || raiz.e.conceptos)
+            visible: !(raiz.e.captado || raiz.e.conceptos || raiz.e.tareas)
             text: "Esta respuesta no trajo su bloque para Ñawinchay"
             explanation: "Las tarjetas salen del bloque yaml que el prompt pide al final. La respuesta completa está en «Texto completo»."
+        }
+
+        // el plan, primero: lo que hay que hacer, para cumplirlo
+        Tarjeta {
+            visible: (raiz.e.tareas || []).length > 0
+            titulo: "Su plan"
+            ayuda: "márquelo mientras avanza; también está en el panel Guía"
+            ListaTareas {
+                Layout.fillWidth: true
+                tareas: (raiz.e.tareas || []).map(t => Object.assign({}, t, { hecha: (raiz.e.hechas || []).indexOf(t.titulo) >= 0 }))
+                onMarcada: (titulo, hecha) => raiz.tareaMarcada(titulo, hecha)
+            }
         }
 
         Repeater {

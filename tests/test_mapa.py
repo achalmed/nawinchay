@@ -72,3 +72,11 @@ def test_citas_y_respuestas_de_quien_lee():
                          texto="x", glosas=[], escrito_por_quien_lee="", sesiones_previas=[
                              {"tecnica": "parrafo", "lugar": "hoja 1", "fecha": "2026-11-19", "estructura": {"respuestas": r}}])
     assert "«el costo» → Tres horas" in entrada
+
+
+def test_las_tareas_y_el_cuerpo_sin_el_bloque():
+    texto = RESPUESTA.replace("nawinchay:\n", "nawinchay:\n  tareas:\n    - {titulo: \"Lea\", detalle: \"Despacio\", minutos: \"25 min\", momento: Durante}\n", 1)
+    cuerpo, e, _p = separar(texto)
+    assert "nawinchay:" not in cuerpo and "```" not in cuerpo           # el cuerpo sale sin el bloque
+    assert e["tareas"] == [{"titulo": "Lea", "detalle": "Despacio", "minutos": 25, "momento": "durante"}] and e["hechas"] == []
+    assert gu.marcar_tarea(gu.marcar_tarea([], "Lea", True), "Lea", False) == []

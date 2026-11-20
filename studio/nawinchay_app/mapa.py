@@ -35,6 +35,11 @@ usa solo lo que está en el texto de la entrada; `lugar` como en la entrada, p. 
 
 ```yaml
 nawinchay:
+  tareas:       # lo que quien lee hará ahora, en orden (el plan, los pasos, los ejercicios): breve y accionable
+    - titulo: "…"
+      detalle: "…"
+      minutos: 5
+      momento: antes   # antes | durante | despues
   captado:      # lo que la persona entendió bien
     - texto: "…"
       lugar: "hoja 1 ¶1"
@@ -101,6 +106,13 @@ def separar(texto: str) -> tuple[str, dict | None, str]:
                 c["tipo"] = "parafrasis" if clave(c["tipo"]).startswith("paraf") else "textual"
             estructura["citas"] = citas
             estructura["respuestas"] = []          # lo que quien lee responde en las tarjetas (Guia.responder)
+            tareas = _items(d.get("tareas"), ("titulo", "detalle", "minutos", "momento"))
+            for t in tareas:
+                cifra = re.search(r"\d+", t["minutos"])          # (no `m`: es el bloque, que se recorta abajo)
+                t["minutos"] = int(cifra.group()) if cifra else 0
+                t["momento"] = next((x for x in ("antes", "durante", "despues") if clave(t["momento"]).startswith(x[:4])), "")
+            estructura["tareas"] = tareas
+            estructura["hechas"] = []              # los títulos de las tareas cumplidas (Guia.marcarTarea)
             estructura["preguntas"] = [_texto(p) for p in (d.get("preguntas") or [])[:MAXIMO] if _texto(p)] if isinstance(d.get("preguntas"), list) else []
             etq = d.get("etiquetas") or []
             estructura["etiquetas"] = [_texto(e, 60).lower() for e in (etq if isinstance(etq, list) else [etq])[:MAXIMO] if _texto(e)]
