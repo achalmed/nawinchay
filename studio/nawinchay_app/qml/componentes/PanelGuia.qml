@@ -11,10 +11,14 @@ import GuiComun
 QQC2.ScrollView {
     id: raiz
     readonly property var g: studio.guia
-    property bool promptCopiado: false          // tras «Copiar el prompt»: los tres pasos y la caja de la respuesta
-    Connections {          // también cuando se copia desde la barra de la selección (el menú «Guía», Ctrl+Alt+E)
-        target: raiz.g
-        function onAviso(texto, nivel) { if (texto.indexOf("Prompt copiado") === 0) raiz.promptCopiado = true }
+    readonly property bool oscuro: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
+    readonly property var momentos: {
+        const grupos = []
+        for (const t of raiz.g.tecnicas) {
+            if (!grupos.length || grupos[grupos.length - 1].nombre !== t.momentoTexto) grupos.push({ nombre: t.momentoTexto, tecnicas: [] })
+            grupos[grupos.length - 1].tecnicas.push(t)
+        }
+        return grupos
     }
     contentWidth: availableWidth
 
@@ -53,38 +57,81 @@ QQC2.ScrollView {
         }
 
         Kirigami.Heading { level: 4; text: "Técnica" }
-        ListView {
-            id: lista
-            Layout.fillWidth: true
-            Layout.preferredHeight: contentHeight
-            interactive: false
-            model: raiz.g.tecnicas
-            section.property: "momentoTexto"
-            section.delegate: Kirigami.ListSectionHeader {
-                required property string section
-                width: lista.width
-                text: section
-            }
-            delegate: QQC2.ItemDelegate {
-                id: tecnica
+        // 2026-11-19: cada momento (antes, mientras, después de leer, al cerrar la obra) es un grupo de verdad: una tarjeta
+        // tenue con su insignia numerada, su nombre y cuántas técnicas trae; dentro, las técnicas con la elegida teñida
+        Repeater {
+            model: raiz.momentos
+            delegate: Rectangle {
+                id: grupo
                 required property var modelData
-                readonly property bool elegida: modelData.clave === raiz.g.tecnica
-                width: lista.width
-                onClicked: raiz.g.elegirTecnica(modelData.clave)
-                Accessible.name: modelData.momentoTexto + ": " + modelData.titulo + (elegida ? ", elegida" : "")
-                leftPadding: Kirigami.Units.largeSpacing
-                // sin los márgenes que el estilo de KDE deja alrededor del fondo: el fondo es la fila entera y
-                // el contenido respeta su relleno (con ellos, la marca de lo elegido caía encima del texto)
-                leftInset: 0; rightInset: 0; topInset: 0; bottomInset: 0
-                topPadding: Kirigami.Units.smallSpacing * 2; bottomPadding: Kirigami.Units.smallSpacing * 2
-                background: FondoSeleccion { elegida: tecnica.elegida; sobre: tecnica.hovered; pulsada: tecnica.pressed; foco: tecnica.visualFocus }
-                // el título entero en dos líneas a lo más (antes se cortaba a media frase)
-                contentItem: QQC2.Label {
-                    text: tecnica.modelData.titulo
-                    wrapMode: Text.WordWrap
-                    maximumLineCount: 2
-                    elide: Text.ElideRight
-                    font.weight: tecnica.elegida ? Font.DemiBold : Font.Normal
+                required property int index
+                readonly property bool conElegida: modelData.tecnicas.some(t => t.clave === raiz.g.tecnica)
+                Layout.fillWidth: true
+                implicitHeight: columna.implicitHeight + Kirigami.Units.smallSpacing * 2
+                radius: Kirigami.Units.cornerRadius * 2
+                color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, raiz.oscuro ? 0.05 : 0.035)
+                border.width: 1
+                border.color: grupo.conElegida ? Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.highlightColor, 0.45)
+                            : Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, raiz.oscuro ? 0.12 : 0.10)
+                Accessible.role: Accessible.Grouping
+                Accessible.name: modelData.nombre
+                ColumnLayout {
+                    id: columna
+                    anchors.fill: parent
+                    anchors.margins: Kirigami.Units.smallSpacing
+                    spacing: 0
+                    RowLayout {          // la cabecera del grupo
+                        Layout.fillWidth: true
+                        Layout.margins: Kirigami.Units.smallSpacing
+                        spacing: Kirigami.Units.smallSpacing * 2
+                        Rectangle {
+                            implicitWidth: Kirigami.Units.gridUnit * 1.2
+                            implicitHeight: implicitWidth
+                            radius: width / 2
+                            color: Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.highlightColor, grupo.conElegida ? 0.35 : 0.16)
+                            border.width: 1
+                            border.color: Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.highlightColor, 0.6)
+                            QQC2.Label {
+                                anchors.centerIn: parent
+                                text: grupo.index + 1
+                                font: Kirigami.Theme.smallFont
+                            }
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            text: grupo.modelData.nombre
+                            font.weight: Font.DemiBold
+                            elide: Text.ElideRight
+                        }
+                        QQC2.Label {
+                            text: grupo.modelData.tecnicas.length
+                            font: Kirigami.Theme.smallFont
+                            color: Kirigami.Theme.disabledTextColor
+                        }
+                    }
+                    Repeater {
+                        model: grupo.modelData.tecnicas
+                        delegate: QQC2.ItemDelegate {
+                            id: tecnica
+                            required property var modelData
+                            readonly property bool elegida: modelData.clave === raiz.g.tecnica
+                            Layout.fillWidth: true
+                            onClicked: raiz.g.elegirTecnica(modelData.clave)
+                            Accessible.name: modelData.momentoTexto + ": " + modelData.titulo + (elegida ? ", elegida" : "")
+                            leftPadding: Kirigami.Units.largeSpacing + Kirigami.Units.gridUnit * 1.2
+                            // sin los márgenes que el estilo de KDE deja alrededor del fondo (la marca caía sobre el texto)
+                            leftInset: 0; rightInset: 0; topInset: 0; bottomInset: 0
+                            topPadding: Kirigami.Units.smallSpacing * 1.5; bottomPadding: Kirigami.Units.smallSpacing * 1.5
+                            background: FondoSeleccion { elegida: tecnica.elegida; sobre: tecnica.hovered; pulsada: tecnica.pressed; foco: tecnica.visualFocus }
+                            contentItem: QQC2.Label {
+                                text: tecnica.modelData.titulo
+                                wrapMode: Text.WordWrap
+                                maximumLineCount: 2
+                                elide: Text.ElideRight
+                                font.weight: tecnica.elegida ? Font.DemiBold : Font.Normal
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -120,15 +167,15 @@ QQC2.ScrollView {
             BotonPrincipal {
                 text: "Copiar el prompt"
                 icon.name: "edit-copy"
-                onClicked: { raiz.g.fijarPropio(propio.text); raiz.g.copiarPrompt(); raiz.promptCopiado = true }
+                onClicked: { raiz.g.fijarPropio(propio.text); raiz.g.copiarPrompt() }
                 QQC2.ToolTip.text: "Ctrl+Alt+G"
                 QQC2.ToolTip.visible: hovered
             }
             QQC2.Button {
                 text: "Pegar la respuesta"
                 icon.name: "edit-paste"
-                onClicked: { raiz.promptCopiado = true; raiz.g.pegarDeLaIa() }
-                QQC2.ToolTip.text: "Pega en la caja de abajo lo que respondió la IA (cópielo antes en su chat)"
+                onClicked: ventanaPegar.abrir()
+                QQC2.ToolTip.text: "Abre una ventanita para pegar lo que respondió la IA"
                 QQC2.ToolTip.visible: hovered
             }
             QQC2.Button {
@@ -139,26 +186,13 @@ QQC2.ScrollView {
             }
         }
 
-        // 2026-11-19: el camino de ida y vuelta con la IA, dicho en tres pasos, y la caja donde va su respuesta
-        QQC2.Label {
+        QQC2.TextArea {          // la respuesta ya pegada, para leerla
             Layout.fillWidth: true
-            visible: raiz.promptCopiado && raiz.g.respuesta === ""
-            wrapMode: Text.Wrap
-            textFormat: Text.StyledText
-            text: "<b>1.</b> Pegue el prompt en su chat de IA (Ctrl+V) y envíelo.<br><b>2.</b> Copie lo que responda la IA.<br>"
-                  + "<b>3.</b> Péguelo en la caja de abajo (Ctrl+V) o con «Pegar la respuesta»."
-        }
-        QQC2.TextArea {
-            id: cajaRespuesta
-            Layout.fillWidth: true
-            Layout.minimumHeight: Kirigami.Units.gridUnit * 5
-            visible: raiz.promptCopiado || raiz.g.respuesta !== ""
+            visible: raiz.g.respuesta !== ""
+            readOnly: true
             wrapMode: TextEdit.Wrap
-            placeholderText: "Pegue aquí la respuesta de la IA (Ctrl+V)"
             text: raiz.g.respuesta
-            onEditingFinished: raiz.g.fijarRespuesta(text)
-            Keys.onPressed: event => { if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_V) Qt.callLater(() => raiz.g.fijarRespuesta(cajaRespuesta.text)) }
-            Accessible.name: "La respuesta de la IA"
+            Accessible.name: "Lo que devolvió la IA"
         }
         Kirigami.InlineMessage {
             Layout.fillWidth: true
@@ -224,5 +258,48 @@ QQC2.ScrollView {
                 }
             }
         }
+    }
+
+    // 2026-11-19: «Pegar la respuesta» abre esta ventanita: se pega (Ctrl+V; ya trae el portapapeles si no es el prompt)
+    // y se sigue
+    Kirigami.Dialog {
+        id: ventanaPegar
+        parent: QQC2.Overlay.overlay
+        title: "La respuesta de la IA"
+        showCloseButton: false
+        preferredWidth: Kirigami.Units.gridUnit * 28
+        padding: Kirigami.Units.largeSpacing
+        function abrir() {
+            texto.text = ""
+            open()
+            texto.forceActiveFocus()
+            texto.paste()
+            if (texto.text.indexOf("<entrada>") >= 0) texto.text = ""          // era el prompt: que pegue la respuesta
+        }
+        function usar() { raiz.g.fijarRespuesta(texto.text); close() }
+        ColumnLayout {
+            spacing: Kirigami.Units.smallSpacing
+            QQC2.ScrollView {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Kirigami.Units.gridUnit * 12
+                QQC2.TextArea {
+                    id: texto
+                    wrapMode: TextEdit.Wrap
+                    placeholderText: "Pegue aquí lo que respondió la IA (Ctrl+V)"
+                    Accessible.name: "La respuesta de la IA"
+                }
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                font: Kirigami.Theme.smallFont
+                color: Kirigami.Theme.disabledTextColor
+                text: "Se guarda con la sesión, marcada como de la IA: cotéjela con las páginas que cita."
+            }
+        }
+        customFooterActions: [
+            Kirigami.Action { text: "Cancelar"; onTriggered: ventanaPegar.close() },
+            Kirigami.Action { text: "Usar esta respuesta"; icon.name: "dialog-ok-apply"; enabled: texto.text.trim() !== ""; onTriggered: ventanaPegar.usar() }
+        ]
     }
 }
