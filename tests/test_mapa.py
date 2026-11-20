@@ -114,17 +114,24 @@ def test_la_hoja_de_ruta_de_la_obra():
 
 
 def test_el_pdf_de_una_parte_para_la_ia(tmp_path, monkeypatch):
-    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
-    carpeta = gu.carpeta_para_ia()
-    assert carpeta == tmp_path / "nawinchay" / "para-la-ia"
+    """Va a Descargas (DESCARGAS_DIR), no pisa un archivo de quien lee y solo se borra lo que Ñawinchay dejó."""
+    monkeypatch.setenv("DESCARGAS_DIR", str(tmp_path / "Descargas"))
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    descargas = gu.carpeta_para_ia()
+    assert descargas == tmp_path / "Descargas" and gu.preparacion_para_ia() == tmp_path / "cache" / "nawinchay" / "para-la-ia"
     assert gu.nombre_para_ia("Macroeconomía", "Primera parte: Introducción", 43, 100) == \
-        "Macroeconomía — Primera parte  Introducción (hojas 43-100).pdf".replace("  ", " ")
-    orden = gu.orden_para_ia("/libros/a.pdf", 43, 100, carpeta)
+        "Macroeconomía — Primera parte Introducción (hojas 43-100).pdf"
+    orden = gu.orden_para_ia("/libros/a.pdf", 43, 100, gu.preparacion_para_ia())
     assert orden is None or (orden[1] == "extraer" and "43-100" in orden and "qpdf" not in orden[0])
-    carpeta.mkdir(parents=True)
-    (carpeta / "vieja.pdf").write_bytes(b"%PDF")
+    descargas.mkdir(parents=True)
+    suyo = descargas / "Parte (hojas 1-2).pdf"
+    suyo.write_bytes(b"%PDF de quien lee")
+    nuevo = gu.destino_libre(descargas, "Parte (hojas 1-2).pdf")
+    assert nuevo.name == "Parte (hojas 1-2) (2).pdf"                  # no se pisa el suyo
+    nuevo.write_bytes(b"%PDF")
+    gu.CREADOS_PARA_IA.append(nuevo)
     gu.vaciar_para_ia()
-    assert list(carpeta.iterdir()) == []
+    assert [p.name for p in descargas.iterdir()] == ["Parte (hojas 1-2).pdf"]   # Descargas no se vacía: solo lo suyo queda
 
 
 def test_sin_raphi_saca_las_hojas_con_pikepdf(tmp_path):

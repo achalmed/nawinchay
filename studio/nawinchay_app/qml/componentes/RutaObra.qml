@@ -109,7 +109,7 @@ Rectangle {
                         display: QQC2.AbstractButton.IconOnly
                         enabled: !studio.guia.extrayendo
                         onClicked: raiz.pdfParaIa(unidad.modelData.desde, unidad.modelData.hasta, unidad.modelData.titulo)
-                        QQC2.ToolTip.text: "Solo las hojas de esta parte, en un PDF aparte para adjuntarlo al chat (con Raphi; se borra al salir)"
+                        QQC2.ToolTip.text: "Solo las hojas de esta parte, en un PDF aparte para adjuntarlo al chat (con Raphi, en Descargas; se borra al salir)"
                         QQC2.ToolTip.visible: hovered
                         Accessible.name: "PDF para la IA: " + unidad.modelData.titulo
                     }

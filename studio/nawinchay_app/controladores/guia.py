@@ -368,20 +368,23 @@ class Guia(QObject):
         from gui_comun.qt import QProcess
         if self.lector.formato != "pdf" or not self.lector.ruta or self.extrayendo:
             return
-        carpeta = gu.carpeta_para_ia()
+        carpeta = gu.preparacion_para_ia()             # Raphi deja aquí su extracción; luego va a Descargas con su nombre
         carpeta.mkdir(parents=True, exist_ok=True)
-        gu.vaciar_para_ia()
+        gu.vaciar_para_ia()                            # la anterior de esta sesión, fuera (en Descargas solo queda una)
+        descargas = gu.carpeta_para_ia()
+        descargas.mkdir(parents=True, exist_ok=True)
         orden = gu.orden_para_ia(self.lector.ruta, int(desde), int(hasta), carpeta)
         lb = self.lector._libro
-        destino = carpeta / gu.nombre_para_ia(lb.titulo if lb else "", titulo, int(desde), int(hasta))
+        destino = gu.destino_libre(descargas, gu.nombre_para_ia(lb.titulo if lb else "", titulo, int(desde), int(hasta)))
         if not orden:                                  # sin Raphi: pikepdf, aquí mismo
             try:
                 gu.extraer_para_ia(self.lector.ruta, int(desde), int(hasta), destino)
             except Exception as e:                     # sin pikepdf o un PDF que no se deja abrir
                 self.aviso.emit(f"No se pudieron sacar las hojas de esta parte: {e}", "aviso")
                 return
+            gu.CREADOS_PARA_IA.append(destino)
             QGuiApplication.clipboard().setText(str(destino))
-            self.aviso.emit(f"Listo: {destino.name} ({int(hasta) - int(desde) + 1} hojas). Arrástrelo al chat; se borra al salir.", "pista")
+            self.aviso.emit(f"Listo: {destino.name} ({int(hasta) - int(desde) + 1} hojas). Está en Descargas: arrástrelo al chat; se borra al salir.", "pista")
             self.pdfListo.emit(str(destino))
             return
         proceso = QProcess(self)
@@ -395,9 +398,11 @@ class Guia(QObject):
             if codigo != 0 or salida is None:
                 self.aviso.emit("No se pudieron sacar las hojas de esta parte: " + bytes(proceso.readAllStandardError()).decode(errors="replace")[-200:], "aviso")
                 return
-            salida.replace(destino)
+            import shutil
+            shutil.move(str(salida), str(destino))     # de la caché a Descargas (pueden estar en discos distintos)
+            gu.CREADOS_PARA_IA.append(destino)
             QGuiApplication.clipboard().setText(str(destino))
-            self.aviso.emit(f"Listo: {destino.name} ({int(hasta) - int(desde) + 1} hojas). Arrástrelo al chat; se borra al salir.", "pista")
+            self.aviso.emit(f"Listo: {destino.name} ({int(hasta) - int(desde) + 1} hojas). Está en Descargas: arrástrelo al chat; se borra al salir.", "pista")
             self.pdfListo.emit(str(destino))
 
         proceso.finished.connect(terminado)

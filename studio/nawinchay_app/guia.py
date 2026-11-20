@@ -171,21 +171,49 @@ def seccion_de_pdf(esquema: list[dict], hoja: int, hojas: int) -> tuple[int, int
     return mejor[0], min(mejor[1], hojas), mejor[2]
 
 
+# los PDF por partes que Ñawinchay dejó en Descargas en esta sesión: los únicos que borra (nunca vacía Descargas)
+CREADOS_PARA_IA: list[Path] = []
+
+
 def carpeta_para_ia() -> Path:
-    """La carpeta de los PDF por partes para la IA: en la caché de Ñawinchay, de usar y tirar (se vacía antes de cada
-    extracción, al cerrar el libro y al salir). Nada se guarda junto al libro ni en la biblioteca."""
+    """Descargas (2026-11-20, pedido del autor): `DESCARGAS_DIR` de core/env (la carpeta de descargas del escritorio,
+    `xdg-user-dir DOWNLOAD`); fuera del espacio de trabajo, ~/Downloads."""
+    if os.environ.get("DESCARGAS_DIR"):
+        return Path(os.environ["DESCARGAS_DIR"])
+    try:
+        from nawinchay_app import entorno
+        env = entorno.core_env()
+        if env is not None and getattr(env, "DESCARGAS_DIR", None):
+            return Path(env.DESCARGAS_DIR)
+    except Exception:
+        pass
+    return Path(os.path.expanduser("~")) / "Downloads"
+
+
+def preparacion_para_ia() -> Path:
+    """Donde Raphi deja la extracción antes de llevarla a Descargas con su nombre: en la caché, y se vacía al instante."""
     cache = os.environ.get("XDG_CACHE_HOME") or str(Path(os.path.expanduser("~")) / ".cache")
     return Path(cache) / "nawinchay" / "para-la-ia"
 
 
 def vaciar_para_ia() -> None:
-    carpeta = carpeta_para_ia()
-    if carpeta.is_dir():
-        for f in carpeta.glob("*.pdf"):
-            try:
-                f.unlink()
-            except OSError:
-                pass
+    """Borra los PDF por partes que Ñawinchay dejó en Descargas en esta sesión (y la preparación): nada más."""
+    for f in list(CREADOS_PARA_IA) + list(preparacion_para_ia().glob("*.pdf")):
+        try:
+            f.unlink()
+        except OSError:
+            pass
+    CREADOS_PARA_IA.clear()
+
+
+def destino_libre(carpeta: Path, nombre: str) -> Path:
+    """`carpeta/nombre` o, si ya hay uno así (de quien lee), «nombre (2).pdf», «(3)»…: nunca se pisa un archivo."""
+    destino = carpeta / nombre
+    n = 2
+    while destino.exists() and destino not in CREADOS_PARA_IA:
+        destino = carpeta / f"{Path(nombre).stem} ({n}){Path(nombre).suffix}"
+        n += 1
+    return destino
 
 
 def nombre_para_ia(obra: str, parte: str, desde: int, hasta: int) -> str:
