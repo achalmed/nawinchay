@@ -14,6 +14,8 @@ Rectangle {
     property bool desplegada: false             // con muchos capítulos, al principio solo los cercanos al que se lee
     signal ir(int desde)
     signal planificar(int desde)
+    signal pdfParaIa(int desde, int hasta, string titulo)
+    property bool conPdf: false                 // un PDF: cada parte puede salir sola para adjuntarla al chat
     readonly property bool oscuro: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
     readonly property var unidades: ruta.unidades || []
     readonly property int enCurso: ruta.enCurso !== undefined ? ruta.enCurso : -1
@@ -99,6 +101,17 @@ Rectangle {
                                    unidad.modelData.sesiones ? unidad.modelData.sesiones + (unidad.modelData.sesiones === 1 ? " sesión" : " sesiones") : "",
                                    unidad.modelData.plan ? "con plan" : ""].filter(x => x).join(" · ")
                         }
+                    }
+                    QQC2.ToolButton {
+                        visible: raiz.conPdf
+                        text: "PDF para la IA"
+                        icon.name: "document-export"
+                        display: QQC2.AbstractButton.IconOnly
+                        enabled: !studio.guia.extrayendo
+                        onClicked: raiz.pdfParaIa(unidad.modelData.desde, unidad.modelData.hasta, unidad.modelData.titulo)
+                        QQC2.ToolTip.text: "Solo las hojas de esta parte, en un PDF aparte para adjuntarlo al chat (con Raphi; se borra al salir)"
+                        QQC2.ToolTip.visible: hovered
+                        Accessible.name: "PDF para la IA: " + unidad.modelData.titulo
                     }
                     QQC2.ToolButton {
                         visible: unidad.modelData.estado !== "leida"

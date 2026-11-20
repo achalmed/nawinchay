@@ -183,6 +183,15 @@ QQC2.ScrollView {
                 QQC2.ToolTip.visible: hovered
             }
             QQC2.Button {
+                visible: studio.lector.formato === "pdf"
+                text: raiz.g.extrayendo ? "Sacando las hojas…" : "PDF de esta sección"
+                icon.name: "document-export"
+                enabled: !raiz.g.extrayendo
+                onClicked: raiz.g.pdfDeLaSeccion()
+                QQC2.ToolTip.text: "Solo las hojas de la sección donde lee, en un PDF aparte para adjuntarlo al chat junto al prompt (con Raphi; se borra al salir)"
+                QQC2.ToolTip.visible: hovered
+            }
+            QQC2.Button {
                 text: "Pegar la respuesta"
                 icon.name: "edit-paste"
                 onClicked: ventanaPegar.abrir()

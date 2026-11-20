@@ -21,6 +21,8 @@ ni a una ficha por su cuenta (C3.3, C12.1).
 
 from __future__ import annotations
 
+import shutil
+
 import os
 import re
 import sys
@@ -167,6 +169,40 @@ def seccion_de_pdf(esquema: list[dict], hoja: int, hojas: int) -> tuple[int, int
     if not mejor:
         return hoja, hoja, ""
     return mejor[0], min(mejor[1], hojas), mejor[2]
+
+
+def carpeta_para_ia() -> Path:
+    """La carpeta de los PDF por partes para la IA: en la caché de Ñawinchay, de usar y tirar (se vacía antes de cada
+    extracción, al cerrar el libro y al salir). Nada se guarda junto al libro ni en la biblioteca."""
+    cache = os.environ.get("XDG_CACHE_HOME") or str(Path(os.path.expanduser("~")) / ".cache")
+    return Path(cache) / "nawinchay" / "para-la-ia"
+
+
+def vaciar_para_ia() -> None:
+    carpeta = carpeta_para_ia()
+    if carpeta.is_dir():
+        for f in carpeta.glob("*.pdf"):
+            try:
+                f.unlink()
+            except OSError:
+                pass
+
+
+def nombre_para_ia(obra: str, parte: str, desde: int, hasta: int) -> str:
+    """«Macroeconomía — Primera parte (hojas 43-100).pdf»: lo que se ve al adjuntarlo en el chat."""
+    limpio = lambda t: " ".join(re.sub(r'[\\/:*?"<>|]', " ", t or "").split())[:80]
+    trozos = [x for x in (limpio(obra), limpio(parte)) if x]
+    return f"{' — '.join(trozos) or 'Parte'} (hojas {desde}-{hasta}).pdf"
+
+
+def orden_para_ia(ruta: str, desde: int, hasta: int, carpeta: Path) -> list[str] | None:
+    """La orden que saca las hojas [desde, hasta] del PDF a `carpeta`: Raphi (`raphi extraer`, la herramienta de PDF del
+    ecosistema) o, sin Raphi, qpdf. None si no hay ninguna."""
+    if shutil.which("raphi"):
+        return ["raphi", "extraer", ruta, "--paginas", f"{desde}-{hasta}", "-o", str(carpeta)]
+    if shutil.which("qpdf"):
+        return ["qpdf", ruta, "--pages", ".", f"{desde}-{hasta}", "--", str(carpeta / (Path(ruta).stem + "_extracto.pdf"))]
+    return None
 
 
 def ruta_de_lectura(indice: list[dict], total: int, actual: int, sesiones: list[dict] | None = None) -> dict:

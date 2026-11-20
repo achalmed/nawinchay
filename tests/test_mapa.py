@@ -111,3 +111,17 @@ def test_la_hoja_de_ruta_de_la_obra():
                             {"titulo": "B", "nivel": 1, "posicion": 5}], 9, 1)
     assert [u["titulo"] for u in r["unidades"]] == ["Libro", "A", "B"]
     assert gu.ruta_de_lectura([], 10, 1) == {"hay": False, "unidades": []}
+
+
+def test_el_pdf_de_una_parte_para_la_ia(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    carpeta = gu.carpeta_para_ia()
+    assert carpeta == tmp_path / "nawinchay" / "para-la-ia"
+    assert gu.nombre_para_ia("Macroeconomía", "Primera parte: Introducción", 43, 100) == \
+        "Macroeconomía — Primera parte  Introducción (hojas 43-100).pdf".replace("  ", " ")
+    orden = gu.orden_para_ia("/libros/a.pdf", 43, 100, carpeta)
+    assert orden is None or orden[:2] in (["raphi", "extraer"], ["qpdf", "/libros/a.pdf"]) and "43-100" in orden
+    carpeta.mkdir(parents=True)
+    (carpeta / "vieja.pdf").write_bytes(b"%PDF")
+    gu.vaciar_para_ia()
+    assert list(carpeta.iterdir()) == []

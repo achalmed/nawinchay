@@ -333,6 +333,9 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
         app.exponer(nombre, objeto)
     app.exponer("descripcionStudio", DESCRIPCION)
     app.app.aboutToQuit.connect(lector.cerrar)               # lo pendiente se vuelca al salir
+    from nawinchay_app import guia as _gu
+    app.app.aboutToQuit.connect(_gu.vaciar_para_ia)           # los PDF por partes para la IA son de usar y tirar
+    lector.cambiado.connect(lambda: None if lector.abierto else _gu.vaciar_para_ia())
     app._piezas = piezas
     if libro_inicial:
         abrir(libro_inicial)

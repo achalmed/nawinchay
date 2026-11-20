@@ -19,6 +19,11 @@ QQC2.ScrollView {
     QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
 
     function aLaGuia() { studio.guia.abrirPanel("guia") }
+    // el PDF de una parte, listo: en Dolphin, señalado, para arrastrarlo al chat (venga de aquí o de la Guía)
+    Connections {
+        target: studio.guia
+        function onPdfListo(ruta) { aplicacionStudio.escritorio.mostrarEnDolphin(ruta) }
+    }
 
     ColumnLayout {
         width: raiz.availableWidth - Kirigami.Units.largeSpacing * 2
@@ -41,6 +46,8 @@ QQC2.ScrollView {
             ruta: raiz.ruta
             onIr: desde => raiz.g.irAUnidad(desde)
             onPlanificar: desde => { raiz.g.planificarUnidad(desde); raiz.aLaGuia() }
+            conPdf: studio.lector.formato === "pdf"
+            onPdfParaIa: (desde, hasta, titulo) => raiz.g.pdfParaIa(desde, hasta, titulo)
         }
         QQC2.Label {
             Layout.fillWidth: true

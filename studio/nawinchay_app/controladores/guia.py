@@ -25,6 +25,8 @@ class Guia(QObject):
     tareasCambiadas = Signal()             # la respuesta en curso o las sesiones cambiaron: las tareas a la vista también
     aviso = Signal(str, str)
     irAPanel = Signal(str)
+    pdfListo = Signal(str)                 # el PDF de una parte para la IA, ya extraído (su ruta)
+    extrayendoCambiado = Signal()
 
     def __init__(self, lector, estudio=None, parent=None):
         super().__init__(parent)
@@ -353,6 +355,53 @@ class Guia(QObject):
         if any(u["clave"] == "seccion" for u in self.unidades):
             self.elegirUnidad("seccion")
         self.aviso.emit("Escriba para qué lee esta parte y copie el prompt: la IA le arma su plan.", "pista")
+
+    @Property(bool, notify=extrayendoCambiado)
+    def extrayendo(self) -> bool:
+        return getattr(self, "_proceso", None) is not None
+
+    @Slot(int, int, str)
+    def pdfParaIa(self, desde: int, hasta: int, titulo: str) -> None:
+        """«PDF para la IA» (2026-11-20, pedido del autor): solo las hojas de una parte, con Raphi, a una carpeta de usar
+        y tirar, para adjuntarlas al chat en lugar del libro entero; se lee siempre en el PDF único. Al terminar,
+        `pdfListo(ruta)` (la ventana la muestra en Dolphin) y la ruta queda en el portapapeles."""
+        from gui_comun.qt import QProcess
+        if self.lector.formato != "pdf" or not self.lector.ruta or self.extrayendo:
+            return
+        carpeta = gu.carpeta_para_ia()
+        carpeta.mkdir(parents=True, exist_ok=True)
+        gu.vaciar_para_ia()
+        orden = gu.orden_para_ia(self.lector.ruta, int(desde), int(hasta), carpeta)
+        if not orden:
+            self.aviso.emit("Falta Raphi (o qpdf) para sacar las hojas de esta parte.", "aviso")
+            return
+        lb = self.lector._libro
+        destino = carpeta / gu.nombre_para_ia(lb.titulo if lb else "", titulo, int(desde), int(hasta))
+        proceso = QProcess(self)
+        self._proceso = proceso
+        self.extrayendoCambiado.emit()
+
+        def terminado(codigo, _estado=None):
+            self._proceso = None
+            self.extrayendoCambiado.emit()
+            salida = next(iter(carpeta.glob("*_extracto.pdf")), None)
+            if codigo != 0 or salida is None:
+                self.aviso.emit("No se pudieron sacar las hojas de esta parte: " + bytes(proceso.readAllStandardError()).decode(errors="replace")[-200:], "aviso")
+                return
+            salida.replace(destino)
+            QGuiApplication.clipboard().setText(str(destino))
+            self.aviso.emit(f"Listo: {destino.name} ({int(hasta) - int(desde) + 1} hojas). Arrástrelo al chat; se borra al salir.", "pista")
+            self.pdfListo.emit(str(destino))
+
+        proceso.finished.connect(terminado)
+        proceso.start(orden[0], orden[1:])
+
+    @Slot()
+    def pdfDeLaSeccion(self) -> None:
+        """El PDF para la IA de la sección del índice donde se lee."""
+        if self.lector.formato == "pdf" and self.lector._pdf:
+            desde, hasta, titulo = gu.seccion_de_pdf(self.lector._esquema or [], self.lector.hoja, self.lector.hojas)
+            self.pdfParaIa(desde, hasta, titulo or f"hojas {desde}-{hasta}")
 
     @Slot(int)
     def irAUnidad(self, desde: int) -> None:
