@@ -361,11 +361,19 @@ class Guia(QObject):
     def irALugar(self, lugar: str) -> None:
         """Lleva al lugar de una tarea («hoja 2, párr. 4» o «hoja 2 ¶4»): a su hoja, si el libro es un PDF."""
         import re
-        m = re.search(r"hoja\s*(\d+)", lugar or "", re.I)
-        if m and self.lector.formato == "pdf":
-            self.lector.irAHoja(int(m.group(1)))
-        else:
-            self.aviso.emit("Ese lugar no se pudo abrir solo: búsquelo en el índice.", "pista")
+        if self.lector.formato == "pdf":
+            m = re.search(r"hoja\s*(\d+)", lugar or "", re.I)
+            if m:
+                self.lector.irAHoja(int(m.group(1)))
+                return
+            # «p. 45»: la página impresa; la hoja que la lleva (la etiqueta de cada hoja, como en el índice)
+            m = re.search(r"p(?:ág)?\.?\s*(\d+)", lugar or "", re.I)
+            if m:
+                for hoja in range(1, int(self.lector.hojas or 0) + 1):
+                    if self._etiqueta(hoja) == m.group(1):
+                        self.lector.irAHoja(hoja)
+                        return
+        self.aviso.emit("Ese lugar no se pudo abrir solo: búsquelo en el índice.", "pista")
 
     @Slot(str)
     def abrirPanel(self, nombre: str) -> None:

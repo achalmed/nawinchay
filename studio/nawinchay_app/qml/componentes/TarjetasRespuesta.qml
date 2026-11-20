@@ -174,20 +174,90 @@ QQC2.ScrollView {
             }
         }
 
+        // los conceptos (2026-11-20): cada uno su ficha en una rejilla (dos columnas si cabe): el término con su marca de
+        // acento, la definición y su lugar, que lleva a la hoja
         Tarjeta {
             visible: (raiz.e.conceptos || []).length > 0
             titulo: "Conceptos"
-            Repeater {
-                model: raiz.e.conceptos || []
-                delegate: ColumnLayout {
-                    required property var modelData
-                    Layout.fillWidth: true
-                    spacing: 0
-                    RowLayout {
-                        QQC2.Label { text: modelData.termino; font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                        QQC2.Label { visible: text !== ""; text: raiz.legible(modelData.lugar); font: Kirigami.Theme.smallFont; color: Kirigami.Theme.disabledTextColor }
+            ayuda: (raiz.e.conceptos || []).length + ((raiz.e.conceptos || []).length === 1 ? " término" : " términos")
+            GridLayout {
+                id: rejilla
+                Layout.fillWidth: true
+                columns: width > Kirigami.Units.gridUnit * 30 ? 2 : 1
+                columnSpacing: Kirigami.Units.smallSpacing * 2
+                rowSpacing: Kirigami.Units.smallSpacing * 2
+                Repeater {
+                    model: raiz.e.conceptos || []
+                    delegate: Rectangle {
+                        id: ficha
+                        required property var modelData
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.preferredWidth: 1
+                        implicitHeight: contenidoFicha.implicitHeight + Kirigami.Units.largeSpacing * 2
+                        radius: Kirigami.Units.cornerRadius * 1.5
+                        color: sobreFicha.hovered ? Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.highlightColor, 0.10)
+                                                 : Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, raiz.oscuro ? 0.06 : 0.04)
+                        border.width: 1
+                        border.color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, raiz.oscuro ? 0.14 : 0.11)
+                        Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
+                        HoverHandler { id: sobreFicha }
+                        Rectangle {          // la marca de acento a la izquierda
+                            anchors.left: parent.left
+                            anchors.top: parent.top
+                            anchors.bottom: parent.bottom
+                            anchors.margins: Kirigami.Units.largeSpacing
+                            anchors.leftMargin: Kirigami.Units.smallSpacing * 1.5
+                            width: Kirigami.Units.smallSpacing * 0.75
+                            radius: width / 2
+                            color: Kirigami.Theme.highlightColor
+                        }
+                        ColumnLayout {
+                            id: contenidoFicha
+                            anchors.fill: parent
+                            anchors.margins: Kirigami.Units.largeSpacing
+                            anchors.leftMargin: Kirigami.Units.largeSpacing + Kirigami.Units.smallSpacing * 1.5
+                            spacing: Kirigami.Units.smallSpacing
+                            QQC2.Label {
+                                Layout.fillWidth: true
+                                text: ficha.modelData.termino
+                                wrapMode: Text.Wrap
+                                font.weight: Font.DemiBold
+                                font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.08
+                            }
+                            QQC2.Label {
+                                Layout.fillWidth: true
+                                visible: text !== ""
+                                text: raiz.legible(ficha.modelData.definicion)
+                                wrapMode: Text.Wrap
+                                lineHeight: 1.15
+                                color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.textColor, Kirigami.Theme.backgroundColor, 0.12)
+                            }
+                            Item { Layout.fillHeight: true }
+                            // su lugar: un enlace a la hoja
+                            QQC2.AbstractButton {
+                                id: lugarFicha
+                                visible: (ficha.modelData.lugar || "") !== ""
+                                hoverEnabled: true
+                                Layout.alignment: Qt.AlignLeft
+                                onClicked: raiz.irALugar(ficha.modelData.lugar)
+                                Accessible.name: "Ir a " + raiz.legible(ficha.modelData.lugar)
+                                QQC2.ToolTip.text: "Ir a ese lugar del libro"
+                                QQC2.ToolTip.visible: hovered
+                                leftPadding: Kirigami.Units.smallSpacing * 1.5; rightPadding: Kirigami.Units.smallSpacing * 1.5
+                                topPadding: 2; bottomPadding: 2
+                                background: Rectangle {
+                                    radius: height / 2
+                                    color: Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.linkColor, lugarFicha.hovered ? 0.22 : 0.10)
+                                }
+                                contentItem: QQC2.Label {
+                                    text: "↗ " + raiz.legible(ficha.modelData.lugar)
+                                    font: Kirigami.Theme.smallFont
+                                    color: Kirigami.Theme.linkColor
+                                }
+                            }
+                        }
                     }
-                    QQC2.Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: raiz.legible(modelData.definicion); visible: text !== ""; opacity: 0.85 }
                 }
             }
         }
