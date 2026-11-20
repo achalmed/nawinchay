@@ -75,9 +75,9 @@ ColumnLayout {
                     // el contenido respeta su relleno (con ellos, la marca de lo elegido caía encima del texto)
                     leftInset: 0; rightInset: 0; topInset: 0; bottomInset: 0
                     topPadding: Kirigami.Units.smallSpacing * 2; bottomPadding: Kirigami.Units.smallSpacing * 2
-                    background: FondoDeFila {
+                    background: FondoSeleccion {
                         elegida: fila.ListView.isCurrentItem
-                        encima: entrada.hovered
+                        sobre: entrada.hovered
                         pulsada: entrada.pressed
                         foco: entrada.visualFocus
                     }
@@ -121,7 +121,7 @@ ColumnLayout {
                 // el contenido respeta su relleno (con ellos, la marca de lo elegido caía encima del texto)
                 leftInset: 0; rightInset: 0; topInset: 0; bottomInset: 0
                 topPadding: Kirigami.Units.smallSpacing * 2; bottomPadding: Kirigami.Units.smallSpacing * 2
-                background: FondoDeFila { elegida: celda.elegida; marca: false; encima: celda.hovered; pulsada: celda.pressed; foco: celda.visualFocus }
+                background: FondoSeleccion { elegida: celda.elegida; conMarca: false; sobre: celda.hovered; pulsada: celda.pressed; foco: celda.visualFocus }
                 Accessible.name: "Ir a la hoja " + (index + 1)
                 contentItem: ColumnLayout {
                     spacing: Kirigami.Units.smallSpacing

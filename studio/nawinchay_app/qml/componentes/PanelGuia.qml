@@ -72,7 +72,7 @@ QQC2.ScrollView {
                 // el contenido respeta su relleno (con ellos, la marca de lo elegido caía encima del texto)
                 leftInset: 0; rightInset: 0; topInset: 0; bottomInset: 0
                 topPadding: Kirigami.Units.smallSpacing * 2; bottomPadding: Kirigami.Units.smallSpacing * 2
-                background: FondoDeFila { elegida: tecnica.elegida; encima: tecnica.hovered; pulsada: tecnica.pressed; foco: tecnica.visualFocus }
+                background: FondoSeleccion { elegida: tecnica.elegida; sobre: tecnica.hovered; pulsada: tecnica.pressed; foco: tecnica.visualFocus }
                 // el título entero en dos líneas a lo más (antes se cortaba a media frase)
                 contentItem: QQC2.Label {
                     text: tecnica.modelData.titulo

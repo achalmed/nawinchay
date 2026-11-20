@@ -7,6 +7,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
+import GuiComun
 
 Item {
     id: raiz
@@ -93,7 +94,7 @@ Item {
                         // el contenido respeta su relleno (con ellos, la marca de lo elegido caía encima del texto)
                         leftInset: 0; rightInset: 0; topInset: 0; bottomInset: 0
                         topPadding: Kirigami.Units.smallSpacing * 2; bottomPadding: Kirigami.Units.smallSpacing * 2
-                        background: FondoDeFila { elegida: estante.elegido; encima: estante.hovered; pulsada: estante.pressed; foco: estante.visualFocus }
+                        background: FondoSeleccion { elegida: estante.elegido; sobre: estante.hovered; pulsada: estante.pressed; foco: estante.visualFocus }
                         onClicked: { buscador.text = ""; raiz.bib.fijarEstante(modelData.clave) }
                         Accessible.name: modelData.texto + ", " + modelData.n
                         contentItem: RowLayout {

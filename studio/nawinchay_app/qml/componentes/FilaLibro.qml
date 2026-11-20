@@ -31,7 +31,7 @@ QQC2.ItemDelegate {
     // sin los márgenes que el estilo de KDE deja alrededor del fondo: el fondo es la fila entera y
     // el contenido respeta su relleno (con ellos, la marca de lo elegido caía encima del texto)
     leftInset: 0; rightInset: 0; topInset: 0; bottomInset: 0
-    background: FondoDeFila { elegida: raiz.elegida; encima: raiz.hovered; pulsada: raiz.pressed; foco: raiz.visualFocus }
+    background: FondoSeleccion { elegida: raiz.elegida; sobre: raiz.hovered; pulsada: raiz.pressed; foco: raiz.visualFocus }
 
     contentItem: RowLayout {
         spacing: Kirigami.Units.largeSpacing
