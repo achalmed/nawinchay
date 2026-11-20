@@ -133,7 +133,7 @@ def main() -> int:
     parser.add_argument("--definir", action="store_true", help="abre «Definir» con una palabra del PDF")
     parser.add_argument("--seleccion", action="store_true", help="deja un pasaje seleccionado (la barra de anotar a la vista)")
     parser.add_argument("--fichar", action="store_true", help="abre «Fichar…» con un pasaje, simulado")
-    parser.add_argument("--panel", default="", help="el panel lateral: glosas · pasadas · obra · repaso · lectura · guia")
+    parser.add_argument("--panel", default="", help="el panel lateral: glosas · pasadas · obra · repaso · lectura · guia · plan")
     parser.add_argument("--aa", action="store_true", help="abre «Aa» (fuente, tamaño, interlineado, columna y fondo) en un EPUB")
     parser.add_argument("--buscar", default="", help="busca ese texto en el libro abierto (la fila de «Buscar»)")
     parser.add_argument("--fondo", default="", help="papel · tema · sepia (el fondo de un libro de flujo)")
@@ -306,7 +306,7 @@ def main() -> int:
         if args.aa and lector.abierto:
             QMetaObject.invokeMethod(raiz.findChild(QObject, "ajustesLectura"), "open")
         if args.respuesta and lector.abierto:
-            piezas["espacio"].fijarPanel("guia")
+            piezas["espacio"].fijarPanel(args.panel or "guia")
             piezas["guia"].elegirTecnica("sesion")
             piezas["guia"].usarRespuesta(RESPUESTA_MUESTRA, "Quiero entender por qué estudiar es invertir.")
             plan = piezas["guia"].tareasEnCurso

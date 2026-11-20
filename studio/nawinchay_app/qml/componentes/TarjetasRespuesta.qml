@@ -143,7 +143,7 @@ QQC2.ScrollView {
         Tarjeta {
             visible: (raiz.e.tareas || []).length > 0
             titulo: "Su plan"
-            ayuda: "márquelo mientras avanza; también está en el panel Guía"
+            ayuda: "márquelo mientras avanza; también está en la pestaña Plan"
             ListaTareas {
                 Layout.fillWidth: true
                 tareas: studio.guia.tareasDe(raiz.e)

@@ -97,3 +97,17 @@ def test_cada_tarea_lleva_a_su_tecnica():
         ["antes", "parrafo", "recuperar", "cierre", "mapa_previo", "mapa", ""]
     claves = {c for c, *_r in gu.TECNICAS}
     assert {"antes", "parrafo", "recuperar", "cierre", "mapa_previo", "mapa"} <= claves
+
+
+def test_la_hoja_de_ruta_de_la_obra():
+    indice = [{"titulo": "Prólogo", "nivel": 0, "posicion": 3}, {"titulo": "Cap. 1", "nivel": 0, "posicion": 10},
+              {"titulo": "1.1", "nivel": 1, "posicion": 12}, {"titulo": "Cap. 2", "nivel": 0, "posicion": 30}]
+    r = gu.ruta_de_lectura(indice, 50, 15, [{"posicion": 12, "tecnica": "sesion"}, {"posicion": 40, "tecnica": "parrafo"}])
+    assert [(u["titulo"], u["desde"], u["hasta"], u["estado"]) for u in r["unidades"]] == [
+        ("Prólogo", 3, 9, "leida"), ("Cap. 1", 10, 29, "en_curso"), ("Cap. 2", 30, 50, "pendiente")]
+    assert r["unidades"][1]["plan"] and r["unidades"][2]["sesiones"] == 1 and r["leidas"] == 1 and r["enCurso"] == 1
+    # un solo capítulo arriba: se baja al nivel siguiente
+    r = gu.ruta_de_lectura([{"titulo": "Libro", "nivel": 0, "posicion": 1}, {"titulo": "A", "nivel": 1, "posicion": 2},
+                            {"titulo": "B", "nivel": 1, "posicion": 5}], 9, 1)
+    assert [u["titulo"] for u in r["unidades"]] == ["Libro", "A", "B"]
+    assert gu.ruta_de_lectura([], 10, 1) == {"hay": False, "unidades": []}

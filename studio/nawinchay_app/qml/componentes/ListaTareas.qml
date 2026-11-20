@@ -52,12 +52,29 @@ ColumnLayout {
             readonly property bool nuevoMomento: (modelData.momento || "") !== "" && (index === 0 || raiz.tareas[index - 1].momento !== modelData.momento)
             Layout.fillWidth: true
             spacing: 0
-            QQC2.Label {
-                visible: fila.nuevoMomento && !raiz.compacta
-                Layout.topMargin: fila.index > 0 ? Kirigami.Units.smallSpacing : 0
-                text: raiz.nombreMomento[fila.modelData.momento] || ""
-                font: Kirigami.Theme.smallFont
-                color: Kirigami.Theme.disabledTextColor
+            // la cabecera de un momento, como los grupos de la Técnica: su número, su nombre, cuántas y una raya
+            RowLayout {
+                visible: fila.nuevoMomento
+                Layout.fillWidth: true
+                Layout.topMargin: fila.index > 0 ? Kirigami.Units.largeSpacing : Kirigami.Units.smallSpacing
+                Layout.bottomMargin: Kirigami.Units.smallSpacing / 2
+                spacing: Kirigami.Units.smallSpacing * 1.5
+                Rectangle {
+                    implicitWidth: Kirigami.Units.gridUnit * 1.1
+                    implicitHeight: implicitWidth
+                    radius: width / 2
+                    color: Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.highlightColor, 0.16)
+                    border.width: 1
+                    border.color: Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.highlightColor, 0.6)
+                    QQC2.Label { anchors.centerIn: parent; text: ({ antes: 1, durante: 2, despues: 3 })[fila.modelData.momento] || "·"; font: Kirigami.Theme.smallFont }
+                }
+                QQC2.Label { text: raiz.nombreMomento[fila.modelData.momento] || ""; font.weight: Font.DemiBold }
+                QQC2.Label {
+                    text: { const n = raiz.tareas.filter(t => t.momento === fila.modelData.momento); return n.filter(t => t.hecha).length + "/" + n.length }
+                    font: Kirigami.Theme.smallFont
+                    color: Kirigami.Theme.disabledTextColor
+                }
+                Kirigami.Separator { Layout.fillWidth: true; Layout.alignment: Qt.AlignVCenter }
             }
             QQC2.ItemDelegate {
                 id: tarea
@@ -203,9 +220,13 @@ ColumnLayout {
                     spacing: Kirigami.Units.smallSpacing
                     QQC2.Button {
                         visible: (fila.modelData.lugar || "") !== "" && ["leer", "glosar", "fichar"].indexOf(accion.tipo) >= 0
-                        text: "Ir a " + String(fila.modelData.lugar || "").replace(/(\d)?\s*¶\s*(\d+)/g, (m, d, n) => d ? d + ", párr. " + n : " párr. " + n)
+                        readonly property string lugar: String(fila.modelData.lugar || "").replace(/(\d)?\s*¶\s*(\d+)/g, (m, d, n) => d ? d + ", párr. " + n : " párr. " + n)
+                        readonly property string comienzo: lugar.split(/\s*[–-]\s*(?=p\.|hoja|párr)/)[0]
+                        text: "Ir a " + comienzo
                         icon.name: "go-jump"
                         onClicked: raiz.irALugar(fila.modelData.lugar)
+                        QQC2.ToolTip.text: comienzo !== lugar ? "Lleva al comienzo del tramo: " + lugar : "Lleva a ese lugar del libro"
+                        QQC2.ToolTip.visible: hovered
                     }
                     QQC2.Button {
                         visible: accion.tipo === "repasar" || accion.tipo === "obra"

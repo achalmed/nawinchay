@@ -169,6 +169,35 @@ def seccion_de_pdf(esquema: list[dict], hoja: int, hojas: int) -> tuple[int, int
     return mejor[0], min(mejor[1], hojas), mejor[2]
 
 
+def ruta_de_lectura(indice: list[dict], total: int, actual: int, sesiones: list[dict] | None = None) -> dict:
+    """La hoja de ruta de la obra (2026-11-20, pedido del autor): sus unidades (los capítulos: las entradas menos hondas
+    del índice; si son menos de dos, las del nivel siguiente) con su tramo [desde, hasta] en hojas (PDF) o capítulos
+    (EPUB), su estado según dónde se lee (`actual`: leída antes, en curso, pendiente después) y las sesiones guiadas
+    hechas en ella (por su `posicion`). `indice`: [{titulo, nivel, posicion}]. Sin índice, ninguna unidad."""
+    entradas = [e for e in indice if e.get("posicion")]
+    if not entradas or not total:
+        return {"hay": False, "unidades": []}
+    niveles = sorted({e.get("nivel", 0) for e in entradas})
+    nivel = niveles[0]
+    if len([e for e in entradas if e.get("nivel", 0) == nivel]) < 2 and len(niveles) > 1:
+        nivel = niveles[1]
+    tope = [e for e in entradas if e.get("nivel", 0) <= nivel]
+    tope.sort(key=lambda e: e["posicion"])
+    unidades = []
+    for i, e in enumerate(tope):
+        desde = int(e["posicion"])
+        hasta = int(tope[i + 1]["posicion"]) - 1 if i + 1 < len(tope) else int(total)
+        hasta = max(desde, hasta)
+        estado = "leida" if actual > hasta else "en_curso" if desde <= actual <= hasta else "pendiente"
+        hechas = [s for s in (sesiones or []) if s.get("posicion") and desde <= int(s["posicion"]) <= hasta]
+        unidades.append({"titulo": e.get("titulo") or f"Unidad {i + 1}", "desde": desde, "hasta": hasta, "estado": estado,
+                         "pagina": e.get("pagina", ""), "sesiones": len(hechas),
+                         "plan": any(s.get("tecnica") == "sesion" for s in hechas)})
+    leidas = sum(u["estado"] == "leida" for u in unidades)
+    return {"hay": True, "unidades": unidades, "leidas": leidas, "total": len(unidades), "actual": actual, "hojas": int(total),
+            "enCurso": next((i for i, u in enumerate(unidades) if u["estado"] == "en_curso"), -1)}
+
+
 def parrafos(texto: str) -> list[str]:
     """Los párrafos de un texto: los bloques del motor de flujo o las líneas en blanco del PDF; si el PDF no deja
     líneas en blanco, se cortan donde una línea termina en punto y la siguiente empieza en mayúscula."""
@@ -355,7 +384,7 @@ class Sesiones:
         return list(self.datos["sesiones"])
 
     def guardar(self, *, tecnica_clave: str, perfil_clave: str, unidad: str, lugar: str, propio: str, respuesta: str = "",
-                fuente: str = "", estructura: dict | None = None) -> dict:
+                fuente: str = "", estructura: dict | None = None, posicion: int | None = None) -> dict:
         """Una sesión: lo escrito por quien lee (propio) y, si la hubo, la respuesta de la IA (origen llm, sin cotejar)."""
         tecnica(tecnica_clave)
         if not (propio.strip() or respuesta.strip()):
@@ -363,6 +392,8 @@ class Sesiones:
         s = {"id": f"g{len(self.datos['sesiones']) + 1}-{datetime.now().strftime('%Y%m%d%H%M%S')}", "fecha": ahora(),
              "tecnica": tecnica_clave, "perfil": perfil_clave, "unidad": unidad, "lugar": lugar, "propio": propio.strip(),
              "respuesta": respuesta.strip(), "fuente": fuente}
+        if posicion:
+            s["posicion"] = int(posicion)          # la hoja (PDF) o el capítulo (EPUB) donde se hizo: la hoja de ruta
         if estructura:
             s["estructura"] = estructura          # lo que la IA devolvió en su bloque (mapa.separar); lo lee Biblioteca Studio
         if respuesta.strip():

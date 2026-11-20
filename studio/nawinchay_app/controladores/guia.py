@@ -39,6 +39,8 @@ class Guia(QObject):
         self._con_etiquetas: bool | None = None
         lector.cambiado.connect(self._libro_cambiado)
         self.cambiado.connect(self.tareasCambiadas)
+        lector.posicionCambiada.connect(self.tareasCambiadas)
+        lector.capituloCambiado.connect(self.tareasCambiadas)
         self.sesionesCambiadas.connect(self.tareasCambiadas)
         lector.seleccionCambiada.connect(self._ajustar_unidad)
 
@@ -322,6 +324,43 @@ class Guia(QObject):
         elif texto and nueva:
             self.aviso.emit("Lo propuso la IA: cotéjelo con las páginas que cita antes de usarlo; no reemplaza su lectura.", "aviso")
 
+    def _posicion(self) -> int:
+        return int(self.lector.hoja if self.lector.formato == "pdf" else self.lector.capitulo or 0)
+
+    @Property("QVariantMap", notify=tareasCambiadas)
+    def ruta(self) -> dict:
+        """La hoja de ruta de la obra: sus capítulos con su estado, sus sesiones y el avance (guia.ruta_de_lectura)."""
+        if not self.lector.abierto:
+            return {"hay": False, "unidades": []}
+        if self.lector.formato == "pdf":
+            indice = [{"titulo": e["titulo"], "nivel": e["nivel"], "posicion": e["capitulo"], "pagina": e.get("pagina", "")}
+                      for e in self.lector.indice if e.get("seccion") == "Índice"]
+            total = self.lector.hojas
+        else:
+            indice = [{"titulo": e["titulo"], "nivel": e.get("nivel", 0), "posicion": e.get("capitulo")} for e in self.lector.indice]
+            total = self.lector.capitulos
+        return gu.ruta_de_lectura(indice, total, self._posicion(), self._sesiones.lista if self._sesiones else [])
+
+    @Slot(int)
+    def planificarUnidad(self, desde: int) -> None:
+        """«Planificar con la IA» una unidad de la hoja de ruta: va a su comienzo y deja elegidos el plan de la sesión y la
+        sección como unidad; quien lee escribe lo suyo y copia el prompt."""
+        if self.lector.formato == "pdf":
+            self.lector.irAHoja(int(desde))
+        else:
+            self.lector.irACapitulo(int(desde))
+        self.elegirTecnica("sesion")
+        if any(u["clave"] == "seccion" for u in self.unidades):
+            self.elegirUnidad("seccion")
+        self.aviso.emit("Escriba para qué lee esta parte y copie el prompt: la IA le arma su plan.", "pista")
+
+    @Slot(int)
+    def irAUnidad(self, desde: int) -> None:
+        if self.lector.formato == "pdf":
+            self.lector.irAHoja(int(desde))
+        else:
+            self.lector.irACapitulo(int(desde))
+
     @Slot(str, str, result=str)
     def usarRespuesta(self, texto: str, propio: str) -> str:
         """«Usar esta respuesta»: la fija y la guarda ya como sesión del libro (con lo que escribió quien lee), para que no
@@ -397,7 +436,10 @@ class Guia(QObject):
         sesión guardada más reciente que las trae. {id (vacío: en curso), de, tareas: [{…, hecha}], hechas, minutos}."""
         fuente, id_, de = None, "", ""
         con_tareas = [s for s in (self._sesiones.lista if self._sesiones else []) if (s.get("estructura") or {}).get("tareas")]
-        elegida = next((s for s in reversed(con_tareas) if s.get("tecnica") == "sesion"), None) or (con_tareas[-1] if con_tareas else None)
+        planes = [s for s in con_tareas if s.get("tecnica") == "sesion"]
+        unidad = next((u for u in self.ruta.get("unidades", []) if u["estado"] == "en_curso"), None)
+        aqui = [s for s in planes if unidad and s.get("posicion") and unidad["desde"] <= s["posicion"] <= unidad["hasta"]]
+        elegida = (aqui or planes or con_tareas or [None])[-1]
         if elegida:
             fuente, id_, de = elegida["estructura"], elegida["id"], gu.tecnica(elegida["tecnica"])["titulo"] if elegida.get("tecnica") else ""
         elif self._estructura and self._estructura.get("tareas"):
@@ -442,7 +484,7 @@ class Guia(QObject):
         try:
             self._sesiones.guardar(tecnica_clave=self._tecnica, perfil_clave=self.perfil, unidad=self._unidad, lugar=lugar,
                                    propio=propio, respuesta=self._respuesta, fuente=self._ultima_fuente,
-                                   estructura=self._estructura)
+                                   estructura=self._estructura, posicion=self._posicion())
         except ValueError as e:
             self.aviso.emit(str(e), "pista")
             return

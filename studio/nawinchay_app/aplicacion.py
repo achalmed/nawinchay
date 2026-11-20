@@ -41,7 +41,7 @@ DESCRIPCION = ("El lector del ecosistema: PDF y EPUB con las anotaciones de todo
                "la fuente única de subrayados, notas, progreso y horas, y desde ella vuelve a los demás lectores.")
 ACENTO = "teal"                            # el icono del lanzador: la única marca del studio
 VISTAS = (("biblioteca", "Biblioteca", "folder-library"), ("lectura", "Lectura", "document-preview"))
-PANELES = (("glosas", "Glosas"), ("pasadas", "Pasadas"), ("obra", "Obra"), ("repaso", "Repaso"), ("lectura", "Horas"), ("guia", "Guía"))
+PANELES = (("glosas", "Glosas"), ("pasadas", "Pasadas"), ("obra", "Obra"), ("repaso", "Repaso"), ("lectura", "Horas"), ("guia", "Guía"), ("plan", "Plan"))
 
 
 def datos_lanzador() -> dict:

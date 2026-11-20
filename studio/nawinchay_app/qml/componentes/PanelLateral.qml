@@ -52,5 +52,6 @@ ColumnLayout {
         PanelRepaso {}
         PanelEstadisticas {}
         PanelGuia {}
+        PanelPlan {}
     }
 }
