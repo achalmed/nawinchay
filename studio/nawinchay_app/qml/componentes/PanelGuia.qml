@@ -318,19 +318,41 @@ QQC2.ScrollView {
     // la respuesta para leerla con calma: una ventana grande con el documento en su columna de lectura
     Kirigami.Dialog {
         id: ventanaLeer
+        objectName: "ventanaLeer"
         parent: QQC2.Overlay.overlay
         title: "Lo que respondió la IA"
         showCloseButton: false
         preferredWidth: Math.min(Kirigami.Units.gridUnit * 46, parent ? parent.width * 0.9 : Kirigami.Units.gridUnit * 46)
         preferredHeight: parent ? parent.height * 0.85 : Kirigami.Units.gridUnit * 30
         padding: 0
-        VistaTexto {
+        property string vista: "tarjetas"
+        onOpened: vista = (raiz.g.estructura.captado || raiz.g.estructura.conceptos) ? "tarjetas" : "texto"
+        ColumnLayout {
             implicitWidth: ventanaLeer.preferredWidth
             implicitHeight: ventanaLeer.preferredHeight - Kirigami.Units.gridUnit * 5
-            markdown: true
-            anchoLectura: Kirigami.Units.gridUnit * 40
-            texto: raiz.g.respuesta
-            nombreAccesible: "Lo que devolvió la IA"
+            spacing: 0
+            SelectorSegmentado {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.margins: Kirigami.Units.smallSpacing
+                opciones: [{ clave: "tarjetas", texto: "Tarjetas", icono: "view-list-details" }, { clave: "texto", texto: "Texto completo", icono: "text-x-generic" }]
+                actual: ventanaLeer.vista
+                onElegida: clave => ventanaLeer.vista = clave
+            }
+            StackLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                currentIndex: ventanaLeer.vista === "tarjetas" ? 0 : 1
+                TarjetasRespuesta {
+                    estructura: raiz.g.estructura
+                    leftPadding: Kirigami.Units.largeSpacing * 2; rightPadding: Kirigami.Units.largeSpacing * 2
+                }
+                VistaTexto {
+                    markdown: true
+                    anchoLectura: Kirigami.Units.gridUnit * 40
+                    texto: raiz.g.respuesta
+                    nombreAccesible: "Lo que devolvió la IA"
+                }
+            }
         }
         customFooterActions: [
             Kirigami.Action { text: "Descartar"; icon.name: "edit-delete"; onTriggered: { raiz.g.descartarRespuesta(); ventanaLeer.close() } },

@@ -33,6 +33,7 @@ class Guia(QObject):
         self._tecnica = "antes"
         self._unidad = "obra"
         self._respuesta = ""
+        self._estructura = None
         self._ultima_fuente = ""
         self._con_etiquetas: bool | None = None
         lector.cambiado.connect(self._libro_cambiado)
@@ -44,6 +45,7 @@ class Guia(QObject):
         self._sesiones = gu.Sesiones(d) if d else None
         self._con_etiquetas = None
         self._respuesta = ""
+        self._estructura = None
         self._ajustar_unidad()
         self.cambiado.emit()
         self.sesionesCambiadas.emit()
@@ -115,6 +117,12 @@ class Guia(QObject):
     def respuesta(self):
         return self._respuesta
 
+    @Property("QVariantMap", notify=cambiado)
+    def estructura(self):
+        """Lo estructurado de la respuesta (el bloque yaml que pide el prompt): captado, omitido, distinto, conceptos,
+        preguntas, etiquetas y relaciones; vacío si la IA no lo trajo."""
+        return self._estructura or {}
+
     @Property("QVariantList", notify=sesionesCambiadas)
     def sesiones(self):
         if not self._sesiones:
@@ -133,6 +141,7 @@ class Guia(QObject):
         if clave != self._tecnica and clave in [c for c, *_r in gu.TECNICAS]:
             self._tecnica = clave
             self._respuesta = ""
+            self._estructura = None
             self._unidad = ""
             self._ajustar_unidad()
             self.cambiado.emit()
@@ -299,15 +308,20 @@ class Guia(QObject):
         if "<entrada>" in texto:
             self.aviso.emit("Eso es el prompt, no la respuesta: péguelo en su chat de IA y traiga aquí lo que ella devuelva.", "aviso")
             return
+        from nawinchay_app.mapa import separar
         nueva = not self._respuesta
-        self._respuesta = texto
+        cuerpo, self._estructura, problema = separar(texto)
+        self._respuesta = cuerpo
         self.cambiado.emit()
-        if texto and nueva:
+        if problema:
+            self.aviso.emit(f"La respuesta se guarda, pero sin sus tarjetas: {problema}.", "aviso")
+        elif texto and nueva:
             self.aviso.emit("Lo propuso la IA: cotéjelo con las páginas que cita antes de usarlo; no reemplaza su lectura.", "aviso")
 
     @Slot()
     def descartarRespuesta(self) -> None:
         self._respuesta = ""
+        self._estructura = None
         self.cambiado.emit()
 
     @Slot(str)
@@ -323,11 +337,13 @@ class Guia(QObject):
             lugar = self.lector.tituloCapitulo or f"cap. {self.lector.capitulo}"
         try:
             self._sesiones.guardar(tecnica_clave=self._tecnica, perfil_clave=self.perfil, unidad=self._unidad, lugar=lugar,
-                                   propio=propio, respuesta=self._respuesta, fuente=self._ultima_fuente)
+                                   propio=propio, respuesta=self._respuesta, fuente=self._ultima_fuente,
+                                   estructura=self._estructura)
         except ValueError as e:
             self.aviso.emit(str(e), "pista")
             return
         self._respuesta = ""
+        self._estructura = None
         self.cambiado.emit()
         self.sesionesCambiadas.emit()
         self.aviso.emit("Sesión guardada en el diario del libro. " + gu.tecnica(self._tecnica)["sigue"], "positivo")

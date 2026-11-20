@@ -1,0 +1,59 @@
+"""test_mapa.py — la respuesta de la IA como dato (2026-11-19): el bloque yaml `nawinchay:` que pide el prompt se
+separa del cuerpo y se valida; sin bloque o con uno roto, la respuesta se conserva; el mapa junta conceptos y relaciones
+de varias sesiones sin distinguir mayúsculas ni tildes."""
+
+from nawinchay_app import guia as gu
+from nawinchay_app.mapa import CIERRE, mapa, separar
+
+RESPUESTA = """**Su versión**
+
+Captó la idea central.
+
+```yaml
+nawinchay:
+  captado:
+    - texto: "El capital humano es inversión"
+      lugar: "hoja 1 ¶1"
+  omitido:
+    - "el costo de oportunidad"
+  conceptos:
+    - termino: "Capital humano"
+      definicion: "Gasto que eleva la capacidad productiva futura."
+      lugar: "hoja 1 ¶1"
+  preguntas: ["¿Cómo se mide el retorno?"]
+  etiquetas: [Educación, inversión]
+  relaciones:
+    - {de: "Capital humano", tipo: causa, a: "Ingreso futuro"}
+    - {de: "Educación", tipo: inventado, a: "Capital humano"}
+```
+"""
+
+
+def test_separa_el_bloque_y_lo_valida():
+    cuerpo, e, problema = separar(RESPUESTA)
+    assert problema == "" and "```" not in cuerpo and cuerpo.startswith("**Su versión**")
+    assert e["captado"] == [{"texto": "El capital humano es inversión", "lugar": "hoja 1 ¶1"}]
+    assert e["omitido"] == [{"texto": "el costo de oportunidad", "lugar": ""}]
+    assert e["conceptos"][0]["termino"] == "Capital humano" and e["etiquetas"] == ["educación", "inversión"]
+    assert e["relaciones"][1]["tipo"] == "se_relaciona"          # un tipo desconocido no pasa tal cual
+
+
+def test_sin_bloque_o_roto_conserva_la_respuesta():
+    assert separar("Solo texto.") == ("Solo texto.", None, "")
+    cuerpo, e, problema = separar("Texto\n```yaml\nnawinchay: [rota\n```")
+    assert e is None and problema and cuerpo.startswith("Texto")
+
+
+def test_el_mapa_junta_sesiones_sin_tildes_ni_mayusculas():
+    _c, e1, _p = separar(RESPUESTA)
+    e2 = {"conceptos": [{"termino": "capital humano", "definicion": "Otra definición.", "lugar": "hoja 2 ¶1"}],
+          "relaciones": [{"de": "capital humano", "tipo": "contrasta", "a": "Capital físico"}], "etiquetas": ["inversión"]}
+    m = mapa([{"estructura": e1}, {"estructura": e2}, {"sin": "estructura"}])
+    ch = next(c for c in m["conceptos"] if c["termino"].lower() == "capital humano")
+    assert ch["veces"] == 2 and len(ch["definiciones"]) == 2 and ch["lugares"] == ["hoja 1 ¶1", "hoja 2 ¶1"]
+    assert len(m["relaciones"]) == 3 and ["inversión", 2] in m["etiquetas"]
+
+
+def test_el_prompt_pide_el_bloque():
+    r = gu.prompt("parrafo", "", "texto de muestra")
+    assert "nawinchay:" in r["prompt"] and r["prompt"].index(CIERRE.strip()[:40]) < r["prompt"].index("<entrada>")

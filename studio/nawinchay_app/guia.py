@@ -291,6 +291,8 @@ def prompt(tecnica_clave: str, perfil_clave: str, entrada: str) -> dict:
             fuente_perfil = f"{CARPETA}/{archivo.name}"
             partes.append(f"\n\n---\n\nPerfil del documento que se lee ({pf['titulo']}): aplícalo a la técnica de arriba; si discrepan "
                           f"en cómo se lee este tipo de documento, manda el perfil; en qué entregar, manda la técnica.\n\n{_limpio(archivo, repo)}")
+    from nawinchay_app.mapa import CIERRE             # 2026-11-19: lo estructurado al final, para leerlo y para el mapa
+    partes.append(CIERRE)
     partes.append(f"\n\n<entrada>\n{entrada}\n</entrada>\n")
     return {"prompt": "".join(partes), "fuente": fuente, "perfil": fuente_perfil}
 
@@ -338,7 +340,7 @@ class Sesiones:
         return list(self.datos["sesiones"])
 
     def guardar(self, *, tecnica_clave: str, perfil_clave: str, unidad: str, lugar: str, propio: str, respuesta: str = "",
-                fuente: str = "") -> dict:
+                fuente: str = "", estructura: dict | None = None) -> dict:
         """Una sesión: lo escrito por quien lee (propio) y, si la hubo, la respuesta de la IA (origen llm, sin cotejar)."""
         tecnica(tecnica_clave)
         if not (propio.strip() or respuesta.strip()):
@@ -346,6 +348,8 @@ class Sesiones:
         s = {"id": f"g{len(self.datos['sesiones']) + 1}-{datetime.now().strftime('%Y%m%d%H%M%S')}", "fecha": ahora(),
              "tecnica": tecnica_clave, "perfil": perfil_clave, "unidad": unidad, "lugar": lugar, "propio": propio.strip(),
              "respuesta": respuesta.strip(), "fuente": fuente}
+        if estructura:
+            s["estructura"] = estructura          # lo que la IA devolvió en su bloque (mapa.separar); lo lee Biblioteca Studio
         if respuesta.strip():
             s["origen_respuesta"] = {"autor": "llm", "herramienta": "Un chat de IA externo, con el prompt de la lectura guiada de Ñawinchay",
                                      "verificacion": "pendiente"}

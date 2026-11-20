@@ -70,6 +70,40 @@ def preparar_muestra(carpeta: Path) -> dict:
     return {"pdf": pdf, "epub": epub, "md": md}
 
 
+# una respuesta de la IA inventada, sobre el libro de muestra (para --respuesta): texto propio, nunca de una obra real
+RESPUESTA_MUESTRA = """**Su versión**
+
+Captó que estudiar es invertir. Le faltó el costo de lo que se deja de ganar.
+
+```yaml
+nawinchay:
+  captado:
+    - texto: "Estudiar es una inversión: se gasta hoy y el rendimiento llega después"
+      lugar: "p. 45 ¶1"
+  omitido:
+    - texto: "El costo incluye el ingreso que se deja de ganar mientras se estudia"
+      lugar: "p. 46 ¶1"
+  distinto:
+    - texto: "No es un gasto perdido: queda incorporado en quien lo recibe"
+      lugar: "p. 45 ¶1"
+  conceptos:
+    - termino: "Capital humano"
+      definicion: "Todo gasto que eleva la capacidad productiva futura de una persona."
+      lugar: "p. 45 ¶1"
+    - termino: "Costo de oportunidad"
+      definicion: "Lo que se deja de ganar por estudiar en lugar de trabajar."
+      lugar: "p. 46 ¶1"
+  preguntas:
+    - "¿Por qué el crédito para financiar la educación es escaso?"
+    - "¿Cómo se compara el valor presente de los ingresos con el costo?"
+  etiquetas: [capital humano, inversión, educación]
+  relaciones:
+    - {de: "Capital humano", tipo: causa, a: "Ingreso futuro"}
+    - {de: "Costo de oportunidad", tipo: parte_de, a: "Capital humano"}
+```
+"""
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Captura de Ñawinchay sobre los libros de muestra")
     parser.add_argument("salida")
@@ -86,6 +120,7 @@ def main() -> int:
     parser.add_argument("--doble", action="store_true", help="dos hojas lado a lado (PDF)")
     parser.add_argument("--miniaturas", action="store_true", help="el panel de la izquierda en miniaturas (PDF)")
     parser.add_argument("--menu", action="store_true", help="abre el menú del primer resaltado de la hoja (PDF)")
+    parser.add_argument("--respuesta", action="store_true", help="la Guía con una respuesta de muestra de la IA y su ventana de lectura")
     parser.add_argument("--ancho", type=int, default=1440)
     parser.add_argument("--alto", type=int, default=900)
     args = parser.parse_args()
@@ -248,6 +283,10 @@ def main() -> int:
             raiz.findChild(QObject, "barraLectura").setProperty("buscando", True)
         if args.aa and lector.abierto:
             QMetaObject.invokeMethod(raiz.findChild(QObject, "ajustesLectura"), "open")
+        if args.respuesta and lector.abierto:
+            piezas["espacio"].fijarPanel("guia")
+            piezas["guia"].fijarRespuesta(RESPUESTA_MUESTRA)
+            QMetaObject.invokeMethod(raiz.findChild(QObject, "ventanaLeer"), "open")
         app.capturar(args.salida, espera_ms=2500)
 
     QTimer.singleShot(600, listo)

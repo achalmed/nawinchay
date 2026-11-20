@@ -1,0 +1,145 @@
+"""nawinchay_app/mapa.py — la respuesta de la IA como dato y el mapa de lo leído (pedido del autor, 2026-11-19).
+
+1. `CIERRE` es lo que la Guía añade a cada prompt: que la IA cierre su respuesta con un bloque ```yaml `nawinchay:` con
+   lo estructurado (lo captado, lo omitido, lo entendido distinto, conceptos, preguntas, etiquetas y relaciones), cada
+   cosa con su lugar [hoja N ¶M] cuando lo tenga.
+2. `separar(texto)` saca ese bloque de la respuesta: devuelve el cuerpo para leer y la estructura validada (listas de
+   textos o de diccionarios con las claves esperadas; lo demás se descarta). Lo de la IA queda `origen: llm`.
+3. `mapa(sesiones)` junta las estructuras de todas las sesiones de un libro: cada concepto (por su término, sin
+   distinguir mayúsculas ni tildes al agrupar) con sus definiciones, lugares y etiquetas, y las relaciones entre ellos.
+   El mapa no se ve aquí sino en Biblioteca Studio (decisión del autor): este módulo es el contrato que carga por ruta,
+   en solo lectura, sobre las sesiones del diario de cada libro (`diario.estudio["guia"]["sesiones"][*]["estructura"]`).
+   Nada se exporta a Obsidian.
+"""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+
+import yaml
+
+TIPOS = ("causa", "contrasta", "ejemplifica", "define", "parte_de", "depende_de", "se_relaciona")
+NOMBRE_TIPO = {"causa": "causa", "contrasta": "contrasta con", "ejemplifica": "ejemplifica", "define": "define",
+               "parte_de": "es parte de", "depende_de": "depende de", "se_relaciona": "se relaciona con"}
+LISTAS = ("captado", "omitido", "distinto")
+MAXIMO = 40                      # elementos por lista: lo demás se descarta
+
+CIERRE = """
+
+---
+
+Cierre obligatorio para Ñawinchay (el lector donde se estudia este texto): después de tu respuesta, en el idioma de
+la persona, añade AL FINAL un solo bloque de código ```yaml con esta forma exacta (omite las claves que no apliquen;
+usa solo lo que está en el texto de la entrada; `lugar` como en la entrada, p. ej. «hoja 1 ¶1»):
+
+```yaml
+nawinchay:
+  captado:      # lo que la persona entendió bien
+    - texto: "…"
+      lugar: "hoja 1 ¶1"
+  omitido:      # lo esencial que no mencionó
+    - texto: "…"
+      lugar: "…"
+  distinto:     # lo que entendió de otro modo, o su duda, aclarada
+    - texto: "…"
+      lugar: "…"
+  conceptos:
+    - termino: "…"
+      definicion: "… (en una o dos frases, según el texto)"
+      lugar: "…"
+  preguntas:    # para seguir pensando o para el repaso
+    - "…"
+  etiquetas: ["…", "…"]          # 3 a 6 temas del pasaje, en minúsculas
+  relaciones:   # entre conceptos de arriba
+    - de: "…"
+      tipo: causa      # causa | contrasta | ejemplifica | define | parte_de | depende_de | se_relaciona
+      a: "…"
+```
+"""
+
+_BLOQUE = re.compile(r"```ya?ml[ \t]*\n(.*?)```", re.S | re.I)
+
+
+def _texto(v, largo: int = 600) -> str:
+    return " ".join(str(v).split())[:largo] if v not in (None, "") else ""
+
+
+def _items(lista, claves: tuple[str, ...]) -> list[dict]:
+    salida = []
+    for x in (lista or [])[:MAXIMO] if isinstance(lista, list) else []:
+        if isinstance(x, dict):
+            d = {c: _texto(x.get(c)) for c in claves}
+        else:
+            d = {claves[0]: _texto(x)} | {c: "" for c in claves[1:]}
+        if d[claves[0]]:
+            salida.append(d)
+    return salida
+
+
+def separar(texto: str) -> tuple[str, dict | None, str]:
+    """(cuerpo, estructura, problema): el cuerpo sin el último bloque yaml de Ñawinchay, la estructura validada (None si
+    no la hay o no se pudo leer) y, si no se pudo, por qué (para avisar sin perder la respuesta)."""
+    texto = (texto or "").strip()
+    bloques = list(_BLOQUE.finditer(texto))
+    for m in reversed(bloques):
+        try:
+            datos = yaml.safe_load(m.group(1))
+        except yaml.YAMLError as e:
+            return texto, None, f"el bloque yaml no se pudo leer ({str(e).splitlines()[0]})"
+        if isinstance(datos, dict) and isinstance(datos.get("nawinchay"), dict):
+            d = datos["nawinchay"]
+            estructura = {c: _items(d.get(c), ("texto", "lugar")) for c in LISTAS}
+            estructura["conceptos"] = _items(d.get("conceptos"), ("termino", "definicion", "lugar"))
+            estructura["preguntas"] = [_texto(p) for p in (d.get("preguntas") or [])[:MAXIMO] if _texto(p)] if isinstance(d.get("preguntas"), list) else []
+            etq = d.get("etiquetas") or []
+            estructura["etiquetas"] = [_texto(e, 60).lower() for e in (etq if isinstance(etq, list) else [etq])[:MAXIMO] if _texto(e)]
+            rel = _items(d.get("relaciones"), ("de", "tipo", "a"))
+            for r in rel:
+                r["tipo"] = r["tipo"].lower().replace(" ", "_") if r["tipo"].lower().replace(" ", "_") in TIPOS else "se_relaciona"
+            estructura["relaciones"] = [r for r in rel if r["de"] and r["a"]]
+            cuerpo = (texto[:m.start()] + texto[m.end():]).strip()
+            return cuerpo, estructura, ""
+    return texto, None, "" if not bloques else "el bloque yaml no trae «nawinchay:»"
+
+
+def clave(termino: str) -> str:
+    """El término para agrupar: sin tildes, en minúsculas y con los espacios colapsados."""
+    t = unicodedata.normalize("NFKD", termino or "")
+    return " ".join("".join(c for c in t if not unicodedata.combining(c)).lower().split())
+
+
+def mapa(sesiones: list[dict]) -> dict:
+    """{conceptos: [{termino, definiciones, lugares, etiquetas, veces}], relaciones: [{de, tipo, a}], etiquetas: [[e, n]]}
+    de las estructuras de las sesiones de un libro (las más recientes ganan el nombre del concepto)."""
+    conceptos: dict[str, dict] = {}
+    relaciones: dict[tuple, dict] = {}
+    etiquetas: dict[str, int] = {}
+
+    def concepto(termino: str) -> dict:
+        k = clave(termino)
+        c = conceptos.setdefault(k, {"termino": termino, "definiciones": [], "lugares": [], "etiquetas": [], "veces": 0})
+        c["termino"] = termino
+        return c
+
+    for s in sesiones:
+        e = s.get("estructura") or {}
+        etq = e.get("etiquetas") or []
+        for x in etq:
+            etiquetas[x] = etiquetas.get(x, 0) + 1
+        for c in e.get("conceptos") or []:
+            d = concepto(c["termino"])
+            d["veces"] += 1
+            if c.get("definicion") and c["definicion"] not in d["definiciones"]:
+                d["definiciones"].append(c["definicion"])
+            if c.get("lugar") and c["lugar"] not in d["lugares"]:
+                d["lugares"].append(c["lugar"])
+            for x in etq:
+                if x not in d["etiquetas"]:
+                    d["etiquetas"].append(x)
+        for r in e.get("relaciones") or []:
+            de, a = concepto(r["de"]), concepto(r["a"])
+            relaciones[(clave(r["de"]), r["tipo"], clave(r["a"]))] = {"de": de["termino"], "tipo": r["tipo"], "a": a["termino"]}
+    lista = sorted(conceptos.values(), key=lambda c: (-c["veces"], clave(c["termino"])))
+    return {"conceptos": lista, "relaciones": list(relaciones.values()),
+            "etiquetas": sorted(([e, n] for e, n in etiquetas.items()), key=lambda x: (-x[1], x[0]))}

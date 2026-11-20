@@ -12,6 +12,7 @@ viven en [docs/decisiones.md](docs/decisiones.md).
 
 | fecha | qué | dónde se ve |
 |---|---|---|
+| 2026-11-19 | **La respuesta de la IA como dato**: el prompt de la Guía pide al final un bloque ```yaml `nawinchay:` (lo captado, lo omitido, lo entendido distinto con su lugar, conceptos, preguntas, etiquetas y relaciones; `mapa.CIERRE`); `mapa.separar` lo valida y la sesión lo guarda en el diario (`estructura`); la ventana de lectura lo muestra en tarjetas o el texto completo | `tests/test_mapa.py`; `docs/figuras/nawinchay-tarjetas-ia.png`; `studio/capturar.py --respuesta` |
 | 2026-11-19 | **El acabado de toda la ventana, al nivel de la barra de la selección** (el autor: «sorpréndeme»; sobre las piezas de gui-comun 4.2, `97d087b`): la barra de la selección pasa a `BarraFlotante`, `GrupoOpciones`, `OpcionColor` y `BotonCierre` (igual a la vista); la hoja del PDF es papel con sombra sobre una mesa (y las miniaturas); las tres cabeceras de la lectura a una misma altura, con selectores segmentados (Índice · Miniaturas, Una · Dos, los seis paneles del margen, Todas · Esta hoja, Biblioteca · Lectura); los conmutadores de la barra teñidos, no bloques del acento; lo elegido teñido con su marca (índice, estantes, técnicas, el libro abierto); los libros con lomo, avance a todo el ancho y cifras como `EtiquetaNivel`; «Para hoy» en tarjetas; las glosas como tarjetas del color de su intención con la nota escrita en su lugar y las acciones sin saltos; los paneles del margen con márgenes, «Temas» con su rótulo; `BotonPrincipal` en Fichar, Obra, Repaso, Pasadas y Guía; sin cierres rojos (búsqueda, Fichar, Definir, Nota, Ir); «Aa» flotante con muestras de fondo; la cinta con tirador y puntos de color; en el celular la hoja «Al ancho» y la barra ya no se cortan | `tests/run.sh` (81); `docs/figuras/nawinchay-acabado.png` (antes y después, claro y oscuro) |
 | 2026-11-19 | **La barra de la selección, rediseñada** (lo pidió el autor: «mejorar visualmente estas opciones»): las intenciones como chips con su color y estado al pasar y al elegir, los grupos separados, los atajos en la ayuda emergente, un cierre discreto; claro, oscuro y celular | `tests/run.sh` (81); `docs/figuras/nawinchay-barra-anotar.png` (antes y después), `-barra-anotar-estados.png` (ratón, elegida y foco por teclado, comprobados con eventos reales), `-pdf-claro.png` |
 | 2026-11-19 | **Lo que el autor encontró al usarlo** (decisiones §2.8): sin congelamientos con libros largos (el índice, «Obra», el repaso y las fichas de la Biblioteca), una glosa por pasaje al hacerla suya, seleccionar como en cualquier lector (arrastre en vivo, doble y triple clic), el menú de un resaltado al hacer clic, los bordes de los paneles arrastrables, el zoom, una o dos hojas y las miniaturas | `tests/run.sh` (81; `test_vista.py`, `test_raton.py`); `docs/figuras/nawinchay-pdf-menu-glosa.png`, `-dos-hojas.png`, `-miniaturas.png` |
@@ -32,15 +33,9 @@ Nada.
 
 ## Por hacer
 
-- 2026-11-19 · dueño: director, con el autor (el sábado 2026-11-22, al reponerse el uso) · **la respuesta de la IA como
-  dato y un mapa de lo leído** (pedido del autor): (1) que cada prompt de `prompts/15 lectura guiada` pida, además del
-  texto, un bloque final ```yaml con lo estructurado (lo captado y lo omitido con su lugar [hoja ¶], conceptos con
-  definición, preguntas abiertas, etiquetas, relaciones «A causa/contrasta/ejemplifica B»), cambio que se hace en el
-  repo de prompts con su normativa; (2) que Ñawinchay lo lea (`gui_comun`/`guia.py`, simulando y validando: lo de la IA
-  queda `origen: llm` hasta que el autor lo coteje) y lo presente en tarjetas: su versión, lo que faltó, conceptos,
-  preguntas; (3) que las etiquetas y relaciones de todas las sesiones formen un grafo de conceptos del libro (y entre
-  libros) en una pestaña «Mapa», exportable a notas de Obsidian con enlaces `[[concepto]]`, sin escribir en el vault sin
-  simular. Hoy (`eef5a94` y siguiente) la respuesta ya se lee como documento con «Leer en grande».
+- 2026-11-19 · dueño: director · el mapa de lo leído en Biblioteca Studio (decisión del autor: ahí se ve, nada se
+  exporta a Obsidian): lee en solo lectura las `estructura` de las sesiones del diario de cada libro con
+  `nawinchay_app/mapa.py` (`mapa()`) y dibuja los conceptos y sus relaciones del libro y entre libros.
 - 2026-11-19 · dueño: **el autor** · usar la pestaña Guía con un libro real y un chat de IA (el plan, párrafo a párrafo y recordar sin mirar, al menos) y anotar aquí lo que no convenza; las técnicas aún no se probaron con un modelo real.
 - 2026-11-19 · dueño: **el autor** · revisar el nombre y la propuesta (aprobados por delegación; la maqueta ya la aprobó
   él) y usarlo con libros reales: `/usr/bin/python3 ~/Documents/nawinchay/studio/main.py`. Lo que no convenza se anota aquí.
