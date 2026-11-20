@@ -76,6 +76,33 @@ VentanaBase {
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 18
             }
             BotonAccion { accion: ventana.accion("archivo.abrir"); conTexto: ventana.width > Kirigami.Units.gridUnit * 40 }
+            // el libro abierto, fuera de aquí: su carpeta en Dolphin y los otros lectores (2026-11-20, pedido del autor)
+            QQC2.ToolButton {
+                id: botonFuera
+                visible: lector.abierto
+                icon.name: "document-open-folder"
+                text: "Abrir con"
+                display: ventana.width > Kirigami.Units.gridUnit * 40 ? QQC2.AbstractButton.TextBesideIcon : QQC2.AbstractButton.IconOnly
+                down: menuFuera.visible
+                onClicked: menuFuera.popup(botonFuera, 0, botonFuera.height)
+                Accessible.name: "Abrir el libro fuera de Ñawinchay"
+                QQC2.ToolTip.text: "Mostrar en su carpeta o abrir en Okular o KOReader"
+                QQC2.ToolTip.visible: hovered && !menuFuera.visible
+                QQC2.Menu {
+                    id: menuFuera
+                    Repeater {
+                        model: ["archivo.carpeta", "archivo.okular", "archivo.koreader"]
+                        delegate: QQC2.MenuItem {
+                            required property string modelData
+                            readonly property var accion: ventana.accion(modelData)
+                            text: accion ? accion.textoPlano : ""
+                            icon.name: accion ? accion.icono : ""
+                            enabled: accion ? accion.habilitada : false
+                            onTriggered: if (accion) accion.disparar()
+                        }
+                    }
+                }
+            }
             BotonAccion { accion: ventana.accion("base.simular"); visible: lector.abierto; conTexto: false }
             BotonAccion { accion: ventana.accion("base.volcar"); visible: lector.abierto && lector.pendiente; conTexto: ventana.width > Kirigami.Units.gridUnit * 40 }
             BotonAccion { accion: ventana.accion("ventana.paleta"); conTexto: false }

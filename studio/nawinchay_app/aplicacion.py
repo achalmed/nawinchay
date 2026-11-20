@@ -172,6 +172,9 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
     acciones.registrar("archivo.okular", "Abrir en &Okular", "okular", None, "Archivo", habilitada=False,
                        al_disparar=lambda *_: _abrir_con("okular", lector.ruta),
                        descripcion="Formularios, firmas digitales y sellos siguen en Okular; sus anotaciones vuelven a la base")
+    acciones.registrar("archivo.koreader", "Abrir en &KOReader", "koreader", None, "Archivo", habilitada=False,
+                       al_disparar=lambda *_: _abrir_con("koreader", lector.ruta),
+                       descripcion="Leer en KOReader (PDF o EPUB); sus subrayados y su avance vuelven a la base de lectura")
     acciones.registrar("archivo.carpeta", "Mostrar en &Dolphin", "system-file-manager", None, "Archivo", habilitada=False,
                        al_disparar=lambda *_: _abrir_con("dolphin", "--select", lector.ruta))
     # --- Ver
@@ -253,7 +256,7 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
                        marcada=lector.volcarSolo, al_disparar=lambda *_: lector.fijarVolcarSolo(not lector.volcarSolo))
 
     acciones.definir_menus([
-        ("&Archivo", ["archivo.abrir", "archivo.cerrar", "|", "archivo.okular", "archivo.carpeta", "|", "app.salir"]),
+        ("&Archivo", ["archivo.abrir", "archivo.cerrar", "|", "archivo.okular", "archivo.koreader", "archivo.carpeta", "|", "app.salir"]),
         ("&Ver", [f"ver.{n}" for n, *_r in VISTAS] + ["|"] + [f"ver.panel.{n}" for n, _t in PANELES] + ["ver.solo_hoja", "|", "ver.indice", "ver.margen", "|", "ver.letra_mas", "ver.letra_menos", "ver.ajustar_ancho", "ver.ajustar_hoja", "ver.doble", "|", "ventana.pantalla_completa"]),
         ("&Ir", ["ir.siguiente", "ir.anterior", "ir.hoja", "|", "ir.buscar"]),
         ("A&notar", ["anotar.resaltar", "|"] + [f"anotar.{c}" for c, *_r in INTENCIONES] + ["|", "anotar.nota", "anotar.fichar", "anotar.definir", "anotar.copiar", "|"] + [f"guia.{c}" for c in ("explicar", "vocabulario", "otra_lengua", "parrafo")]),
@@ -277,6 +280,7 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
         for nombre in ("archivo.cerrar", "archivo.carpeta", "ir.siguiente", "ir.anterior", "ir.hoja", "ir.buscar", "base.simular", "base.releer"):
             acciones.habilitar(nombre, abierto)
         acciones.habilitar("archivo.okular", abierto and lector.formato == "pdf")
+        acciones.habilitar("archivo.koreader", abierto and lector.formato in ("pdf", "epub"))
         acciones.habilitar("guia.copiar", abierto)
         acciones.habilitar("guia.pegar", abierto)
         acciones.habilitar("base.volcar", abierto and lector.pendiente)
