@@ -33,6 +33,11 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Fixed
 
+- 2026-11-19 · La Guía decía «eso es el prompt» sin decir dónde iba la respuesta de la IA: tras copiar el prompt (en
+  el panel o desde la barra de la selección) aparecen tres pasos y la caja «Pegue aquí la respuesta de la IA», que
+  acepta Ctrl+V; «Pegar la respuesta» pega en ella. En la barra de la selección, «Nota» y «Fichar» sin los puntos
+  suspensivos, que se leían como texto cortado.
+
 - 2026-11-19 · En el celular la hoja «Al ancho» se salía por la derecha y la barra de la lectura se cortaba: la columna
   de la hoja ya no crece con el ancho mínimo de su barra, la barra se queda con lo esencial y la ventana baja a 20
   unidades de ancho. Las tablas de un EPUB o un Markdown con un filete (no el borde doble de HTML); «1 ficha».

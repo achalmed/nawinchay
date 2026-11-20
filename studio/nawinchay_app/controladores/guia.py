@@ -283,16 +283,27 @@ class Guia(QObject):
 
     @Slot()
     def pegarDeLaIa(self) -> None:
+        """La respuesta de la IA desde el portapapeles (el botón «Pegar la respuesta»)."""
         texto = (QGuiApplication.clipboard().text() or "").strip()
         if not texto:
-            self.aviso.emit("El portapapeles está vacío.", "pista")
+            self.aviso.emit("El portapapeles está vacío: copie en el chat lo que respondió la IA y vuelva a pegarlo.", "pista")
+            return
+        self.fijarRespuesta(texto)
+
+    @Slot(str)
+    def fijarRespuesta(self, texto: str) -> None:
+        """La respuesta de la IA, pegada o escrita en su caja (2026-11-19: el autor no sabía dónde pegarla)."""
+        texto = (texto or "").strip()
+        if texto == self._respuesta:
             return
         if "<entrada>" in texto:
-            self.aviso.emit("Eso es el prompt, no la respuesta: copie lo que devolvió la IA.", "aviso")
+            self.aviso.emit("Eso es el prompt, no la respuesta: péguelo en su chat de IA y traiga aquí lo que ella devuelva.", "aviso")
             return
+        nueva = not self._respuesta
         self._respuesta = texto
         self.cambiado.emit()
-        self.aviso.emit("Lo propuso la IA: cotéjelo con las páginas que cita antes de usarlo; no reemplaza su lectura.", "aviso")
+        if texto and nueva:
+            self.aviso.emit("Lo propuso la IA: cotéjelo con las páginas que cita antes de usarlo; no reemplaza su lectura.", "aviso")
 
     @Slot()
     def descartarRespuesta(self) -> None:

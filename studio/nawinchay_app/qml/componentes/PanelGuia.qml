@@ -11,6 +11,11 @@ import GuiComun
 QQC2.ScrollView {
     id: raiz
     readonly property var g: studio.guia
+    property bool promptCopiado: false          // tras «Copiar el prompt»: los tres pasos y la caja de la respuesta
+    Connections {          // también cuando se copia desde la barra de la selección (el menú «Guía», Ctrl+Alt+E)
+        target: raiz.g
+        function onAviso(texto, nivel) { if (texto.indexOf("Prompt copiado") === 0) raiz.promptCopiado = true }
+    }
     contentWidth: availableWidth
 
     ColumnLayout {
@@ -115,14 +120,16 @@ QQC2.ScrollView {
             BotonPrincipal {
                 text: "Copiar el prompt"
                 icon.name: "edit-copy"
-                onClicked: { raiz.g.fijarPropio(propio.text); raiz.g.copiarPrompt() }
+                onClicked: { raiz.g.fijarPropio(propio.text); raiz.g.copiarPrompt(); raiz.promptCopiado = true }
                 QQC2.ToolTip.text: "Ctrl+Alt+G"
                 QQC2.ToolTip.visible: hovered
             }
             QQC2.Button {
-                text: "Pegar lo de la IA"
+                text: "Pegar la respuesta"
                 icon.name: "edit-paste"
-                onClicked: raiz.g.pegarDeLaIa()
+                onClicked: { raiz.promptCopiado = true; raiz.g.pegarDeLaIa() }
+                QQC2.ToolTip.text: "Pega en la caja de abajo lo que respondió la IA (cópielo antes en su chat)"
+                QQC2.ToolTip.visible: hovered
             }
             QQC2.Button {
                 text: "Guardar la sesión"
@@ -132,6 +139,27 @@ QQC2.ScrollView {
             }
         }
 
+        // 2026-11-19: el camino de ida y vuelta con la IA, dicho en tres pasos, y la caja donde va su respuesta
+        QQC2.Label {
+            Layout.fillWidth: true
+            visible: raiz.promptCopiado && raiz.g.respuesta === ""
+            wrapMode: Text.Wrap
+            textFormat: Text.StyledText
+            text: "<b>1.</b> Pegue el prompt en su chat de IA (Ctrl+V) y envíelo.<br><b>2.</b> Copie lo que responda la IA.<br>"
+                  + "<b>3.</b> Péguelo en la caja de abajo (Ctrl+V) o con «Pegar la respuesta»."
+        }
+        QQC2.TextArea {
+            id: cajaRespuesta
+            Layout.fillWidth: true
+            Layout.minimumHeight: Kirigami.Units.gridUnit * 5
+            visible: raiz.promptCopiado || raiz.g.respuesta !== ""
+            wrapMode: TextEdit.Wrap
+            placeholderText: "Pegue aquí la respuesta de la IA (Ctrl+V)"
+            text: raiz.g.respuesta
+            onEditingFinished: raiz.g.fijarRespuesta(text)
+            Keys.onPressed: event => { if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_V) Qt.callLater(() => raiz.g.fijarRespuesta(cajaRespuesta.text)) }
+            Accessible.name: "La respuesta de la IA"
+        }
         Kirigami.InlineMessage {
             Layout.fillWidth: true
             visible: raiz.g.respuesta !== ""
@@ -140,14 +168,6 @@ QQC2.ScrollView {
             actions: [
                 Kirigami.Action { text: "Descartar"; icon.name: "edit-delete"; onTriggered: raiz.g.descartarRespuesta() }
             ]
-        }
-        QQC2.TextArea {
-            Layout.fillWidth: true
-            visible: raiz.g.respuesta !== ""
-            readOnly: true
-            wrapMode: TextEdit.Wrap
-            text: raiz.g.respuesta
-            Accessible.name: "Lo que devolvió la IA"
         }
 
         RowLayout {

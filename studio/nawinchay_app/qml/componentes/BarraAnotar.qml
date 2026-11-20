@@ -1,7 +1,7 @@
 // BarraAnotar.qml — aparece con una selección y flota sobre el libro. Tres grupos:
 //   1. «Anotar como»: las cinco intenciones (cita, paráfrasis, dato, concepto, duda) como chips con su color, en un
 //      pozo propio; la elegida (la de Ctrl+H) va rellena y con borde, las demás se tiñen al pasar el ratón.
-//   2. Lo que se hace con el pasaje: «Nota…», «Fichar…», «Definir» (hasta tres palabras), «Copiar» y «Guía».
+//   2. Lo que se hace con el pasaje: «Nota», «Fichar», «Definir» (hasta tres palabras), «Copiar» y «Guía».
 //   3. Soltar la selección, discreto, al final.
 // El color de cada intención es un dato que llega de Python; lo demás sale del tema. Los atajos, en la ayuda
 // emergente. Si el ancho no alcanza, las acciones quedan solo con su icono; si tampoco, las intenciones van arriba.
@@ -21,7 +21,7 @@ BarraFlotante {
     // las acciones solo con su icono cuando su texto no cabe (estimado sin depender de sí mismo: sin bucles)
     readonly property bool compacta: dosFilas || disponible < anchoConTextos
     readonly property real anchoConTextos: {
-        const textos = ["Nota…", "Fichar…", "Copiar", "Guía"].concat(botonDefinir.visible ? ["Definir"] : [])
+        const textos = ["Nota", "Fichar", "Copiar", "Guía"].concat(botonDefinir.visible ? ["Definir"] : [])
         const porBoton = Kirigami.Units.iconSizes.smallMedium + Kirigami.Units.smallSpacing * 6
         let ancho = pozo.implicitWidth + fila.columnSpacing + cerrar.implicitWidth + Kirigami.Units.smallSpacing * 4
                     + leftPadding + rightPadding
@@ -71,7 +71,7 @@ BarraFlotante {
             Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
             spacing: 0
             QQC2.ToolButton {
-                text: "Nota…"
+                text: "Nota"
                 icon.name: "document-edit"
                 display: raiz.compacta ? QQC2.AbstractButton.IconOnly : QQC2.AbstractButton.TextBesideIcon
                 onClicked: studio.acciones.accion("anotar.nota").disparar()
@@ -80,7 +80,7 @@ BarraFlotante {
                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
             }
             QQC2.ToolButton {
-                text: "Fichar…"
+                text: "Fichar"
                 icon.name: "document-new"
                 display: raiz.compacta ? QQC2.AbstractButton.IconOnly : QQC2.AbstractButton.TextBesideIcon
                 onClicked: studio.acciones.accion("anotar.fichar").disparar()
