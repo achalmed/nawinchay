@@ -361,7 +361,8 @@ class Estudio(QObject):
     def resumenRepaso(self):
         if not self._tarjetas:
             return "Este libro aún no tiene fichas en sus escritos: fiche un pasaje (Ctrl+Alt+F) y vuelva."
-        partes = [f"{len(self._cola)} por repasar hoy de {len(self._tarjetas)} fichas"]
+        total = len(self._tarjetas)
+        partes = [f"{len(self._cola)} por repasar hoy de {total} ficha" + ("" if total == 1 else "s")]
         if self._respuestas:
             partes.append(f"{len(self._respuestas)} respondidas (sin guardar)")
         if self._proxima is not None and not self._cola:

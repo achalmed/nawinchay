@@ -6,6 +6,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
+import GuiComun
 
 QQC2.ScrollView {
     id: raiz
@@ -13,9 +14,11 @@ QQC2.ScrollView {
     contentWidth: availableWidth
 
     ColumnLayout {
-        width: raiz.availableWidth - Kirigami.Units.largeSpacing
-        x: Kirigami.Units.smallSpacing
+        // los márgenes del margen: el contenido no toca las pestañas ni el borde de la ventana
+        width: raiz.availableWidth - Kirigami.Units.largeSpacing * 2
+        x: Kirigami.Units.largeSpacing
         spacing: Kirigami.Units.smallSpacing
+        Item { Layout.preferredHeight: Kirigami.Units.smallSpacing }
 
         QQC2.Label {
             Layout.fillWidth: true
@@ -58,12 +61,26 @@ QQC2.ScrollView {
                 text: section
             }
             delegate: QQC2.ItemDelegate {
+                id: tecnica
                 required property var modelData
+                readonly property bool elegida: modelData.clave === raiz.g.tecnica
                 width: lista.width
-                text: modelData.titulo
-                highlighted: modelData.clave === raiz.g.tecnica
                 onClicked: raiz.g.elegirTecnica(modelData.clave)
-                Accessible.name: modelData.momentoTexto + ": " + modelData.titulo
+                Accessible.name: modelData.momentoTexto + ": " + modelData.titulo + (elegida ? ", elegida" : "")
+                leftPadding: Kirigami.Units.largeSpacing
+                // sin los márgenes que el estilo de KDE deja alrededor del fondo: el fondo es la fila entera y
+                // el contenido respeta su relleno (con ellos, la marca de lo elegido caía encima del texto)
+                leftInset: 0; rightInset: 0; topInset: 0; bottomInset: 0
+                topPadding: Kirigami.Units.smallSpacing * 2; bottomPadding: Kirigami.Units.smallSpacing * 2
+                background: FondoDeFila { elegida: tecnica.elegida; encima: tecnica.hovered; pulsada: tecnica.pressed; foco: tecnica.visualFocus }
+                // el título entero en dos líneas a lo más (antes se cortaba a media frase)
+                contentItem: QQC2.Label {
+                    text: tecnica.modelData.titulo
+                    wrapMode: Text.WordWrap
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
+                    font.weight: tecnica.elegida ? Font.DemiBold : Font.Normal
+                }
             }
         }
 
@@ -95,10 +112,9 @@ QQC2.ScrollView {
         Flow {
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing
-            QQC2.Button {
+            BotonPrincipal {
                 text: "Copiar el prompt"
                 icon.name: "edit-copy"
-                highlighted: true
                 onClicked: { raiz.g.fijarPropio(propio.text); raiz.g.copiarPrompt() }
                 QQC2.ToolTip.text: "Ctrl+Alt+G"
                 QQC2.ToolTip.visible: hovered

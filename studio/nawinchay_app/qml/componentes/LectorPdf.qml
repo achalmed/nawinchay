@@ -32,6 +32,12 @@ Item {
         interval: 30
         onTriggered: hojas.positionViewAtIndex(Math.max(0, raiz.filaDe(lector.hoja)), ListView.Beginning)
     }
+    // la mesa sobre la que está el papel: apenas más oscura (o más clara) que la vista, para que la hoja blanca se lea
+    // como papel en claro y no deslumbre en oscuro
+    readonly property bool oscuro: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
+    readonly property color mesa: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, oscuro ? 0.03 : 0.07)
+    Rectangle { anchors.fill: parent; color: raiz.mesa }
+
     function acercar(factor) { lector.fijarZoom(Math.max(0.25, Math.min(5, raiz.escala * factor))) }
 
     PdfDocument { id: documento; source: lector.rutaUrl }
@@ -110,25 +116,27 @@ Item {
         }
     }
 
-    component HojaPdf: Rectangle {
+    // la hoja: papel sobre la mesa, con la sombra del tema (más honda en oscuro). Como PaginaQtPdf de gui-comun (que no
+    // se exporta en su qmldir): QtPdf pinta la página sin fondo y devuelve currentFrame a 0 al cargar; el papel blanco es
+    // del documento y el fotograma se fija a mano
+    component HojaPdf: Kirigami.ShadowedRectangle {
         id: papel
         property int numero: 1
         objectName: "hoja" + numero
         readonly property size tam: numero <= documento.pageCount ? documento.pagePointSize(numero - 1) : raiz.hojaTipo
         width: tam.width * raiz.escala
         height: tam.height * raiz.escala
-        color: "transparent"
-        border.color: Kirigami.Theme.disabledTextColor
+        color: "white"
         border.width: 1
+        border.color: Qt.alpha(Qt.darker(raiz.mesa, 2), raiz.oscuro ? 0.5 : 0.18)
+        shadow.size: Kirigami.Units.largeSpacing * 1.5
+        shadow.yOffset: Kirigami.Units.smallSpacing / 2
+        shadow.color: Qt.alpha(Qt.darker(raiz.mesa, raiz.oscuro ? 3 : 2.2), raiz.oscuro ? 0.7 : 0.28)
 
-        // como PaginaQtPdf de gui-comun (que no se exporta en su qmldir): QtPdf pinta la página sin fondo y devuelve
-        // currentFrame a 0 al cargar; el papel blanco es del documento y el fotograma se fija a mano
-        Rectangle { anchors.fill: imagen; color: "white" }
         PdfPageImage {
             id: imagen
             function fijar() { if (currentFrame !== papel.numero - 1) currentFrame = papel.numero - 1 }
             anchors.fill: parent
-            anchors.margins: 1
             document: documento
             currentFrame: papel.numero - 1
             onStatusChanged: fijar()

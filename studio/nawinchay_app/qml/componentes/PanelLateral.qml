@@ -1,40 +1,47 @@
 // PanelLateral.qml — el margen con sus pestañas: Glosas (lo anotado por todos los lectores), Pasadas (C3.4), Obra (la
-// ficha de obra, C3.1), Repaso (Leitner, C3.2), Lectura (las horas de todos los lectores) y Guía (la lectura guiada por prompt).
-// Ctrl+Alt+1 a Ctrl+Alt+6.
+// ficha de obra, C3.1), Repaso (Leitner, C3.2), Horas (las horas de todos los lectores) y Guía (la lectura guiada por
+// prompt). Ctrl+Alt+1 a Ctrl+Alt+6. Las pestañas son un selector segmentado (el acabado de la familia) en una cabecera del
+// mismo alto que la barra de la hoja y la del índice; si el margen es tan angosto que no caben, un desplegable.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
+import GuiComun
 
 ColumnLayout {
     id: raiz
     readonly property var espacio: studio.espacio
+    readonly property var opciones: espacio.paneles.map((p, i) => ({ clave: p.nombre, texto: p.texto, atajo: "Ctrl+Alt+" + (i + 1) }))
     spacing: 0
 
-    FontMetrics { id: medida; font: pestanas.font }
-    QQC2.TabBar {
-        id: pestanas
-        readonly property real textoTotal: {
-            let t = 0
-            for (let i = 0; i < espacio.paneles.length; ++i) t += medida.advanceWidth(espacio.paneles[i].texto) + Kirigami.Units.largeSpacing * 2
-            return Math.max(1, t)
-        }
+    RowLayout {
         Layout.fillWidth: true
-        Layout.preferredWidth: raiz.width
-        currentIndex: espacio.indicePanel
-        onCurrentIndexChanged: espacio.fijarPanelPorIndice(currentIndex)
-        Repeater {
-            model: espacio.paneles.length
-            delegate: QQC2.TabButton {
-                required property int index
-                // cada pestaña en proporción a su texto: todas a la vista y sin recortar mientras el margen alcance
-                width: raiz.width * (medida.advanceWidth(text) + Kirigami.Units.largeSpacing * 2) / pestanas.textoTotal
-                text: espacio.paneles[index].texto
-                QQC2.ToolTip.text: "Ctrl+Alt+" + (index + 1)
-                QQC2.ToolTip.visible: hovered
-            }
+        Layout.preferredHeight: Kirigami.Units.gridUnit * 2.5
+        Layout.leftMargin: Kirigami.Units.smallSpacing
+        Layout.rightMargin: Kirigami.Units.smallSpacing
+        SelectorSegmentado {
+            id: pestanas
+            titulo: "Paneles del margen"
+            compacto: true
+            visible: implicitWidth <= raiz.width - Kirigami.Units.smallSpacing * 2
+            Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
+            Layout.fillWidth: false
+            opciones: raiz.opciones
+            actual: raiz.espacio.panel
+            onElegida: (clave) => raiz.espacio.fijarPanel(clave)
+        }
+        QQC2.ComboBox {
+            visible: !pestanas.visible
+            Layout.fillWidth: true
+            model: raiz.opciones
+            textRole: "texto"
+            valueRole: "clave"
+            currentIndex: raiz.espacio.indicePanel
+            onActivated: raiz.espacio.fijarPanel(currentValue)
+            Accessible.name: "Panel del margen"
         }
     }
+    Kirigami.Separator { Layout.fillWidth: true }
     StackLayout {
         Layout.fillWidth: true
         Layout.fillHeight: true

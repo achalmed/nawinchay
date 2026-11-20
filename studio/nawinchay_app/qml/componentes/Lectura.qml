@@ -39,7 +39,10 @@ Item {
 
             Item {
                 QQC2.SplitView.fillWidth: true
-                QQC2.SplitView.minimumWidth: Kirigami.Units.gridUnit * 16
+                QQC2.SplitView.minimumWidth: Math.min(Kirigami.Units.gridUnit * 16, division.width)
+                // sin este tope, con el índice y el margen escondidos (el celular) la hoja quedaba más ancha que la
+                // ventana y «Al ancho» se salía por la derecha
+                QQC2.SplitView.maximumWidth: division.width - (indice.visible ? indice.width : 0) - (margen.visible ? margen.width : 0)
                 ColumnLayout {
                     anchors.fill: parent
                     spacing: 0
@@ -48,6 +51,7 @@ Item {
                     Loader {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
+                        Layout.minimumWidth: 0
                         active: lector.abierto
                         sourceComponent: lector.formato === "pdf" ? pdf : flujo
                     }

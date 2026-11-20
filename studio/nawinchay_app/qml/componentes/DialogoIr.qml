@@ -10,6 +10,7 @@ Kirigami.Dialog {
     title: lector.formato === "pdf" ? "Ir a la hoja" : "Ir al capítulo"
     padding: Kirigami.Units.largeSpacing
     standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+    showCloseButton: false              // sin la × roja de la cabecera: Cancelar o Esc
     onOpened: { numero.value = lector.formato === "pdf" ? lector.hoja : lector.capitulo; numero.forceActiveFocus() }
     onAccepted: lector.irACapitulo(numero.value)
 

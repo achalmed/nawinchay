@@ -5,6 +5,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
+import GuiComun
 
 Kirigami.Dialog {
     id: raiz
@@ -19,37 +20,29 @@ Kirigami.Dialog {
 
     Connections { target: studio.fichador; function onPedirDialogo() { raiz.open() } }
 
-    customFooterActions: [
-        Kirigami.Action {
-            text: "Copiar la cita"
-            icon.name: "edit-copy"
-            enabled: raiz.f.cita !== ""
-            onTriggered: raiz.f.copiarCita()
-        },
-        Kirigami.Action {
-            text: "Simular"
-            icon.name: "system-run"
-            shortcut: "F5"
-            enabled: !raiz.f.ocupado
-            onTriggered: raiz.f.simular()
-        },
-        Kirigami.Action {
-            text: "Guardar la ficha"
-            icon.name: "document-save"
-            enabled: raiz.f.puedeGuardar && !raiz.f.ocupado
-            onTriggered: raiz.f.guardar()
-        }
-    ]
+    // sin la × roja de la cabecera (el tema de iconos la pinta como un círculo rojo): se cierra con Esc o con «Cancelar»
+    showCloseButton: false
+    Shortcut { sequence: "F5"; enabled: raiz.opened && !raiz.f.ocupado; onActivated: raiz.f.simular() }
 
     ColumnLayout {
         spacing: Kirigami.Units.largeSpacing
 
         RowLayout {
-            QQC2.ButtonGroup { id: grupo }
-            QQC2.RadioButton { text: "Textual"; checked: !raiz.parafrasis; QQC2.ButtonGroup.group: grupo; onClicked: raiz.f.fijar("tipo", "textual") }
-            QQC2.RadioButton { text: "Paráfrasis"; checked: raiz.parafrasis; QQC2.ButtonGroup.group: grupo; onClicked: raiz.f.fijar("tipo", "parafrasis") }
+            Layout.fillWidth: true
+            // textual o paráfrasis: dos opciones del mismo pozo, como los chips de la barra de la selección
+            SelectorSegmentado {
+                titulo: "Tipo de ficha"
+                opciones: [{ clave: "textual", texto: "Textual", icono: "format-text-blockquote", descripcion: "La cita literal, con su página" },
+                           { clave: "parafrasis", texto: "Paráfrasis", icono: "document-edit", descripcion: "Con sus palabras (120 como mucho)" }]
+                actual: raiz.parafrasis ? "parafrasis" : "textual"
+                onElegida: (clave) => raiz.f.fijar("tipo", clave)
+            }
             Item { Layout.fillWidth: true }
-            QQC2.Label { text: raiz.d.clave ? raiz.d.clave : "sin clave todavía"; opacity: 0.7 }
+            EtiquetaNivel {
+                text: raiz.d.clave ? raiz.d.clave : "sin clave todavía"
+                nivel: raiz.d.clave ? "" : "neutro"
+                icono: "bookmarks"
+            }
         }
 
         QQC2.Label {
@@ -65,6 +58,7 @@ Kirigami.Dialog {
             Layout.fillWidth: true
             QQC2.TextField {
                 Kirigami.FormData.label: "Página impresa:"
+                Layout.fillWidth: true
                 text: raiz.d.pagina || ""
                 onEditingFinished: raiz.f.fijar("pagina", text)
             }
@@ -79,6 +73,7 @@ Kirigami.Dialog {
             }
             QQC2.ComboBox {
                 Kirigami.FormData.label: "Categoría:"
+                Layout.fillWidth: true
                 model: raiz.f.categorias
                 currentIndex: raiz.f.categorias.indexOf(raiz.d.categoria || "")
                 onActivated: raiz.f.fijar("categoria", currentText)
@@ -89,6 +84,16 @@ Kirigami.Dialog {
                 placeholderText: "Dónde y para qué la usará"
                 text: raiz.d.uso || ""
                 onEditingFinished: raiz.f.fijar("uso", text)
+            }
+            QQC2.TextArea {
+                Kirigami.FormData.label: raiz.parafrasis ? "Fidelidad:" : "Análisis:"
+                Layout.fillWidth: true
+                Layout.minimumHeight: Kirigami.Units.gridUnit * 3
+                wrapMode: TextEdit.Wrap
+                placeholderText: raiz.parafrasis ? "Control de fidelidad (opcional)" : "Lo que piensa del pasaje (opcional)"
+                text: raiz.d.analisis || ""
+                onEditingFinished: raiz.f.fijar("analisis", text)
+                Accessible.name: raiz.parafrasis ? "Control de fidelidad" : "Análisis"
             }
         }
 
@@ -108,15 +113,6 @@ Kirigami.Dialog {
                 onEditingFinished: raiz.f.fijar("parafrasis", text)
                 Accessible.name: "Paráfrasis"
             }
-        }
-        QQC2.TextArea {
-            Layout.fillWidth: true
-            Layout.preferredHeight: Kirigami.Units.gridUnit * 3
-            wrapMode: TextEdit.Wrap
-            placeholderText: raiz.parafrasis ? "Control de fidelidad (opcional)" : "Análisis (opcional)"
-            text: raiz.d.analisis || ""
-            onEditingFinished: raiz.f.fijar("analisis", text)
-            Accessible.name: placeholderText
         }
 
         Kirigami.InlineMessage {
@@ -139,5 +135,36 @@ Kirigami.Dialog {
                    + (raiz.s.nuevaFuente ? " El libro se añade a las fuentes del escrito." : "")
         }
         QQC2.BusyIndicator { visible: raiz.f.ocupado; running: visible; Layout.alignment: Qt.AlignHCenter }
+
+        // las acciones: copiar y simular a la izquierda; guardar, la principal, con el relleno del acento
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.topMargin: Kirigami.Units.smallSpacing
+            spacing: Kirigami.Units.smallSpacing
+            QQC2.Button {
+                text: "Copiar la cita"
+                icon.name: "edit-copy"
+                flat: true
+                enabled: raiz.f.cita !== ""
+                onClicked: raiz.f.copiarCita()
+            }
+            Item { Layout.fillWidth: true }
+            QQC2.Button { text: "Cancelar"; flat: true; onClicked: raiz.close() }
+            QQC2.Button {
+                text: "Simular"
+                icon.name: "system-run"
+                enabled: !raiz.f.ocupado
+                onClicked: raiz.f.simular()
+                QQC2.ToolTip.text: "Simular (F5): qué archivo escribiría y si el literal está en su página"
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+            }
+            BotonPrincipal {
+                text: "Guardar la ficha"
+                icon.name: "document-save"
+                enabled: raiz.f.puedeGuardar && !raiz.f.ocupado
+                onClicked: raiz.f.guardar()
+            }
+        }
     }
 }

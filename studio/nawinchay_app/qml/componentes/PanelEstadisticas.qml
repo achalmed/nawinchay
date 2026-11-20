@@ -13,9 +13,11 @@ QQC2.ScrollView {
     contentWidth: availableWidth
 
     ColumnLayout {
-        width: raiz.availableWidth - Kirigami.Units.largeSpacing
-        x: Kirigami.Units.smallSpacing
+        // los márgenes del margen: el contenido no toca las pestañas ni el borde de la ventana
+        width: raiz.availableWidth - Kirigami.Units.largeSpacing * 2
+        x: Kirigami.Units.largeSpacing
         spacing: Kirigami.Units.largeSpacing
+        Item { Layout.preferredHeight: Kirigami.Units.smallSpacing }
 
         Kirigami.Heading { level: 4; text: "Este libro" }
         QQC2.Label {
@@ -24,7 +26,7 @@ QQC2.ScrollView {
             visible: raiz.l.tiempo !== undefined
             text: (raiz.l.tiempo || "0 min") + " en " + (raiz.l.sesiones || 0) + " sesiones"
                   + (raiz.l.dias ? " · " + raiz.l.dias + " días" : "")
-                  + (raiz.l.paginasHora ? " · " + raiz.l.paginasHora + " páginas por hora" : "")
+                  + (raiz.l.paginasHora ? " · " + Number(raiz.l.paginasHora).toLocaleString(Qt.locale(), "f", 1) + " páginas por hora" : "")
         }
         Repeater {
             model: raiz.l.origenes || []
@@ -45,36 +47,55 @@ QQC2.ScrollView {
 
         Kirigami.Separator { Layout.fillWidth: true }
         Kirigami.Heading { level: 4; text: "Las últimas 12 semanas, en todos los lectores" }
+        // las horas por semana: barras redondeadas del acento (tenue la semana sin lectura), las horas encima y la semana
+        // debajo (una de cada dos, para que no se monten). El Grafico de la base (QuickCharts) no pinta con el render de
+        // software de las capturas y monta las doce etiquetas en un margen angosto: queda pedido a gui-comun.
         Item {
             id: barras
             Layout.fillWidth: true
-            Layout.preferredHeight: Kirigami.Units.gridUnit * 6
+            Layout.preferredHeight: Kirigami.Units.gridUnit * 7
             Accessible.name: "Horas de lectura por semana"
-            Row {
-                anchors.fill: parent
-                spacing: 2
-                Repeater {
-                    model: raiz.s.semanas
-                    delegate: Item {
-                        required property var modelData
-                        width: (barras.width - 2 * 11) / 12
-                        height: barras.height
-                        Rectangle {
-                            anchors.bottom: parent.bottom
-                            anchors.bottomMargin: etiqueta.height
-                            width: parent.width
-                            height: Math.max(1, (parent.height - etiqueta.height) * modelData.proporcion)
-                            color: Kirigami.Theme.highlightColor
-                            opacity: modelData.segundos > 0 ? 0.85 : 0.2
-                        }
-                        QQC2.Label {
-                            id: etiqueta
-                            anchors.bottom: parent.bottom
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            text: modelData.horas > 0 ? modelData.horas : ""
-                            font: Kirigami.Theme.smallFont
-                            opacity: 0.7
-                        }
+            readonly property real paso: width / Math.max(1, (raiz.s.semanas || []).length)
+            readonly property real alto: height - etiquetaAlto.implicitHeight * 2 - Kirigami.Units.smallSpacing * 2
+            QQC2.Label { id: etiquetaAlto; visible: false; text: "0"; font.pointSize: Kirigami.Theme.smallFont.pointSize }
+            Rectangle {          // la línea de base
+                x: 0; width: parent.width; height: 1
+                y: etiquetaAlto.implicitHeight + Kirigami.Units.smallSpacing + barras.alto
+                color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.2)
+            }
+            Repeater {
+                model: raiz.s.semanas
+                delegate: Item {
+                    required property var modelData
+                    required property int index
+                    x: index * barras.paso
+                    width: barras.paso
+                    height: barras.height
+                    Rectangle {
+                        id: barra
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: Math.max(Kirigami.Units.smallSpacing, parent.width * 0.62)
+                        height: Math.max(2, barras.alto * modelData.proporcion)
+                        y: etiquetaAlto.implicitHeight + Kirigami.Units.smallSpacing + barras.alto - height
+                        radius: Math.min(width / 2, Kirigami.Units.cornerRadius)
+                        color: modelData.segundos > 0 ? Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.highlightColor, 0.75)
+                                                      : Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.12)
+                    }
+                    QQC2.Label {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: barra.y - height - 1
+                        visible: modelData.horas > 0
+                        text: Number(modelData.horas).toLocaleString(Qt.locale(), "f", 1)
+                        font.pointSize: Kirigami.Theme.smallFont.pointSize * 0.9
+                        opacity: 0.75
+                    }
+                    QQC2.Label {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: parent.bottom
+                        visible: (index % 2) === ((raiz.s.semanas || []).length - 1) % 2
+                        text: modelData.etiqueta || ""
+                        font.pointSize: Kirigami.Theme.smallFont.pointSize * 0.9
+                        opacity: 0.6
                     }
                 }
             }

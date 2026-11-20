@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
+import GuiComun
 
 QQC2.ScrollView {
     id: raiz
@@ -12,20 +13,37 @@ QQC2.ScrollView {
     contentWidth: availableWidth
 
     ColumnLayout {
-        width: raiz.availableWidth - Kirigami.Units.largeSpacing
-        x: Kirigami.Units.smallSpacing
+        // los márgenes del margen: el contenido no toca las pestañas ni el borde de la ventana
+        width: raiz.availableWidth - Kirigami.Units.largeSpacing * 2
+        x: Kirigami.Units.largeSpacing
         spacing: Kirigami.Units.largeSpacing
+        Item { Layout.preferredHeight: Kirigami.Units.smallSpacing }
 
+        // las cinco cajas de Leitner: cada una una baldosa con cuántas fichas tiene; la de la ficha que se repasa, teñida
         RowLayout {
             Layout.fillWidth: true
+            spacing: Kirigami.Units.smallSpacing
             Repeater {
                 model: raiz.e.cajas
-                delegate: ColumnLayout {
+                delegate: Rectangle {
                     required property var modelData
+                    readonly property bool actual: raiz.t.hay === true && (raiz.t.caja || 1) === modelData.caja
                     Layout.fillWidth: true
-                    spacing: 0
-                    QQC2.Label { text: modelData.n; font.bold: true; Layout.alignment: Qt.AlignHCenter; font.features: { "tnum": 1 } }
-                    QQC2.Label { text: "caja " + modelData.caja; opacity: 0.7; font: Kirigami.Theme.smallFont; Layout.alignment: Qt.AlignHCenter }
+                    implicitHeight: columna.implicitHeight + Kirigami.Units.smallSpacing * 2
+                    radius: Kirigami.Units.cornerRadius
+                    color: actual ? Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.highlightColor, 0.22)
+                         : Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.05)
+                    border.width: 1
+                    border.color: actual ? Kirigami.Theme.highlightColor
+                                : Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.12)
+                    Accessible.name: "Caja " + modelData.caja + ": " + modelData.n + (modelData.n === 1 ? " ficha" : " fichas")
+                    ColumnLayout {
+                        id: columna
+                        anchors.centerIn: parent
+                        spacing: 0
+                        QQC2.Label { text: modelData.n; font.weight: Font.DemiBold; font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.3; opacity: modelData.n > 0 ? 1 : 0.45; Layout.alignment: Qt.AlignHCenter; font.features: { "tnum": 1 } }
+                        QQC2.Label { text: "caja " + modelData.caja; opacity: 0.7; font.pointSize: Kirigami.Theme.smallFont.pointSize; Layout.alignment: Qt.AlignHCenter }
+                    }
                 }
             }
         }
@@ -61,9 +79,9 @@ QQC2.ScrollView {
                 Flow {
                     Layout.fillWidth: true
                     spacing: Kirigami.Units.smallSpacing
-                    QQC2.Button { text: "Mostrar la ficha"; visible: !raiz.e.mostrada; onClicked: raiz.e.mostrar() }
-                    QQC2.Button { text: "La sabía"; icon.name: "go-up"; visible: raiz.e.mostrada; onClicked: raiz.e.responder(true) }
-                    QQC2.Button { text: "Repasar luego"; icon.name: "go-first"; visible: raiz.e.mostrada; onClicked: raiz.e.responder(false) }
+                    BotonPrincipal { text: "Mostrar la ficha"; icon.name: "view-visible"; visible: !raiz.e.mostrada; onClicked: raiz.e.mostrar() }
+                    BotonPrincipal { text: "La sabía"; icon.name: "dialog-ok"; visible: raiz.e.mostrada; onClicked: raiz.e.responder(true) }
+                    QQC2.Button { text: "Repasar luego"; icon.name: "view-refresh"; visible: raiz.e.mostrada; onClicked: raiz.e.responder(false) }
                 }
             }
         }
@@ -71,8 +89,8 @@ QQC2.ScrollView {
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing
             visible: raiz.e.respondidas > 0
-            QQC2.Button { text: "Guardar el repaso"; icon.name: "document-save"; highlighted: true; onClicked: raiz.e.guardarRepaso() }
-            QQC2.Button { text: "Descartar"; icon.name: "edit-undo"; onClicked: raiz.e.descartarRepaso() }
+            BotonPrincipal { text: "Guardar el repaso"; icon.name: "document-save"; onClicked: raiz.e.guardarRepaso() }
+            QQC2.Button { text: "Descartar"; icon.name: "edit-undo"; flat: true; onClicked: raiz.e.descartarRepaso() }
         }
     }
 }

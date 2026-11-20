@@ -53,14 +53,6 @@ Item {
                 onActivated: raiz.bib.fijarOrden(currentValue)
                 Accessible.name: "Ordenar por"
             }
-            QQC2.Button {
-                visible: !raiz.angosto
-                text: "Abrir archivo…"
-                icon.name: "document-open"
-                onClicked: studio.acciones.accion("archivo.abrir").disparar()
-                QQC2.ToolTip.text: "Ctrl+O"
-                QQC2.ToolTip.visible: hovered
-            }
         }
         Kirigami.Separator { Layout.fillWidth: true }
 
@@ -76,27 +68,37 @@ Item {
                 Layout.fillWidth: false
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 13
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 13
+                QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
                 ListView {
                     id: estantes
                     model: raiz.bib.estantes
                     clip: true
+                    topMargin: Kirigami.Units.smallSpacing
+                    leftMargin: Kirigami.Units.smallSpacing
+                    rightMargin: Kirigami.Units.smallSpacing
                     section.property: "grupo"
                     section.delegate: Kirigami.ListSectionHeader {
                         required property string section
-                        width: ListView.view.width
+                        width: ListView.view.width - Kirigami.Units.smallSpacing * 2
                         text: section
                         visible: section !== ""
                         height: visible ? implicitHeight : 0
                     }
                     delegate: QQC2.ItemDelegate {
+                        id: estante
                         required property var modelData
-                        width: ListView.view.width
-                        highlighted: raiz.bib.busqueda === "" && raiz.bib.estante === modelData.clave
+                        readonly property bool elegido: raiz.bib.busqueda === "" && raiz.bib.estante === modelData.clave
+                        width: ListView.view.width - Kirigami.Units.smallSpacing * 2
+                        // sin los márgenes que el estilo de KDE deja alrededor del fondo: el fondo es la fila entera y
+                        // el contenido respeta su relleno (con ellos, la marca de lo elegido caía encima del texto)
+                        leftInset: 0; rightInset: 0; topInset: 0; bottomInset: 0
+                        topPadding: Kirigami.Units.smallSpacing * 2; bottomPadding: Kirigami.Units.smallSpacing * 2
+                        background: FondoDeFila { elegida: estante.elegido; encima: estante.hovered; pulsada: estante.pressed; foco: estante.visualFocus }
                         onClicked: { buscador.text = ""; raiz.bib.fijarEstante(modelData.clave) }
                         Accessible.name: modelData.texto + ", " + modelData.n
                         contentItem: RowLayout {
-                            QQC2.Label { text: modelData.texto; elide: Text.ElideRight; Layout.fillWidth: true }
-                            QQC2.Label { text: modelData.n.toLocaleString(Qt.locale(), "f", 0); opacity: 0.6; font.features: { "tnum": 1 } }
+                            QQC2.Label { text: modelData.texto; elide: Text.ElideRight; Layout.fillWidth: true; font.weight: estante.elegido ? Font.DemiBold : Font.Normal }
+                            QQC2.Label { text: modelData.n.toLocaleString(Qt.locale(), "f", 0); opacity: estante.elegido ? 0.9 : 0.6; font.features: { "tnum": 1 } }
                         }
                     }
                 }
@@ -115,10 +117,11 @@ Item {
                     spacing: Kirigami.Units.smallSpacing
 
                     Kirigami.Heading {
-                        level: 3
+                        level: 2
                         text: raiz.bib.tituloLista
                         Layout.margins: Kirigami.Units.largeSpacing
-                        Layout.bottomMargin: 0
+                        Layout.leftMargin: Kirigami.Units.largeSpacing * 2
+                        Layout.bottomMargin: Kirigami.Units.smallSpacing
                         Layout.fillWidth: true
                         elide: Text.ElideRight
                     }

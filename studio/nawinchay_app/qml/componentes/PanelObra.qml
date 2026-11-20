@@ -5,6 +5,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
+import GuiComun
 
 QQC2.ScrollView {
     id: raiz
@@ -12,9 +13,11 @@ QQC2.ScrollView {
     contentWidth: availableWidth
 
     ColumnLayout {
-        width: raiz.availableWidth - Kirigami.Units.largeSpacing
-        x: Kirigami.Units.smallSpacing
+        // los márgenes del margen: el contenido no toca las pestañas ni el borde de la ventana
+        width: raiz.availableWidth - Kirigami.Units.largeSpacing * 2
+        x: Kirigami.Units.largeSpacing
         spacing: Kirigami.Units.smallSpacing
+        Item { Layout.preferredHeight: Kirigami.Units.smallSpacing }
 
         Repeater {
             model: raiz.e.obra
@@ -24,13 +27,12 @@ QQC2.ScrollView {
                 Layout.fillWidth: true
                 spacing: 2
                 RowLayout {
-                    QQC2.Label { text: campo.modelData.titulo; font.bold: true; Layout.fillWidth: true }
-                    QQC2.Label {
-                        text: ({ "propia": "palabras propias", "corta": "corta", "copiada": "copiada del libro", "vacía": "vacía", "comprobando": "comprobando…" })[campo.modelData.estado]
-                        color: campo.modelData.estado === "propia" ? Kirigami.Theme.positiveTextColor
-                             : campo.modelData.estado === "copiada" ? Kirigami.Theme.negativeTextColor
-                             : campo.modelData.estado === "corta" ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.disabledTextColor
-                        font: Kirigami.Theme.smallFont
+                    QQC2.Label { text: campo.modelData.titulo; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                    // si lo escrito es propio, corto o copiado del libro: una etiqueta del color de su nivel
+                    EtiquetaNivel {
+                        text: ({ "propia": "palabras propias", "corta": "corta", "copiada": "copiada del libro", "vacía": "vacía", "comprobando": "comprobando…" })[campo.modelData.estado] || ""
+                        nivel: ({ "propia": "positivo", "copiada": "negativo", "corta": "neutro" })[campo.modelData.estado] || ""
+                        icono: ({ "propia": "dialog-ok", "copiada": "dialog-warning" })[campo.modelData.estado] || ""
                     }
                 }
                 QQC2.TextArea {
@@ -51,6 +53,7 @@ QQC2.ScrollView {
                 }
             }
         }
+        QQC2.Label { text: "Temas"; font.weight: Font.DemiBold; Layout.topMargin: Kirigami.Units.smallSpacing }
         QQC2.TextField {
             Layout.fillWidth: true
             placeholderText: "Temas o variables, separados por comas"
@@ -59,7 +62,9 @@ QQC2.ScrollView {
             Accessible.name: "Temas o variables"
         }
         RowLayout {
-            QQC2.Label { text: "Signo" }
+            Layout.topMargin: Kirigami.Units.smallSpacing
+            spacing: Kirigami.Units.largeSpacing
+            QQC2.Label { text: "Signo"; font.weight: Font.DemiBold }
             QQC2.ComboBox {
                 model: raiz.e.signos
                 displayText: currentText === "" ? "sin signo" : currentText
@@ -74,14 +79,16 @@ QQC2.ScrollView {
             wrapMode: Text.Wrap
             opacity: 0.8
         }
+        // Simular y «Dar por leída» a la izquierda; lo principal (llevarla a Yachay) a la derecha, con el relleno del acento
         Flow {
             Layout.fillWidth: true
+            Layout.topMargin: Kirigami.Units.smallSpacing
             spacing: Kirigami.Units.smallSpacing
-            QQC2.Button { text: "Simular"; icon.name: "system-run"; onClicked: raiz.e.simularObra() }
-            QQC2.Button { text: "Llevar a Yachay"; icon.name: "document-send"; visible: !raiz.e.conflictoObra; onClicked: raiz.e.llevarObra(false) }
-            QQC2.Button { text: "Dar por leída"; icon.name: "dialog-ok"; visible: !raiz.e.conflictoObra; onClicked: raiz.e.llevarObra(true) }
-            QQC2.Button { text: "Llevar la mía sobre la suya"; visible: raiz.e.conflictoObra; onClicked: raiz.e.llevarSobreYachay() }
+            QQC2.Button { text: "Simular"; icon.name: "system-run"; flat: true; onClicked: raiz.e.simularObra() }
+            QQC2.Button { text: "Dar por leída"; icon.name: "dialog-ok"; flat: true; visible: !raiz.e.conflictoObra; onClicked: raiz.e.llevarObra(true) }
+            BotonPrincipal { text: "Llevar a Yachay"; icon.name: "document-send"; visible: !raiz.e.conflictoObra; onClicked: raiz.e.llevarObra(false) }
             QQC2.Button { text: "Quedarme con la de Yachay"; visible: raiz.e.conflictoObra; onClicked: raiz.e.quedarseConYachay() }
+            BotonPrincipal { text: "Llevar la mía sobre la suya"; visible: raiz.e.conflictoObra; onClicked: raiz.e.llevarSobreYachay() }
         }
     }
 }

@@ -3,6 +3,7 @@
 // verlo en el margen, hacerlo suyo (si es de otro lector) o quitarlo (si es suyo). Al abrirse, la glosa queda seleccionada:
 // la barra de anotar trabaja sobre ella. QML no escribe: todo va por `studio.lector`, `studio.fichador` y las acciones.
 import QtQuick
+import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 
@@ -20,9 +21,20 @@ QQC2.Menu {
         raiz.popup()
     }
 
+    // la cabecera: el color y el nombre de la intención, dónde vive y su lugar (no es una acción: no se ve apagada)
     QQC2.MenuItem {
         enabled: false
-        text: (raiz.g.intencionTexto || "Resaltado") + " · " + (raiz.g.dondeVive || "") + " · " + (raiz.g.lugar || "")
+        contentItem: RowLayout {
+            spacing: Kirigami.Units.smallSpacing
+            Rectangle {
+                implicitWidth: Kirigami.Units.smallSpacing * 2.5
+                implicitHeight: implicitWidth
+                radius: width / 2
+                color: raiz.g.color || Kirigami.Theme.highlightColor
+            }
+            QQC2.Label { text: raiz.g.intencionTexto || "Resaltado"; font.weight: Font.DemiBold }
+            QQC2.Label { text: [raiz.g.dondeVive, raiz.g.lugar].filter(x => x).join(" · "); opacity: 0.7; Layout.fillWidth: true }
+        }
     }
     QQC2.MenuSeparator {}
     QQC2.Menu {

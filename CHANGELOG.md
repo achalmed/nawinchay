@@ -6,6 +6,16 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Changed
 
+- 2026-11-19 · El acabado de la ventana entera, al nivel de la barra de la selección (gui-comun 4.2): la hoja del PDF y
+  las miniaturas son papel con sombra sobre una mesa; las tres cabeceras de la lectura comparten altura y sus
+  conmutadores son selectores segmentados u opciones teñidas; lo elegido va teñido con su marca (nunca el bloque rojo
+  del acento de Lliphi Oscuro); los libros llevan lomo, avance a todo el ancho y sus cifras como etiquetas; «Para hoy»
+  en tarjetas; las glosas son tarjetas del color de su intención con la nota escrita en su lugar; los paneles del margen
+  tienen márgenes y la ficha de obra el rótulo «Temas»; la acción principal de Fichar, Obra, Repaso, Pasadas y Guía
+  con el relleno del acento; ningún cierre rojo; «Aa» flota con muestras del fondo; la cinta lleva un tirador y un punto
+  por glosa; las semanas de «Horas», barras redondeadas con su fecha. La barra de la selección usa las piezas de la
+  base (`BarraFlotante`, `GrupoOpciones`, `OpcionColor`, `BotonCierre`) sin cambiar su aspecto.
+
 - 2026-11-19 · La barra de la selección, rediseñada con el tema: las cinco intenciones son chips con su color en un pozo
   propio (la elegida para Ctrl+H, rellena y con borde; las demás se tiñen al pasar el ratón), las acciones aparte, el
   cierre es una X monocroma y discreta, y cada ayuda emergente dice su atajo. Se ajusta al ancho: con texto, solo
@@ -22,6 +32,10 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   (al ancho, la hoja entera, porcentajes), una o dos hojas y las miniaturas; todo se recuerda.
 
 ### Fixed
+
+- 2026-11-19 · En el celular la hoja «Al ancho» se salía por la derecha y la barra de la lectura se cortaba: la columna
+  de la hoja ya no crece con el ancho mínimo de su barra, la barra se queda con lo esencial y la ventana baja a 20
+  unidades de ancho. Las tablas de un EPUB o un Markdown con un filete (no el borde doble de HTML); «1 ficha».
 
 - 2026-11-19 · Se congelaba con libros largos: el índice del PDF se rearmaba por cada fila en cada movimiento (unos
   0,9 s cada vez con 900 hojas); «Obra» extraía de golpe el texto del libro entero al abrir; el repaso leía en la ventana

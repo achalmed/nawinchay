@@ -25,6 +25,8 @@ VentanaBase {
     descripcion: descripcionStudio
     autor: "Edison Achalma (@achalmed)"
     claveAjustes: "ventana-1"
+    // la ventana baja hasta el ancho de un celular: hay una distribución para él (la barra de abajo, el margen en un cajón)
+    minimumWidth: Kirigami.Units.gridUnit * 20
     width: 1440
     height: 900
 
@@ -50,22 +52,14 @@ VentanaBase {
         position: QQC2.ToolBar.Header
         contentItem: RowLayout {
             spacing: Kirigami.Units.smallSpacing
-            QQC2.TabBar {
-                currentIndex: espacio.indiceVista
-                onCurrentIndexChanged: espacio.fijarVistaPorIndice(currentIndex)
-                Repeater {
-                    model: 2
-                    delegate: QQC2.TabButton {
-                        required property int index
-                        readonly property var v: espacio.vistas[index]
-                        text: v.texto
-                        icon.name: v.icono
-                        width: implicitWidth
-                        enabled: index === 0 || lector.abierto
-                        QQC2.ToolTip.text: "Ctrl+" + (index + 1)
-                        QQC2.ToolTip.visible: hovered
-                    }
-                }
+            // Biblioteca · Lectura: un selector segmentado (la Lectura, solo con un libro abierto)
+            SelectorSegmentado {
+                titulo: "Vista"
+                visible: !ventana.angosto
+                opciones: espacio.vistas.map((v, i) => ({ clave: v.nombre, texto: v.texto, icono: v.icono, atajo: "Ctrl+" + (i + 1),
+                                                         visible: i === 0 || lector.abierto }))
+                actual: espacio.vista
+                onElegida: (clave) => espacio.fijarVista(clave)
             }
             Item { Layout.fillWidth: true }
             QQC2.Label {

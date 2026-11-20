@@ -6,6 +6,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
+import GuiComun
 
 QQC2.ItemDelegate {
     id: raiz
@@ -14,22 +15,43 @@ QQC2.ItemDelegate {
     signal abrir()
     signal seguir()
 
+    // el libro abierto en la lectura: su fila va teñida del acento, con su marca (como lo elegido en las listas de la familia)
+    readonly property bool elegida: !!studio.lector.abierto && !!fila.ruta && fila.ruta === studio.lector.ruta
+
     Layout.leftMargin: Kirigami.Units.largeSpacing
     Layout.rightMargin: Kirigami.Units.largeSpacing
     enabled: fila.existe !== false
     onClicked: raiz.abrir()
-    Accessible.name: "Abrir " + (fila.titulo || "")
+    Accessible.name: "Abrir " + (fila.titulo || "") + (elegida ? ", abierto" : "")
+    hoverEnabled: true
+    topPadding: Kirigami.Units.largeSpacing
+    bottomPadding: Kirigami.Units.largeSpacing
+    leftPadding: Kirigami.Units.largeSpacing
+    rightPadding: Kirigami.Units.largeSpacing
+    // sin los márgenes que el estilo de KDE deja alrededor del fondo: el fondo es la fila entera y
+    // el contenido respeta su relleno (con ellos, la marca de lo elegido caía encima del texto)
+    leftInset: 0; rightInset: 0; topInset: 0; bottomInset: 0
+    background: FondoDeFila { elegida: raiz.elegida; encima: raiz.hovered; pulsada: raiz.pressed; foco: raiz.visualFocus }
 
     contentItem: RowLayout {
         spacing: Kirigami.Units.largeSpacing
 
-        Item {
+        // la tapa: la portada de Calibre o, sin ella, un lomo del tema con el icono de su formato; papel con su sombra
+        Kirigami.ShadowedRectangle {
             Layout.preferredWidth: Kirigami.Units.gridUnit * (raiz.angosto ? 2.5 : 3)
             Layout.preferredHeight: Layout.preferredWidth * 1.4
             Layout.alignment: Qt.AlignTop
+            radius: Kirigami.Units.cornerRadius
+            color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.07)
+            border.width: 1
+            border.color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.14)
+            shadow.size: Kirigami.Units.smallSpacing * 2
+            shadow.yOffset: 1
+            shadow.color: Qt.alpha(Qt.darker(Kirigami.Theme.backgroundColor, 2.5), 0.3)
             Image {
                 id: tapa
                 anchors.fill: parent
+                anchors.margins: 1
                 source: raiz.fila.portada || ""
                 visible: status === Image.Ready
                 fillMode: Image.PreserveAspectCrop
@@ -37,49 +59,66 @@ QQC2.ItemDelegate {
                 asynchronous: true
                 cache: true
             }
-            Kirigami.Icon {
+            ColumnLayout {
                 anchors.centerIn: parent
                 visible: !tapa.visible
-                source: raiz.fila.icono || "application-pdf"
-                implicitWidth: Kirigami.Units.iconSizes.medium
-                implicitHeight: implicitWidth
+                spacing: 0
+                Kirigami.Icon {
+                    Layout.alignment: Qt.AlignHCenter
+                    source: raiz.fila.icono || "application-pdf"
+                    isMask: true
+                    color: Kirigami.Theme.textColor
+                    opacity: 0.55
+                    implicitWidth: Kirigami.Units.iconSizes.smallMedium
+                    implicitHeight: implicitWidth
+                }
+                QQC2.Label {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: (raiz.fila.formato || "").toUpperCase()
+                    font.pointSize: Kirigami.Theme.smallFont.pointSize
+                    font.weight: Font.DemiBold
+                    opacity: 0.55
+                }
             }
         }
 
         ColumnLayout {
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing / 2
-            QQC2.Label { text: raiz.fila.titulo || ""; font.bold: true; elide: Text.ElideRight; Layout.fillWidth: true }
+            QQC2.Label { text: raiz.fila.titulo || ""; font.weight: Font.DemiBold; font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.08; elide: Text.ElideRight; Layout.fillWidth: true }
             QQC2.Label { text: raiz.fila.detalle || ""; opacity: 0.7; elide: Text.ElideRight; Layout.fillWidth: true }
 
-            // la barra: lo leído aquí y la marca del lector que va delante
+            // la barra: lo leído aquí (el acento) y la marca del lector que va delante (tenue), a todo el ancho de la fila
             Item {
                 Layout.fillWidth: true
-                Layout.maximumWidth: Kirigami.Units.gridUnit * 26
-                Layout.preferredHeight: Kirigami.Units.smallSpacing * 3
+                Layout.topMargin: Kirigami.Units.smallSpacing / 2
+                Layout.preferredHeight: Kirigami.Units.smallSpacing * 2.5
                 visible: (raiz.fila.fraccion || 0) > 0 || (raiz.fila.fraccionOtro || -1) >= 0
                 Rectangle {
+                    id: riel
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width
                     height: Kirigami.Units.smallSpacing
                     radius: height / 2
-                    color: Kirigami.Theme.alternateBackgroundColor
-                    border.color: Kirigami.Theme.disabledTextColor
-                    border.width: 0.5
+                    color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.12)
                     Rectangle {
-                        width: parent.width * Math.min(1, raiz.fila.fraccion || 0)
+                        width: Math.max(parent.height, parent.width * Math.min(1, raiz.fila.fraccion || 0))
+                        visible: (raiz.fila.fraccion || 0) > 0
                         height: parent.height
                         radius: parent.radius
                         color: Kirigami.Theme.highlightColor
                     }
                 }
-                Rectangle {          // el otro lector
+                Rectangle {          // el otro lector: un punto con borde, encima del riel
                     visible: (raiz.fila.fraccionOtro || -1) >= 0
+                    width: Kirigami.Units.smallSpacing * 2.5
+                    height: width
+                    radius: width / 2
                     x: parent.width * Math.min(1, Math.max(0, raiz.fila.fraccionOtro || 0)) - width / 2
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Kirigami.Units.smallSpacing / 1.5
-                    height: parent.height
-                    color: Kirigami.Theme.disabledTextColor
+                    color: Kirigami.Theme.backgroundColor
+                    border.width: 2
+                    border.color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.5)
                 }
             }
 
@@ -117,11 +156,17 @@ QQC2.ItemDelegate {
         ColumnLayout {
             visible: !raiz.angosto
             Layout.alignment: Qt.AlignTop | Qt.AlignRight
-            spacing: 0
-            QQC2.Label { text: raiz.fila.tiempo || ""; font.bold: true; visible: text !== ""; Layout.alignment: Qt.AlignRight; font.features: { "tnum": 1 } }
+            spacing: Kirigami.Units.smallSpacing / 2
+            QQC2.Label { text: raiz.fila.tiempo || ""; font.weight: Font.DemiBold; visible: text !== ""; Layout.alignment: Qt.AlignRight; font.features: { "tnum": 1 } }
+            // las cifras como etiquetas: lo que queda sin ficha, del color de lo pendiente
             Repeater {
                 model: raiz.fila.metricas || []
-                QQC2.Label { required property string modelData; text: modelData; opacity: 0.7; Layout.alignment: Qt.AlignRight; font.features: { "tnum": 1 } }
+                EtiquetaNivel {
+                    required property string modelData
+                    text: modelData
+                    nivel: modelData.indexOf("sin ficha") >= 0 ? "neutro" : ""
+                    Layout.alignment: Qt.AlignRight
+                }
             }
         }
     }

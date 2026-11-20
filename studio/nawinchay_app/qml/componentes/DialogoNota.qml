@@ -11,6 +11,7 @@ Kirigami.Dialog {
     padding: Kirigami.Units.largeSpacing
     preferredWidth: Kirigami.Units.gridUnit * 28
     standardButtons: Kirigami.Dialog.Ok | Kirigami.Dialog.Cancel
+    showCloseButton: false              // sin la × roja de la cabecera: Cancelar o Esc
 
     function abrir() {
         if (!lector.haySeleccion) return

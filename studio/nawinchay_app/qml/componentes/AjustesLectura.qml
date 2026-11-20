@@ -4,12 +4,15 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
+import GuiComun
 
 QQC2.Popup {
     id: raiz
     readonly property var lector: studio.lector
     padding: Kirigami.Units.largeSpacing
-    width: Kirigami.Units.gridUnit * 18
+    width: Kirigami.Units.gridUnit * 19
+    // la superficie flotante de la familia (radio, borde y sombra del tema), como la barra de la selección
+    background: BarraFlotante {}
 
     contentItem: Kirigami.FormLayout {
         QQC2.ComboBox {
@@ -23,35 +26,30 @@ QQC2.Popup {
         }
         RowLayout {
             Kirigami.FormData.label: "Tamaño:"
-            QQC2.ToolButton { icon.name: "zoom-out"; onClicked: raiz.lector.fijarTamanoLetra(raiz.lector.tamanoLetra - 1); Accessible.name: "Letra más pequeña" }
-            QQC2.Label { text: Math.round(raiz.lector.tamanoLetra) + " pt"; font.features: { "tnum": 1 } }
-            QQC2.ToolButton { icon.name: "zoom-in"; onClicked: raiz.lector.fijarTamanoLetra(raiz.lector.tamanoLetra + 1); Accessible.name: "Letra más grande" }
+            QQC2.ToolButton { icon.name: "list-remove"; onClicked: raiz.lector.fijarTamanoLetra(raiz.lector.tamanoLetra - 1); Accessible.name: "Letra más pequeña" }
+            QQC2.Label { text: Math.round(raiz.lector.tamanoLetra) + " pt"; font.features: { "tnum": 1 }; horizontalAlignment: Text.AlignHCenter; Layout.minimumWidth: Kirigami.Units.gridUnit * 2.5 }
+            QQC2.ToolButton { icon.name: "list-add"; onClicked: raiz.lector.fijarTamanoLetra(raiz.lector.tamanoLetra + 1); Accessible.name: "Letra más grande" }
         }
         RowLayout {
             Kirigami.FormData.label: "Interlineado:"
             QQC2.ToolButton { icon.name: "list-remove"; onClicked: raiz.lector.fijarInterlineado(raiz.lector.interlineado - 0.1); Accessible.name: "Menos interlineado" }
-            QQC2.Label { text: raiz.lector.interlineado.toLocaleString(Qt.locale(), "f", 1); font.features: { "tnum": 1 } }
+            QQC2.Label { text: raiz.lector.interlineado.toLocaleString(Qt.locale(), "f", 1); font.features: { "tnum": 1 }; horizontalAlignment: Text.AlignHCenter; Layout.minimumWidth: Kirigami.Units.gridUnit * 2.5 }
             QQC2.ToolButton { icon.name: "list-add"; onClicked: raiz.lector.fijarInterlineado(raiz.lector.interlineado + 0.1); Accessible.name: "Más interlineado" }
         }
         RowLayout {
             Kirigami.FormData.label: "Columna:"
             QQC2.ToolButton { icon.name: "list-remove"; onClicked: raiz.lector.fijarColumna(raiz.lector.columna - 2); Accessible.name: "Columna más angosta" }
-            QQC2.Label { text: raiz.lector.columna + " em"; font.features: { "tnum": 1 } }
+            QQC2.Label { text: raiz.lector.columna + " em"; font.features: { "tnum": 1 }; horizontalAlignment: Text.AlignHCenter; Layout.minimumWidth: Kirigami.Units.gridUnit * 2.5 }
             QQC2.ToolButton { icon.name: "list-add"; onClicked: raiz.lector.fijarColumna(raiz.lector.columna + 2); Accessible.name: "Columna más ancha" }
         }
-        RowLayout {
+        // el fondo: tres muestras (su color es un dato del lector) en un pozo, como los chips de la barra
+        SelectorSegmentado {
             Kirigami.FormData.label: "Fondo:"
-            QQC2.ButtonGroup { id: fondos }
-            Repeater {
-                model: raiz.lector.fondos
-                QQC2.RadioButton {
-                    required property var modelData
-                    text: modelData.texto
-                    checked: raiz.lector.fondo === modelData.clave
-                    QQC2.ButtonGroup.group: fondos
-                    onClicked: raiz.lector.fijarFondo(modelData.clave)
-                }
-            }
+            titulo: "Fondo"
+            compacto: true
+            opciones: raiz.lector.fondos.map(f => ({ clave: f.clave, texto: f.texto, color: f.color || "" }))
+            actual: raiz.lector.fondo
+            onElegida: (clave) => raiz.lector.fijarFondo(clave)
         }
     }
 }

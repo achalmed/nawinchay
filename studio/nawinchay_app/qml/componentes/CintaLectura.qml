@@ -17,50 +17,73 @@ RowLayout {
         Layout.leftMargin: Kirigami.Units.largeSpacing
         Accessible.name: "La cinta de la lectura"
 
+        // el riel: lo leído aquí en el acento, el resto apenas marcado; sin bordes
         Rectangle {
             id: base
             y: Kirigami.Units.gridUnit * 0.7
             width: parent.width
             height: Kirigami.Units.smallSpacing
             radius: height / 2
-            color: Kirigami.Theme.alternateBackgroundColor
-            border.color: Kirigami.Theme.disabledTextColor
-            border.width: 1
+            color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.12)
         }
         Rectangle {
             y: base.y
-            width: base.width * lector.fraccion
+            width: Math.max(base.height, base.width * lector.fraccion)
             height: base.height
             radius: base.radius
-            color: Kirigami.Theme.disabledTextColor
+            color: Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.highlightColor, 0.65)
         }
+        // cada glosa, un punto de su color (un dato de la anotación) sobre el riel
         Repeater {
             model: lector.marcas
             delegate: Rectangle {
                 required property var modelData
-                x: modelData.fraccion * riel.width - 1
-                y: base.y - Kirigami.Units.smallSpacing * 1.5
-                width: 2
-                height: Kirigami.Units.smallSpacing * 1.5
+                width: Kirigami.Units.smallSpacing * 1.5
+                height: width
+                radius: width / 2
+                x: modelData.fraccion * riel.width - width / 2
+                y: base.y - height - Kirigami.Units.smallSpacing / 2
                 color: modelData.color
             }
         }
+        // dónde va esta lectura: un tirador redondo del acento con el borde del fondo
         Rectangle {
+            width: Kirigami.Units.smallSpacing * 3
+            height: width
+            radius: width / 2
             x: lector.fraccion * riel.width - width / 2
-            y: base.y - Kirigami.Units.smallSpacing
-            width: 3
-            height: base.height + Kirigami.Units.smallSpacing * 2
+            y: base.y + base.height / 2 - height / 2
             color: Kirigami.Theme.highlightColor
+            border.width: 2
+            border.color: Kirigami.Theme.backgroundColor
         }
+        // dónde quedó cada uno de los otros lectores: una muesca y su nombre en letra pequeña
         Repeater {
             model: lector.otrosLectores
-            delegate: QQC2.Label {
+            delegate: Item {
                 required property var modelData
                 x: Math.max(0, Math.min(riel.width - width, modelData.fraccion * riel.width - width / 2))
                 y: base.y + base.height + Kirigami.Units.smallSpacing / 2
-                text: "▴ " + modelData.texto
-                font: Kirigami.Theme.smallFont
-                opacity: 0.75
+                width: etiquetaOtro.implicitWidth
+                height: etiquetaOtro.implicitHeight
+                QQC2.Label {
+                    id: etiquetaOtro
+                    text: modelData.texto
+                    font.pointSize: Kirigami.Theme.smallFont.pointSize
+                    opacity: 0.7
+                }
+            }
+        }
+        Repeater {
+            model: lector.otrosLectores
+            delegate: Rectangle {
+                required property var modelData
+                width: 2
+                height: base.height + Kirigami.Units.smallSpacing * 2
+                radius: width / 2
+                x: modelData.fraccion * riel.width - 1
+                y: base.y - Kirigami.Units.smallSpacing
+                color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.55)
             }
         }
         MouseArea {

@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
+import GuiComun
 
 QQC2.ScrollView {
     id: raiz
@@ -11,8 +12,10 @@ QQC2.ScrollView {
     contentWidth: availableWidth
 
     ColumnLayout {
-        width: raiz.availableWidth
+        width: raiz.availableWidth - Kirigami.Units.largeSpacing * 2
+        x: Kirigami.Units.largeSpacing
         spacing: Kirigami.Units.largeSpacing
+        Item { Layout.preferredHeight: 0 }
 
         Repeater {
             model: raiz.e.pasadas
@@ -20,8 +23,6 @@ QQC2.ScrollView {
                 id: tarjeta
                 required property var modelData
                 Layout.fillWidth: true
-                Layout.leftMargin: Kirigami.Units.smallSpacing
-                Layout.rightMargin: Kirigami.Units.smallSpacing
                 highlighted: modelData.enCurso
                 contentItem: ColumnLayout {
                     spacing: Kirigami.Units.smallSpacing
@@ -29,7 +30,8 @@ QQC2.ScrollView {
                         Kirigami.Heading { level: 4; text: tarjeta.modelData.titulo; Layout.fillWidth: true }
                         QQC2.Label {
                             text: { raiz.e.textoCurso; return raiz.e.tiempo(tarjeta.modelData.n) }
-                            font.bold: tarjeta.modelData.enCurso
+                            font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.3
+                            font.weight: tarjeta.modelData.enCurso ? Font.DemiBold : Font.Normal
                             color: tarjeta.modelData.enCurso ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
                             font.features: { "tnum": 1 }
                         }
@@ -53,18 +55,20 @@ QQC2.ScrollView {
                     Flow {
                         Layout.fillWidth: true
                         spacing: Kirigami.Units.smallSpacing
-                        QQC2.Button {
+                        BotonPrincipal {
                             text: tarjeta.modelData.enCurso ? "Pausar" : "Empezar"
                             icon.name: tarjeta.modelData.enCurso ? "media-playback-pause" : "media-playback-start"
                             onClicked: tarjeta.modelData.enCurso ? raiz.e.pausar() : raiz.e.empezar(tarjeta.modelData.n)
                         }
                         QQC2.Button {
                             text: "Terminar"
+                            flat: true
                             icon.name: "dialog-ok"
                             enabled: !tarjeta.modelData.terminada
                             onClicked: raiz.e.terminar(tarjeta.modelData.n)
                         }
                         QQC2.Button {
+                            flat: true
                             text: "Corregir el tiempo"
                             icon.name: "chronometer-reset"
                             onClicked: { corregir.n = tarjeta.modelData.n; corregir.open() }

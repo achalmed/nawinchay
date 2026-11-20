@@ -1042,7 +1042,7 @@ class Lector(QObject):
 
     @Property("QVariantList", constant=True)
     def fondos(self):
-        return [{"clave": k, "texto": t} for k, t, _f, _c in FONDOS]
+        return [{"clave": k, "texto": t, "color": f} for k, t, f, _c in FONDOS]   # el color: la muestra de cada fondo
 
     @Property(str, notify=ajustesCambiados)
     def colorFondo(self):

@@ -103,13 +103,18 @@ Flickable {
             Layout.fillWidth: true
             Layout.topMargin: Kirigami.Units.gridUnit
             QQC2.Button {
-                text: "‹ Capítulo anterior"
+                text: "Capítulo anterior"
+                icon.name: "go-previous"
+                flat: true
                 visible: lector.capitulo > 1
                 onClicked: lector.paso(-1)
             }
             Item { Layout.fillWidth: true }
             QQC2.Button {
-                text: "Capítulo siguiente ›"
+                text: "Capítulo siguiente"
+                icon.name: "go-next"
+                flat: true
+                LayoutMirroring.enabled: true          // la flecha a la derecha del texto: hacia donde se va
                 visible: lector.capitulo < lector.capitulos
                 onClicked: lector.paso(1)
             }
