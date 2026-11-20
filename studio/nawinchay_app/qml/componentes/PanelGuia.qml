@@ -384,15 +384,35 @@ QQC2.ScrollView {
         ]
     }
 
-    // la respuesta para leerla con calma: una ventana grande con el documento en su columna de lectura
-    Kirigami.Dialog {
+    // la respuesta para leerla con calma: una ventana grande con el documento en su columna de lectura. Un Popup propio
+    // (no Kirigami.Dialog, que envuelve el contenido en su desplazamiento y daba dos barras): una sola barra, la del texto
+    QQC2.Popup {
         id: ventanaLeer
         objectName: "ventanaLeer"
         parent: QQC2.Overlay.overlay
-        title: "Lo que respondió la IA"
-        showCloseButton: false
-        preferredWidth: Math.min(Kirigami.Units.gridUnit * 46, parent ? parent.width * 0.9 : Kirigami.Units.gridUnit * 46)
+        modal: true
+        dim: true
+        focus: true
+        closePolicy: QQC2.Popup.CloseOnEscape
+        width: Math.min(Kirigami.Units.gridUnit * 48, parent ? parent.width - Kirigami.Units.gridUnit * 2 : Kirigami.Units.gridUnit * 48)
+        height: parent ? parent.height - Kirigami.Units.gridUnit * 3 : Kirigami.Units.gridUnit * 36
+        x: parent ? Math.round((parent.width - width) / 2) : 0
+        y: parent ? Math.round((parent.height - height) / 2) : 0
         padding: 0
+        readonly property bool oscuro: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
+        Kirigami.Theme.colorSet: Kirigami.Theme.View
+        Kirigami.Theme.inherit: false
+        background: Kirigami.ShadowedRectangle {
+            color: Kirigami.Theme.backgroundColor
+            radius: Kirigami.Units.cornerRadius * 2
+            border.width: 1
+            border.color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, ventanaLeer.oscuro ? 0.22 : 0.16)
+            shadow.size: Kirigami.Units.gridUnit * 1.5
+            shadow.yOffset: Kirigami.Units.smallSpacing
+            shadow.color: Qt.alpha(Qt.darker(Kirigami.Theme.backgroundColor, ventanaLeer.oscuro ? 4 : 2.5), ventanaLeer.oscuro ? 0.65 : 0.35)
+        }
+        QQC2.Overlay.modal: Rectangle { color: Qt.alpha(Qt.darker(Kirigami.Theme.backgroundColor, 3), 0.4) }
+
         property string vista: "tarjetas"
         // lo que se lee: la respuesta en curso (por omisión) o la de una sesión guardada (`leer(sesion)`)
         property string respuesta: ""
@@ -406,20 +426,24 @@ QQC2.ScrollView {
             if (idSesion === "") estructura = raiz.g.estructura
             else { const s = raiz.g.sesiones.find(x => x.id === idSesion); if (s) estructura = s.estructura || {} }
         }
-        onOpened: vista = (estructura.captado || estructura.conceptos) ? "tarjetas" : "texto"
-        ColumnLayout {
-            implicitWidth: ventanaLeer.preferredWidth
-            // el alto lo pone el contenido (el diálogo se ajusta a él): casi toda la ventana, sin franja vacía al pie
-            // cabe entero en la ventana con su cabecera y su pie: si no, el diálogo pone una segunda barra de desplazamiento
-            implicitHeight: (ventanaLeer.parent ? ventanaLeer.parent.height : Kirigami.Units.gridUnit * 40) - Kirigami.Units.gridUnit * 13
+        onOpened: vista = (estructura.captado || estructura.conceptos || estructura.tareas) ? "tarjetas" : "texto"
+
+        contentItem: ColumnLayout {
             spacing: 0
-            SelectorSegmentado {
-                Layout.alignment: Qt.AlignHCenter
-                Layout.margins: Kirigami.Units.smallSpacing
-                opciones: [{ clave: "tarjetas", texto: "Tarjetas", icono: "view-list-details" }, { clave: "texto", texto: "Texto completo", icono: "text-x-generic" }]
-                actual: ventanaLeer.vista
-                onElegida: clave => ventanaLeer.vista = clave
+            // la cabecera: el título, el selector de vista y el cierre
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.margins: Kirigami.Units.largeSpacing
+                spacing: Kirigami.Units.largeSpacing
+                Kirigami.Heading { level: 3; text: "Lo que respondió la IA"; Layout.fillWidth: true; elide: Text.ElideRight }
+                SelectorSegmentado {
+                    opciones: [{ clave: "tarjetas", texto: "Tarjetas", icono: "view-list-details" }, { clave: "texto", texto: "Texto completo", icono: "text-x-generic" }]
+                    actual: ventanaLeer.vista
+                    onElegida: clave => ventanaLeer.vista = clave
+                }
+                BotonCierre { text: "Cerrar (Esc)"; onClicked: ventanaLeer.close() }
             }
+            Kirigami.Separator { Layout.fillWidth: true }
             StackLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -433,6 +457,7 @@ QQC2.ScrollView {
                     onAbrirPanel: nombre => { raiz.g.abrirPanel(nombre); ventanaLeer.close() }
                     onIrAPasaje: texto => { studio.lector.buscarEnLibro(texto); ventanaLeer.close() }
                     leftPadding: Kirigami.Units.largeSpacing * 2; rightPadding: Kirigami.Units.largeSpacing * 2
+                    topPadding: Kirigami.Units.largeSpacing
                 }
                 VistaTexto {
                     markdown: true
@@ -442,10 +467,26 @@ QQC2.ScrollView {
                     nombreAccesible: "Lo que devolvió la IA"
                 }
             }
+            Kirigami.Separator { Layout.fillWidth: true }
+            // el pie: lo propuesto por la IA y las dos salidas
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.margins: Kirigami.Units.largeSpacing
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    text: "Lo propuso la IA: cotéjelo con las páginas que cita."
+                    font: Kirigami.Theme.smallFont
+                    color: Kirigami.Theme.disabledTextColor
+                    elide: Text.ElideRight
+                }
+                QQC2.Button {
+                    visible: !ventanaLeer.guardada
+                    text: "Descartar"
+                    icon.name: "edit-delete"
+                    onClicked: { raiz.g.descartarRespuesta(); ventanaLeer.close() }
+                }
+                BotonPrincipal { text: "Seguir leyendo"; icon.name: "dialog-ok-apply"; onClicked: ventanaLeer.close() }
+            }
         }
-        customFooterActions: [
-            Kirigami.Action { text: "Descartar"; icon.name: "edit-delete"; visible: !ventanaLeer.guardada; onTriggered: { raiz.g.descartarRespuesta(); ventanaLeer.close() } },
-            Kirigami.Action { text: "Seguir leyendo"; icon.name: "dialog-ok-apply"; onTriggered: ventanaLeer.close() }
-        ]
     }
 }
