@@ -57,3 +57,18 @@ def test_el_mapa_junta_sesiones_sin_tildes_ni_mayusculas():
 def test_el_prompt_pide_el_bloque():
     r = gu.prompt("parrafo", "", "texto de muestra")
     assert "nawinchay:" in r["prompt"] and r["prompt"].index(CIERRE.strip()[:40]) < r["prompt"].index("<entrada>")
+
+
+def test_citas_y_respuestas_de_quien_lee():
+    texto = RESPUESTA.replace("  etiquetas:", "  citas:\n    - {texto: \"Es inversión\", lugar: \"hoja 1 ¶1\", tipo: Paráfrasis, por_que: \"marco\"}\n  etiquetas:")
+    _c, e, _p = separar(texto)
+    assert e["citas"] == [{"texto": "Es inversión", "lugar": "hoja 1 ¶1", "tipo": "parafrasis", "por_que": "marco"}]
+    assert e["respuestas"] == []
+    r = gu.anotar_respuesta([], "omitido", "el costo", "Dos horas")
+    r = gu.anotar_respuesta(r, "omitido", "el costo", "Tres horas")          # cambiar: una sola
+    assert [x["texto"] for x in r] == ["Tres horas"]
+    assert gu.anotar_respuesta(r, "omitido", "el costo", "  ") == []         # vacía: se quita
+    entrada = gu.paquete(tecnica_clave="parrafo", perfil_clave="", obra={"titulo": "T"}, unidad={"nombre": "hoja 1"},
+                         texto="x", glosas=[], escrito_por_quien_lee="", sesiones_previas=[
+                             {"tecnica": "parrafo", "lugar": "hoja 1", "fecha": "2026-11-19", "estructura": {"respuestas": r}}])
+    assert "«el costo» → Tres horas" in entrada

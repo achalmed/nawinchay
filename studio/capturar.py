@@ -96,6 +96,15 @@ nawinchay:
   preguntas:
     - "¿Por qué el crédito para financiar la educación es escaso?"
     - "¿Cómo se compara el valor presente de los ingresos con el costo?"
+  citas:
+    - texto: "el rendimiento llega después del gasto y queda incorporado en quien lo recibe"
+      lugar: "p. 45 ¶1"
+      tipo: textual
+      por_que: "Define el capital humano en una frase citable para el marco teórico."
+    - texto: "Se invierte mientras el valor presente de los ingresos adicionales supere al costo"
+      lugar: "p. 47 ¶1"
+      tipo: parafrasis
+      por_que: "La regla de decisión: dígala con sus palabras al explicar el modelo."
   etiquetas: [capital humano, inversión, educación]
   relaciones:
     - {de: "Capital humano", tipo: causa, a: "Ingreso futuro"}

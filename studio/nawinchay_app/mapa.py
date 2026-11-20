@@ -50,6 +50,11 @@ nawinchay:
       lugar: "…"
   preguntas:    # para seguir pensando o para el repaso
     - "…"
+  citas:        # lo que conviene fichar de este pasaje, copiado TAL CUAL del texto (sin cambiar una letra)
+    - texto: "…"
+      lugar: "…"
+      tipo: textual    # textual (se cita entre comillas) | parafrasis (se dice con palabras propias)
+      por_que: "…"     # para qué sirve en un escrito, en una frase
   etiquetas: ["…", "…"]          # 3 a 6 temas del pasaje, en minúsculas
   relaciones:   # entre conceptos de arriba
     - de: "…"
@@ -91,6 +96,11 @@ def separar(texto: str) -> tuple[str, dict | None, str]:
             d = datos["nawinchay"]
             estructura = {c: _items(d.get(c), ("texto", "lugar")) for c in LISTAS}
             estructura["conceptos"] = _items(d.get("conceptos"), ("termino", "definicion", "lugar"))
+            citas = _items(d.get("citas"), ("texto", "lugar", "tipo", "por_que"))
+            for c in citas:
+                c["tipo"] = "parafrasis" if clave(c["tipo"]).startswith("paraf") else "textual"
+            estructura["citas"] = citas
+            estructura["respuestas"] = []          # lo que quien lee responde en las tarjetas (Guia.responder)
             estructura["preguntas"] = [_texto(p) for p in (d.get("preguntas") or [])[:MAXIMO] if _texto(p)] if isinstance(d.get("preguntas"), list) else []
             etq = d.get("etiquetas") or []
             estructura["etiquetas"] = [_texto(e, 60).lower() for e in (etq if isinstance(etq, list) else [etq])[:MAXIMO] if _texto(e)]

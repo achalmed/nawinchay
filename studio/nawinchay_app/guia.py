@@ -235,6 +235,10 @@ def paquete(*, tecnica_clave: str, perfil_clave: str, obra: dict, unidad: dict, 
         lineas.append("Sesiones guiadas anteriores de esta obra: "
                       + "; ".join(f"{tecnica(s['tecnica'])['titulo']} ({s.get('lugar') or s.get('unidad')}, {s.get('fecha', '')[:10]})"
                                   for s in previas if any(s["tecnica"] == c for c, *_r in TECNICAS)))
+    respondidas = [r for s in previas for r in ((s.get("estructura") or {}).get("respuestas") or [])][-8:]
+    if respondidas:
+        lineas.append("Lo que quien lee respondió a lo que le planteaste antes (tenlo en cuenta): "
+                      + " | ".join(f"«{r['pregunta']}» → {r['texto']}" for r in respondidas))
     lineas.append(f"Lo que pide la técnica a quien lee: {t['pide']}.")
     lineas += ["", "Lo que escribe quien lee (sin mirar el texto, antes de pedir nada):",
                escrito_por_quien_lee.strip() or "(aún nada: pídeselo antes de explicar o corregir)"]
@@ -298,6 +302,13 @@ def prompt(tecnica_clave: str, perfil_clave: str, entrada: str) -> dict:
 
 
 # ------------------------------------------------------------------------------------------------------- sesiones
+def anotar_respuesta(respuestas: list[dict], clave: str, pregunta: str, texto: str) -> list[dict]:
+    """La lista de respuestas con la de (clave, pregunta) puesta, cambiada o, si el texto está vacío, quitada."""
+    otras = [r for r in respuestas if not (r.get("clave") == clave and r.get("pregunta") == pregunta)]
+    texto = " ".join((texto or "").split())[:2000]
+    return otras + ([{"clave": clave, "pregunta": pregunta, "texto": texto, "fecha": ahora()}] if texto else [])
+
+
 def ahora() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
@@ -358,6 +369,15 @@ class Sesiones:
         self.datos["borrador"].pop(tecnica_clave, None)
         self.diario.guardar()
         return s
+
+    def responder(self, id_: str, clave: str, pregunta: str, texto: str) -> bool:
+        """La respuesta de quien lee a una tarjeta (lo que faltó, lo entendido distinto, una pregunta) de una sesión guardada."""
+        for s in self.datos["sesiones"]:
+            if s["id"] == id_ and s.get("estructura"):
+                s["estructura"]["respuestas"] = anotar_respuesta(s["estructura"].get("respuestas") or [], clave, pregunta, texto)
+                self.diario.guardar()
+                return True
+        return False
 
     @property
     def consultadas(self) -> list[dict]:

@@ -319,6 +319,20 @@ class Guia(QObject):
         elif texto and nueva:
             self.aviso.emit("Lo propuso la IA: cotéjelo con las páginas que cita antes de usarlo; no reemplaza su lectura.", "aviso")
 
+    @Slot(str, str, str, str)
+    def responder(self, id_sesion: str, clave: str, pregunta: str, texto: str) -> None:
+        """Lo que quien lee responde en una tarjeta de la respuesta (en curso o de una sesión guardada): queda con la
+        sesión y va en el prompt siguiente."""
+        if not id_sesion:
+            if not self._estructura:
+                return
+            self._estructura["respuestas"] = gu.anotar_respuesta(self._estructura.get("respuestas") or [], clave, pregunta, texto)
+            self.cambiado.emit()
+        elif self._sesiones and self._sesiones.responder(id_sesion, clave, pregunta, texto):
+            self.sesionesCambiadas.emit()
+        if texto.strip():
+            self.aviso.emit("Respuesta guardada: la IA la verá en el próximo prompt.", "pista")
+
     @Slot()
     def descartarRespuesta(self) -> None:
         self._respuesta = ""

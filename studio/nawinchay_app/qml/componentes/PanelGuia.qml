@@ -360,8 +360,14 @@ QQC2.ScrollView {
         property string respuesta: ""
         property var estructura: ({})
         property bool guardada: false
-        function abrirActual() { respuesta = raiz.g.respuesta; estructura = raiz.g.estructura; guardada = false; open() }
-        function leer(sesion) { respuesta = sesion.respuesta || ""; estructura = sesion.estructura || {}; guardada = true; open() }
+        property string idSesion: ""
+        function abrirActual() { respuesta = raiz.g.respuesta; estructura = raiz.g.estructura; guardada = false; idSesion = ""; open() }
+        function leer(sesion) { respuesta = sesion.respuesta || ""; estructura = sesion.estructura || {}; guardada = true; idSesion = sesion.id; open() }
+        // tras responder en una tarjeta, la estructura se relee (en curso o de la sesión guardada)
+        function releer() {
+            if (idSesion === "") estructura = raiz.g.estructura
+            else { const s = raiz.g.sesiones.find(x => x.id === idSesion); if (s) estructura = s.estructura || {} }
+        }
         onOpened: vista = (estructura.captado || estructura.conceptos) ? "tarjetas" : "texto"
         ColumnLayout {
             implicitWidth: ventanaLeer.preferredWidth
@@ -381,12 +387,15 @@ QQC2.ScrollView {
                 currentIndex: ventanaLeer.vista === "tarjetas" ? 0 : 1
                 TarjetasRespuesta {
                     estructura: ventanaLeer.estructura
+                    onRespondido: (clave, pregunta, texto) => { raiz.g.responder(ventanaLeer.idSesion, clave, pregunta, texto); ventanaLeer.releer() }
+                    onIrAPasaje: texto => { studio.lector.buscarEnLibro(texto); ventanaLeer.close() }
                     leftPadding: Kirigami.Units.largeSpacing * 2; rightPadding: Kirigami.Units.largeSpacing * 2
                 }
                 VistaTexto {
                     markdown: true
                     anchoLectura: Kirigami.Units.gridUnit * 40
-                    texto: ventanaLeer.respuesta
+                    // «[hoja 1 ¶1]» → «[hoja 1, párr. 1]»
+                    texto: ventanaLeer.respuesta.replace(/(\d)?\s*¶\s*(\d+)/g, (m, d, n) => d ? d + ", párr. " + n : " párr. " + n)
                     nombreAccesible: "Lo que devolvió la IA"
                 }
             }
