@@ -120,8 +120,21 @@ def test_el_pdf_de_una_parte_para_la_ia(tmp_path, monkeypatch):
     assert gu.nombre_para_ia("Macroeconomía", "Primera parte: Introducción", 43, 100) == \
         "Macroeconomía — Primera parte  Introducción (hojas 43-100).pdf".replace("  ", " ")
     orden = gu.orden_para_ia("/libros/a.pdf", 43, 100, carpeta)
-    assert orden is None or orden[:2] in (["raphi", "extraer"], ["qpdf", "/libros/a.pdf"]) and "43-100" in orden
+    assert orden is None or (orden[1] == "extraer" and "43-100" in orden and "qpdf" not in orden[0])
     carpeta.mkdir(parents=True)
     (carpeta / "vieja.pdf").write_bytes(b"%PDF")
     gu.vaciar_para_ia()
     assert list(carpeta.iterdir()) == []
+
+
+def test_sin_raphi_saca_las_hojas_con_pikepdf(tmp_path):
+    import pytest
+    pikepdf = pytest.importorskip("pikepdf")
+    origen = tmp_path / "libro.pdf"
+    with pikepdf.new() as pdf:
+        for _ in range(5):
+            pdf.add_blank_page()
+        pdf.save(origen)
+    gu.extraer_para_ia(str(origen), 2, 4, tmp_path / "parte.pdf")
+    with pikepdf.open(tmp_path / "parte.pdf") as parte:
+        assert len(parte.pages) == 3

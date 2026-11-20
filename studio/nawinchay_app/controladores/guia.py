@@ -372,11 +372,18 @@ class Guia(QObject):
         carpeta.mkdir(parents=True, exist_ok=True)
         gu.vaciar_para_ia()
         orden = gu.orden_para_ia(self.lector.ruta, int(desde), int(hasta), carpeta)
-        if not orden:
-            self.aviso.emit("Falta Raphi (o qpdf) para sacar las hojas de esta parte.", "aviso")
-            return
         lb = self.lector._libro
         destino = carpeta / gu.nombre_para_ia(lb.titulo if lb else "", titulo, int(desde), int(hasta))
+        if not orden:                                  # sin Raphi: pikepdf, aquí mismo
+            try:
+                gu.extraer_para_ia(self.lector.ruta, int(desde), int(hasta), destino)
+            except Exception as e:                     # sin pikepdf o un PDF que no se deja abrir
+                self.aviso.emit(f"No se pudieron sacar las hojas de esta parte: {e}", "aviso")
+                return
+            QGuiApplication.clipboard().setText(str(destino))
+            self.aviso.emit(f"Listo: {destino.name} ({int(hasta) - int(desde) + 1} hojas). Arrástrelo al chat; se borra al salir.", "pista")
+            self.pdfListo.emit(str(destino))
+            return
         proceso = QProcess(self)
         self._proceso = proceso
         self.extrayendoCambiado.emit()

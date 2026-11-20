@@ -195,14 +195,35 @@ def nombre_para_ia(obra: str, parte: str, desde: int, hasta: int) -> str:
     return f"{' — '.join(trozos) or 'Parte'} (hojas {desde}-{hasta}).pdf"
 
 
+def raphi_ejecutable() -> str | None:
+    """Raphi, aunque el escritorio no tenga ~/.local/bin en el PATH (lanzado desde el menú): el del PATH, el de
+    ~/.local/bin o el lanzador del repo hermano `raphi/` del espacio de trabajo."""
+    encontrado = shutil.which("raphi")
+    if encontrado:
+        return encontrado
+    candidatos = [Path(os.path.expanduser("~")) / ".local" / "bin" / "raphi"]
+    d = Path(__file__).resolve().parent
+    while d != d.parent:
+        candidatos.append(d / "raphi" / "run.sh")
+        d = d.parent
+    return next((str(c) for c in candidatos if c.is_file() and os.access(c, os.X_OK)), None)
+
+
 def orden_para_ia(ruta: str, desde: int, hasta: int, carpeta: Path) -> list[str] | None:
-    """La orden que saca las hojas [desde, hasta] del PDF a `carpeta`: Raphi (`raphi extraer`, la herramienta de PDF del
-    ecosistema) o, sin Raphi, qpdf. None si no hay ninguna."""
-    if shutil.which("raphi"):
-        return ["raphi", "extraer", ruta, "--paginas", f"{desde}-{hasta}", "-o", str(carpeta)]
-    if shutil.which("qpdf"):
-        return ["qpdf", ruta, "--pages", ".", f"{desde}-{hasta}", "--", str(carpeta / (Path(ruta).stem + "_extracto.pdf"))]
-    return None
+    """La orden que saca las hojas [desde, hasta] del PDF a `carpeta` con Raphi (`raphi extraer`, la herramienta de PDF
+    del ecosistema), o None si no se encuentra (entonces `extraer_para_ia`, con pikepdf, en el proceso). qpdf no: su
+    perfil de AppArmor no le deja escribir en la caché."""
+    raphi = raphi_ejecutable()
+    return [raphi, "extraer", ruta, "--paginas", f"{desde}-{hasta}", "-o", str(carpeta)] if raphi else None
+
+
+def extraer_para_ia(ruta: str, desde: int, hasta: int, destino: Path) -> None:
+    """Sin Raphi: las hojas [desde, hasta] a `destino` con pikepdf (la misma biblioteca que usa Raphi)."""
+    import pikepdf
+    with pikepdf.open(ruta) as origen, pikepdf.new() as nuevo:
+        for i in range(max(1, desde), min(hasta, len(origen.pages)) + 1):
+            nuevo.pages.append(origen.pages[i - 1])
+        nuevo.save(destino)
 
 
 def ruta_de_lectura(indice: list[dict], total: int, actual: int, sesiones: list[dict] | None = None) -> dict:
