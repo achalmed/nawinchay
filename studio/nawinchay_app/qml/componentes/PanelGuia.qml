@@ -90,6 +90,7 @@ QQC2.ScrollView {
                     onEscrita: (titulo, texto) => raiz.g.cumplirEscribiendo(raiz.g.tareasEnCurso.id, titulo, texto)
                     onIrALugar: lugar => raiz.g.irALugar(lugar)
                     onAbrirPanel: nombre => raiz.g.abrirPanel(nombre)
+                    onHacerTecnica: clave => raiz.g.elegirTecnica(clave)
                 }
             }
         }
@@ -357,7 +358,14 @@ QQC2.ScrollView {
             texto.paste()
             if (texto.text.indexOf("<entrada>") >= 0) texto.text = ""          // era el prompt: que pegue la respuesta
         }
-        function usar() { raiz.g.fijarRespuesta(texto.text); close(); if (raiz.g.respuesta !== "") ventanaLeer.abrirActual() }
+        // usarla la guarda ya como sesión (no se pierde al elegir otra técnica) y la abre para leerla
+        function usar() {
+            const id = raiz.g.usarRespuesta(texto.text, propio.text)
+            close()
+            const s = id ? raiz.g.sesiones.find(x => x.id === id) : null
+            if (s) ventanaLeer.leer(s)
+            else if (raiz.g.respuesta !== "") ventanaLeer.abrirActual()
+        }
         ColumnLayout {
             spacing: Kirigami.Units.smallSpacing
             QQC2.ScrollView {
@@ -455,6 +463,7 @@ QQC2.ScrollView {
                     onTareaEscrita: (titulo, texto) => { raiz.g.cumplirEscribiendo(ventanaLeer.idSesion, titulo, texto); ventanaLeer.releer() }
                     onIrALugar: lugar => { raiz.g.irALugar(lugar); ventanaLeer.close() }
                     onAbrirPanel: nombre => { raiz.g.abrirPanel(nombre); ventanaLeer.close() }
+                    onHacerTecnica: clave => { raiz.g.elegirTecnica(clave); ventanaLeer.close() }
                     onIrAPasaje: texto => { studio.lector.buscarEnLibro(texto); ventanaLeer.close() }
                     leftPadding: Kirigami.Units.largeSpacing * 2; rightPadding: Kirigami.Units.largeSpacing * 2
                     topPadding: Kirigami.Units.largeSpacing

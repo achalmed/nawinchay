@@ -146,6 +146,27 @@ def accion_de(texto: str) -> str:
     return "otra"
 
 
+# las palabras que llevan una tarea del plan a la técnica de la Guía que la cumple (claves de guia.TECNICAS)
+_TECNICAS = (("cierre", ("ficha de obra", "cierre")), ("fichar", ("fichar", "cita textual", "parafras")),
+             ("recuperar", ("sin mirar", "evoca", "autoevalu", "recordar", "recuper")), ("resumen", ("resum", "explicar a otro")),
+             ("subrayado", ("subray", "revisar lo")), ("vocabulario", ("palabra", "vocabul", "desconocid")),
+             ("otra_lengua", ("ingles", "otra lengua", "traduc")), ("explicar", ("niveles", "explicacion")),
+             ("conceptos", ("concepto", "termino", "etiqueta")), ("seccion", ("seccion", "capitulo", "estructura del", "argumento")),
+             ("parrafo", ("parrafo", "predec")), ("antes", ("vistazo", "pregunta previa", "lo que ya se", "prelectura", "hojea")))
+
+
+def tecnica_de(titulo: str, momento: str = "") -> str:
+    """La técnica de la Guía que cumple una tarea del plan («Vistazo estructural» → antes; «Evocación sin mirar» →
+    recuperar), o "" si no se reconoce. El mapa conceptual depende del momento: previo antes de leer, final después."""
+    t = clave(titulo)
+    if "mapa" in t:
+        return "mapa" if momento == "despues" else "mapa_previo"
+    for tecnica, raices in _TECNICAS:
+        if any(r in t for r in raices):
+            return tecnica
+    return ""
+
+
 def accion_de_tarea(titulo: str, detalle: str = "") -> str:
     """La acción por el título y, si el título no la dice, por el detalle (el título manda: «Lea… y anote» es leer)."""
     a = accion_de(titulo)

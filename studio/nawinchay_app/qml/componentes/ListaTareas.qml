@@ -18,6 +18,7 @@ ColumnLayout {
     signal escrita(string titulo, string texto)
     signal irALugar(string lugar)
     signal abrirPanel(string nombre)
+    signal hacerTecnica(string clave)
     readonly property int hechas: tareas.filter(t => t.hecha).length
     readonly property int minutos: tareas.reduce((a, t) => a + (t.minutos || 0), 0)
     readonly property int minutosHechos: tareas.reduce((a, t) => a + (t.hecha ? (t.minutos || 0) : 0), 0)
@@ -172,6 +173,27 @@ ColumnLayout {
                             enabled: campo.text.trim() !== ""
                             onClicked: { raiz.escrita(fila.modelData.titulo, campo.text); accion.escribiendo = false; campo.text = "" }
                         }
+                    }
+                }
+                // la técnica de la Guía que cumple la tarea (2026-11-20): el plan y las técnicas son lo mismo
+                RowLayout {
+                    visible: !fila.modelData.hecha && (fila.modelData.tecnica || "") !== ""
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing
+                    QQC2.Button {
+                        text: fila.modelData.tecnicaActual ? "Técnica elegida" : "Hacer con la Guía"
+                        icon.name: "help-hint"
+                        enabled: !fila.modelData.tecnicaActual
+                        onClicked: raiz.hacerTecnica(fila.modelData.tecnica)
+                        QQC2.ToolTip.text: "Elige «" + (fila.modelData.tecnicaTitulo || "") + "» en la Guía: escriba lo suyo y copie su prompt"
+                        QQC2.ToolTip.visible: hovered
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        text: fila.modelData.tecnicaTitulo || ""
+                        font: Kirigami.Theme.smallFont
+                        color: Kirigami.Theme.disabledTextColor
+                        elide: Text.ElideRight
                     }
                 }
                 // ir a hacerlo: el lugar, el panel o lo que se hace en la barra

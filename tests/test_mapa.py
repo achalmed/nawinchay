@@ -86,3 +86,14 @@ def test_las_tareas_y_el_cuerpo_sin_el_bloque():
     assert gu.marcar_tarea(gu.marcar_tarea([], "Lea", True), "Lea", False) == []
     from nawinchay_app.mapa import accion_de_tarea
     assert accion_de_tarea("Lea párrafo a párrafo y prediga", "anote qué cree") == "leer"      # el título manda
+
+
+def test_cada_tarea_lleva_a_su_tecnica():
+    from nawinchay_app.mapa import tecnica_de
+    assert [tecnica_de(t, m) for t, m in (("Vistazo estructural", "antes"), ("Lectura párrafo a párrafo", "durante"),
+                                         ("Evocación sin mirar", "despues"), ("Ficha de obra", "despues"),
+                                         ("Mapa conceptual", "antes"), ("Mapa conceptual", "despues"),
+                                         ("Preguntas de artículo", "durante"))] == \
+        ["antes", "parrafo", "recuperar", "cierre", "mapa_previo", "mapa", ""]
+    claves = {c for c, *_r in gu.TECNICAS}
+    assert {"antes", "parrafo", "recuperar", "cierre", "mapa_previo", "mapa"} <= claves

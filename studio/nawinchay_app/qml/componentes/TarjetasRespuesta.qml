@@ -18,6 +18,7 @@ QQC2.ScrollView {
     signal tareaEscrita(string titulo, string texto)
     signal irALugar(string lugar)
     signal abrirPanel(string nombre)
+    signal hacerTecnica(string clave)
     readonly property bool oscuro: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
     readonly property var e: estructura || {}
     readonly property var nombresTipo: ({ causa: "causa", contrasta: "contrasta con", ejemplifica: "ejemplifica", define: "define",
@@ -150,6 +151,7 @@ QQC2.ScrollView {
                 onEscrita: (titulo, texto) => raiz.tareaEscrita(titulo, texto)
                 onIrALugar: lugar => raiz.irALugar(lugar)
                 onAbrirPanel: nombre => raiz.abrirPanel(nombre)
+                onHacerTecnica: clave => raiz.hacerTecnica(clave)
             }
         }
 

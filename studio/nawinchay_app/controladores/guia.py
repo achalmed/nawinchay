@@ -322,17 +322,33 @@ class Guia(QObject):
         elif texto and nueva:
             self.aviso.emit("Lo propuso la IA: cotéjelo con las páginas que cita antes de usarlo; no reemplaza su lectura.", "aviso")
 
+    @Slot(str, str, result=str)
+    def usarRespuesta(self, texto: str, propio: str) -> str:
+        """«Usar esta respuesta»: la fija y la guarda ya como sesión del libro (con lo que escribió quien lee), para que no
+        se pierda al elegir otra técnica (2026-11-20, lo vio el autor). Devuelve el id de la sesión, o "" si no se pudo."""
+        self.fijarRespuesta(texto)
+        if not self._respuesta or not self._sesiones:
+            return ""
+        self.guardarSesion(propio)
+        guardada = not self._respuesta and self._sesiones.lista          # guardarSesion la vacía al guardar
+        return self._sesiones.lista[-1]["id"] if guardada else ""
+
     @Slot("QVariantMap", result="QVariantList")
     def tareasDe(self, estructura: dict) -> list:
         """Las tareas de una estructura listas para la lista: con `hecha`, lo `escrito` y su `accion` (inferida si la
         sesión es anterior a las acciones)."""
-        from nawinchay_app.mapa import accion_de_tarea
+        from nawinchay_app.mapa import accion_de_tarea, tecnica_de
+        nombres = {c: t for c, _m, t, *_r in gu.TECNICAS}
         estructura = estructura or {}
         hechas = set(estructura.get("hechas") or [])
         escritas = {r["pregunta"]: r["texto"] for r in (estructura.get("respuestas") or []) if r.get("clave") == "tarea"}
-        return [dict(t, hecha=t["titulo"] in hechas, escrito=escritas.get(t["titulo"], ""), lugar=t.get("lugar", ""),
-                     accion=t.get("accion") or accion_de_tarea(t["titulo"], t.get("detalle", "")))
-                for t in (estructura.get("tareas") or [])]
+        salida = []
+        for t in estructura.get("tareas") or []:
+            tec = tecnica_de(t["titulo"], t.get("momento", ""))
+            salida.append(dict(t, hecha=t["titulo"] in hechas, escrito=escritas.get(t["titulo"], ""), lugar=t.get("lugar", ""),
+                               accion=t.get("accion") or accion_de_tarea(t["titulo"], t.get("detalle", "")),
+                               tecnica=tec, tecnicaTitulo=nombres.get(tec, ""), tecnicaActual=tec == self._tecnica))
+        return salida
 
     @Slot(str, str, str)
     def cumplirEscribiendo(self, id_sesion: str, titulo: str, texto: str) -> None:
@@ -372,13 +388,12 @@ class Guia(QObject):
         """Las tareas del plan para tenerlas a la vista mientras se lee: las de la respuesta en curso o, si no, las de la
         sesión guardada más reciente que las trae. {id (vacío: en curso), de, tareas: [{…, hecha}], hechas, minutos}."""
         fuente, id_, de = None, "", ""
-        if self._estructura and self._estructura.get("tareas"):
+        con_tareas = [s for s in (self._sesiones.lista if self._sesiones else []) if (s.get("estructura") or {}).get("tareas")]
+        elegida = next((s for s in reversed(con_tareas) if s.get("tecnica") == "sesion"), None) or (con_tareas[-1] if con_tareas else None)
+        if elegida:
+            fuente, id_, de = elegida["estructura"], elegida["id"], gu.tecnica(elegida["tecnica"])["titulo"] if elegida.get("tecnica") else ""
+        elif self._estructura and self._estructura.get("tareas"):
             fuente, de = self._estructura, gu.tecnica(self._tecnica)["titulo"]
-        elif self._sesiones:
-            for s in reversed(self._sesiones.lista):
-                if (s.get("estructura") or {}).get("tareas"):
-                    fuente, id_, de = s["estructura"], s["id"], gu.tecnica(s["tecnica"])["titulo"] if s.get("tecnica") else ""
-                    break
         if not fuente:
             return {"hay": False}
         tareas = self.tareasDe(fuente)

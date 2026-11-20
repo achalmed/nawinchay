@@ -307,11 +307,14 @@ def main() -> int:
             QMetaObject.invokeMethod(raiz.findChild(QObject, "ajustesLectura"), "open")
         if args.respuesta and lector.abierto:
             piezas["espacio"].fijarPanel("guia")
-            piezas["guia"].fijarRespuesta(RESPUESTA_MUESTRA)
-            piezas["guia"].marcarTarea("", "Escriba qué espera del capítulo", True)
+            piezas["guia"].elegirTecnica("sesion")
+            piezas["guia"].usarRespuesta(RESPUESTA_MUESTRA, "Quiero entender por qué estudiar es invertir.")
+            plan = piezas["guia"].tareasEnCurso
+            piezas["guia"].cumplirEscribiendo(plan["id"], "Escriba qué espera del capítulo", "Que explique por qué conviene estudiar.")
             if args.vista_ia != "panel":
                 v = raiz.findChild(QObject, "ventanaLeer")
-                QMetaObject.invokeMethod(v, "abrirActual")
+                from PySide6.QtCore import Q_ARG
+                QMetaObject.invokeMethod(v, "leer", Q_ARG("QVariant", piezas["guia"].sesiones[0]))
                 if args.vista_ia == "texto":
                     QTimer.singleShot(300, lambda: v.setProperty("vista", "texto"))
         app.capturar(args.salida, espera_ms=2500)
