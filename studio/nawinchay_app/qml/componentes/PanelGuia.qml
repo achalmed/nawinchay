@@ -206,14 +206,34 @@ QQC2.ScrollView {
             texto: raiz.g.respuesta
             nombreAccesible: "Lo que devolvió la IA"
         }
-        Kirigami.InlineMessage {
+        RowLayout {          // lo de la IA, dicho en una línea discreta (antes, una franja de aviso que ocupaba medio panel)
             Layout.fillWidth: true
             visible: raiz.g.respuesta !== ""
-            type: Kirigami.MessageType.Warning
-            text: "Lo propuso la IA: cotéjelo con las páginas que cita. Se guarda con su sesión, marcado como de la IA."
-            actions: [
-                Kirigami.Action { text: "Descartar"; icon.name: "edit-delete"; onTriggered: raiz.g.descartarRespuesta() }
-            ]
+            spacing: Kirigami.Units.smallSpacing
+            Kirigami.Icon {
+                source: "dialog-warning-symbolic"
+                fallback: "dialog-warning"
+                implicitWidth: Kirigami.Units.iconSizes.small
+                implicitHeight: implicitWidth
+                isMask: true
+                color: Kirigami.Theme.neutralTextColor
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                font: Kirigami.Theme.smallFont
+                color: Kirigami.Theme.disabledTextColor
+                text: "Lo propuso la IA: cotéjelo con las páginas que cita."
+            }
+            QQC2.ToolButton {
+                text: "Descartar"
+                icon.name: "edit-delete"
+                display: QQC2.AbstractButton.IconOnly
+                onClicked: raiz.g.descartarRespuesta()
+                QQC2.ToolTip.text: "Descartar la respuesta de la IA"
+                QQC2.ToolTip.visible: hovered
+                Accessible.name: "Descartar la respuesta de la IA"
+            }
         }
 
         RowLayout {
@@ -323,13 +343,13 @@ QQC2.ScrollView {
         title: "Lo que respondió la IA"
         showCloseButton: false
         preferredWidth: Math.min(Kirigami.Units.gridUnit * 46, parent ? parent.width * 0.9 : Kirigami.Units.gridUnit * 46)
-        preferredHeight: parent ? parent.height * 0.85 : Kirigami.Units.gridUnit * 30
         padding: 0
         property string vista: "tarjetas"
         onOpened: vista = (raiz.g.estructura.captado || raiz.g.estructura.conceptos) ? "tarjetas" : "texto"
         ColumnLayout {
             implicitWidth: ventanaLeer.preferredWidth
-            implicitHeight: ventanaLeer.preferredHeight - Kirigami.Units.gridUnit * 5
+            // el alto lo pone el contenido (el diálogo se ajusta a él): casi toda la ventana, sin franja vacía al pie
+            implicitHeight: (ventanaLeer.parent ? ventanaLeer.parent.height : Kirigami.Units.gridUnit * 40) - Kirigami.Units.gridUnit * 9
             spacing: 0
             SelectorSegmentado {
                 Layout.alignment: Qt.AlignHCenter
