@@ -322,6 +322,40 @@ class Guia(QObject):
         elif texto and nueva:
             self.aviso.emit("Lo propuso la IA: cotéjelo con las páginas que cita antes de usarlo; no reemplaza su lectura.", "aviso")
 
+    @Slot("QVariantMap", result="QVariantList")
+    def tareasDe(self, estructura: dict) -> list:
+        """Las tareas de una estructura listas para la lista: con `hecha`, lo `escrito` y su `accion` (inferida si la
+        sesión es anterior a las acciones)."""
+        from nawinchay_app.mapa import accion_de_tarea
+        estructura = estructura or {}
+        hechas = set(estructura.get("hechas") or [])
+        escritas = {r["pregunta"]: r["texto"] for r in (estructura.get("respuestas") or []) if r.get("clave") == "tarea"}
+        return [dict(t, hecha=t["titulo"] in hechas, escrito=escritas.get(t["titulo"], ""), lugar=t.get("lugar", ""),
+                     accion=t.get("accion") or accion_de_tarea(t["titulo"], t.get("detalle", "")))
+                for t in (estructura.get("tareas") or [])]
+
+    @Slot(str, str, str)
+    def cumplirEscribiendo(self, id_sesion: str, titulo: str, texto: str) -> None:
+        """Una tarea de escribir, cumplida aquí: lo escrito queda con la sesión (y va en el prompt siguiente) y la tarea se
+        marca; vacío, se desmarca."""
+        self.responder(id_sesion, "tarea", titulo, texto)
+        self.marcarTarea(id_sesion, titulo, bool(texto.strip()))
+
+    @Slot(str)
+    def irALugar(self, lugar: str) -> None:
+        """Lleva al lugar de una tarea («hoja 2, párr. 4» o «hoja 2 ¶4»): a su hoja, si el libro es un PDF."""
+        import re
+        m = re.search(r"hoja\s*(\d+)", lugar or "", re.I)
+        if m and self.lector.formato == "pdf":
+            self.lector.irAHoja(int(m.group(1)))
+        else:
+            self.aviso.emit("Ese lugar no se pudo abrir solo: búsquelo en el índice.", "pista")
+
+    @Slot(str)
+    def abrirPanel(self, nombre: str) -> None:
+        """Lleva al panel que cumple una tarea (obra, repaso, glosas…)."""
+        self.irAPanel.emit(nombre)
+
     @Slot(str, str, bool)
     def marcarTarea(self, id_sesion: str, titulo: str, hecha: bool) -> None:
         """Una tarea del plan que dio la IA, cumplida o no (en la respuesta en curso o en una sesión guardada)."""
@@ -347,8 +381,7 @@ class Guia(QObject):
                     break
         if not fuente:
             return {"hay": False}
-        hechas = set(fuente.get("hechas") or [])
-        tareas = [dict(t, hecha=t["titulo"] in hechas) for t in fuente["tareas"]]
+        tareas = self.tareasDe(fuente)
         return {"hay": True, "id": id_, "de": de, "tareas": tareas, "hechas": sum(t["hecha"] for t in tareas),
                 "minutos": sum(t["minutos"] for t in tareas), "minutosHechos": sum(t["minutos"] for t in tareas if t["hecha"])}
 

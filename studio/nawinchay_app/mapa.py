@@ -40,6 +40,8 @@ nawinchay:
       detalle: "…"
       minutos: 5
       momento: antes   # antes | durante | despues
+      accion: escribir # escribir (quien lee escribe algo) | leer (ir a un lugar) | glosar | fichar | repasar | obra
+      lugar: "…"       # para leer: dónde, como en la entrada
   captado:      # lo que la persona entendió bien
     - texto: "…"
       lugar: "hoja 1 ¶1"
@@ -106,11 +108,12 @@ def separar(texto: str) -> tuple[str, dict | None, str]:
                 c["tipo"] = "parafrasis" if clave(c["tipo"]).startswith("paraf") else "textual"
             estructura["citas"] = citas
             estructura["respuestas"] = []          # lo que quien lee responde en las tarjetas (Guia.responder)
-            tareas = _items(d.get("tareas"), ("titulo", "detalle", "minutos", "momento"))
+            tareas = _items(d.get("tareas"), ("titulo", "detalle", "minutos", "momento", "accion", "lugar"))
             for t in tareas:
                 cifra = re.search(r"\d+", t["minutos"])          # (no `m`: es el bloque, que se recorta abajo)
                 t["minutos"] = int(cifra.group()) if cifra else 0
                 t["momento"] = next((x for x in ("antes", "durante", "despues") if clave(t["momento"]).startswith(x[:4])), "")
+                t["accion"] = clave(t["accion"]) if clave(t["accion"]) in ACCIONES else accion_de_tarea(t["titulo"], t["detalle"])
             estructura["tareas"] = tareas
             estructura["hechas"] = []              # los títulos de las tareas cumplidas (Guia.marcarTarea)
             estructura["preguntas"] = [_texto(p) for p in (d.get("preguntas") or [])[:MAXIMO] if _texto(p)] if isinstance(d.get("preguntas"), list) else []
@@ -123,6 +126,30 @@ def separar(texto: str) -> tuple[str, dict | None, str]:
             cuerpo = (texto[:m.start()] + texto[m.end():]).strip()
             return cuerpo, estructura, ""
     return texto, None, "" if not bloques else "el bloque yaml no trae «nawinchay:»"
+
+
+ACCIONES = ("escribir", "leer", "glosar", "fichar", "repasar", "obra", "otra")
+
+
+def accion_de(texto: str) -> str:
+    """La acción de una tarea que no la trae, por sus verbos: lo que Ñawinchay ofrece para cumplirla."""
+    t = clave(texto)
+    if "ficha de obra" in t:
+        return "obra"
+    for accion, raices in (("escribir", ("escrib", "formul", "anot", "respond", "resum", "redact", "evoca", "explica", "pregunt")),
+                           ("fichar", ("fich", "cita textual", "parafras")),
+                           ("glosar", ("glos", "subray", "marca", "resalt")),
+                           ("repasar", ("repas", "autoevalu", "recuerd", "sin mirar")),
+                           ("leer", ("lee", "lea ", "lea", "leer", "lectura", "vistazo", "hojea", "revisa el texto", "vuelve al texto"))):
+        if any(r in t for r in raices):
+            return accion
+    return "otra"
+
+
+def accion_de_tarea(titulo: str, detalle: str = "") -> str:
+    """La acción por el título y, si el título no la dice, por el detalle (el título manda: «Lea… y anote» es leer)."""
+    a = accion_de(titulo)
+    return a if a != "otra" else accion_de(detalle)
 
 
 def clave(termino: str) -> str:

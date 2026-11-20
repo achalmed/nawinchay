@@ -87,6 +87,9 @@ QQC2.ScrollView {
                     compacta: true
                     tareas: raiz.g.tareasEnCurso.tareas || []
                     onMarcada: (titulo, hecha) => raiz.g.marcarTarea(raiz.g.tareasEnCurso.id, titulo, hecha)
+                    onEscrita: (titulo, texto) => raiz.g.cumplirEscribiendo(raiz.g.tareasEnCurso.id, titulo, texto)
+                    onIrALugar: lugar => raiz.g.irALugar(lugar)
+                    onAbrirPanel: nombre => raiz.g.abrirPanel(nombre)
                 }
             }
         }
@@ -407,7 +410,8 @@ QQC2.ScrollView {
         ColumnLayout {
             implicitWidth: ventanaLeer.preferredWidth
             // el alto lo pone el contenido (el diálogo se ajusta a él): casi toda la ventana, sin franja vacía al pie
-            implicitHeight: (ventanaLeer.parent ? ventanaLeer.parent.height : Kirigami.Units.gridUnit * 40) - Kirigami.Units.gridUnit * 9
+            // cabe entero en la ventana con su cabecera y su pie: si no, el diálogo pone una segunda barra de desplazamiento
+            implicitHeight: (ventanaLeer.parent ? ventanaLeer.parent.height : Kirigami.Units.gridUnit * 40) - Kirigami.Units.gridUnit * 13
             spacing: 0
             SelectorSegmentado {
                 Layout.alignment: Qt.AlignHCenter
@@ -424,6 +428,9 @@ QQC2.ScrollView {
                     estructura: ventanaLeer.estructura
                     onRespondido: (clave, pregunta, texto) => { raiz.g.responder(ventanaLeer.idSesion, clave, pregunta, texto); ventanaLeer.releer() }
                     onTareaMarcada: (titulo, hecha) => { raiz.g.marcarTarea(ventanaLeer.idSesion, titulo, hecha); ventanaLeer.releer() }
+                    onTareaEscrita: (titulo, texto) => { raiz.g.cumplirEscribiendo(ventanaLeer.idSesion, titulo, texto); ventanaLeer.releer() }
+                    onIrALugar: lugar => { raiz.g.irALugar(lugar); ventanaLeer.close() }
+                    onAbrirPanel: nombre => { raiz.g.abrirPanel(nombre); ventanaLeer.close() }
                     onIrAPasaje: texto => { studio.lector.buscarEnLibro(texto); ventanaLeer.close() }
                     leftPadding: Kirigami.Units.largeSpacing * 2; rightPadding: Kirigami.Units.largeSpacing * 2
                 }

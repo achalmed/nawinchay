@@ -1,7 +1,9 @@
 // ListaTareas — el plan que dio la IA, para cumplirlo mientras se lee (2026-11-19, pedido del autor): el avance arriba
 // («2 de 5 · 15 de 45 min» con su barra) y cada tarea con su casilla redonda, su título (tachado y tenue al cumplirla),
-// su detalle y sus minutos; agrupadas por momento (antes, durante, después de leer) cuando lo traen. Un clic la marca
-// (`marcada`); queda con la sesión.
+// su detalle y sus minutos; agrupadas por momento (antes, durante, después de leer) cuando lo traen. Un clic en la
+// casilla la marca (`marcada`). Cada tarea pendiente trae además CÓMO cumplirla aquí mismo, según su `accion`:
+// escribir (un campo: al guardar se marca sola y lo escrito va en el prompt siguiente), leer (ir a su lugar), glosar y
+// fichar (ir al lugar y lo que se hace en la barra), repasar y obra (abrir su panel).
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
@@ -13,6 +15,9 @@ ColumnLayout {
     property var tareas: []
     property bool compacta: false
     signal marcada(string titulo, bool hecha)
+    signal escrita(string titulo, string texto)
+    signal irALugar(string lugar)
+    signal abrirPanel(string nombre)
     readonly property int hechas: tareas.filter(t => t.hecha).length
     readonly property int minutos: tareas.reduce((a, t) => a + (t.minutos || 0), 0)
     readonly property int minutosHechos: tareas.reduce((a, t) => a + (t.hecha ? (t.minutos || 0) : 0), 0)
@@ -62,6 +67,9 @@ ColumnLayout {
                 background: FondoSeleccion { conMarca: false; sobre: tarea.hovered; pulsada: tarea.pressed; foco: tarea.visualFocus }
                 onClicked: raiz.marcada(fila.modelData.titulo, !fila.modelData.hecha)
                 Accessible.name: fila.modelData.titulo + (fila.modelData.hecha ? ", cumplida" : ", por hacer")
+                QQC2.ToolTip.text: fila.modelData.hecha ? "Desmarcar" : "Marcar como cumplida"
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay * 2
                 contentItem: RowLayout {
                     spacing: Kirigami.Units.largeSpacing
                     // la casilla redonda: vacía, o llena del color positivo con su marca
@@ -115,6 +123,84 @@ ColumnLayout {
                         Layout.alignment: Qt.AlignTop
                         text: fila.modelData.minutos + " min"
                         nivel: fila.modelData.hecha ? "positivo" : ""
+                    }
+                }
+            }
+
+            // cómo cumplirla aquí (2026-11-20): lo escrito, el campo para escribir o el botón que lleva a hacerlo
+            ColumnLayout {
+                id: accion
+                readonly property string tipo: fila.modelData.accion || "otra"
+                property bool escribiendo: false
+                Layout.fillWidth: true
+                Layout.leftMargin: Kirigami.Units.gridUnit + Kirigami.Units.largeSpacing + Kirigami.Units.smallSpacing
+                Layout.bottomMargin: Kirigami.Units.smallSpacing
+                spacing: Kirigami.Units.smallSpacing
+                // lo ya escrito
+                Rectangle {
+                    visible: (fila.modelData.escrito || "") !== "" && !accion.escribiendo
+                    Layout.fillWidth: true
+                    implicitHeight: escrito.implicitHeight + Kirigami.Units.smallSpacing * 2
+                    radius: Kirigami.Units.cornerRadius
+                    color: Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.positiveTextColor, 0.12)
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: Kirigami.Units.smallSpacing
+                        anchors.leftMargin: Kirigami.Units.largeSpacing
+                        QQC2.Label { id: escrito; Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: Text.StyledText; text: "<b>Usted:</b> " + (fila.modelData.escrito || "") }
+                        QQC2.ToolButton { text: "Cambiar"; icon.name: "document-edit"; display: QQC2.AbstractButton.IconOnly
+                                          onClicked: { accion.escribiendo = true; campo.text = fila.modelData.escrito } }
+                    }
+                }
+                // el campo para escribir: siempre a la vista en una tarea de escribir pendiente
+                ColumnLayout {
+                    visible: accion.tipo === "escribir" && ((!fila.modelData.hecha && (fila.modelData.escrito || "") === "") || accion.escribiendo)
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing
+                    QQC2.TextArea {
+                        id: campo
+                        Layout.fillWidth: true
+                        Layout.minimumHeight: Kirigami.Units.gridUnit * 2.5
+                        wrapMode: TextEdit.Wrap
+                        placeholderText: "Escriba aquí…"
+                        Accessible.name: "Lo que escribe para: " + fila.modelData.titulo
+                    }
+                    RowLayout {
+                        QQC2.Label { Layout.fillWidth: true; text: "Al guardar se marca sola; la IA lo verá en el próximo prompt."; font: Kirigami.Theme.smallFont; color: Kirigami.Theme.disabledTextColor; wrapMode: Text.Wrap }
+                        BotonPrincipal {
+                            text: "Guardar"
+                            enabled: campo.text.trim() !== ""
+                            onClicked: { raiz.escrita(fila.modelData.titulo, campo.text); accion.escribiendo = false; campo.text = "" }
+                        }
+                    }
+                }
+                // ir a hacerlo: el lugar, el panel o lo que se hace en la barra
+                RowLayout {
+                    visible: !fila.modelData.hecha && accion.tipo !== "escribir" && accion.tipo !== "otra"
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing
+                    QQC2.Button {
+                        visible: (fila.modelData.lugar || "") !== "" && ["leer", "glosar", "fichar"].indexOf(accion.tipo) >= 0
+                        text: "Ir a " + String(fila.modelData.lugar || "").replace(/(\d)?\s*¶\s*(\d+)/g, (m, d, n) => d ? d + ", párr. " + n : " párr. " + n)
+                        icon.name: "go-jump"
+                        onClicked: raiz.irALugar(fila.modelData.lugar)
+                    }
+                    QQC2.Button {
+                        visible: accion.tipo === "repasar" || accion.tipo === "obra"
+                        text: accion.tipo === "obra" ? "Abrir la ficha de obra" : "Abrir el repaso"
+                        icon.name: accion.tipo === "obra" ? "document-edit" : "view-refresh"
+                        onClicked: raiz.abrirPanel(accion.tipo === "obra" ? "obra" : "repaso")
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        visible: text !== ""
+                        wrapMode: Text.Wrap
+                        font: Kirigami.Theme.smallFont
+                        color: Kirigami.Theme.disabledTextColor
+                        text: accion.tipo === "glosar" ? "Seleccione el pasaje y elija su intención en la barra (Cita, Concepto, Duda…). Luego marque la tarea."
+                            : accion.tipo === "fichar" ? "Seleccione la cita y pulse «Fichar» en la barra. Luego marque la tarea."
+                            : accion.tipo === "leer" ? "Lea y, al terminar, marque la tarea."
+                            : ""
                     }
                 }
             }

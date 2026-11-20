@@ -15,6 +15,9 @@ QQC2.ScrollView {
     signal respondido(string clave, string pregunta, string texto)
     signal irAPasaje(string texto)
     signal tareaMarcada(string titulo, bool hecha)
+    signal tareaEscrita(string titulo, string texto)
+    signal irALugar(string lugar)
+    signal abrirPanel(string nombre)
     readonly property bool oscuro: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
     readonly property var e: estructura || {}
     readonly property var nombresTipo: ({ causa: "causa", contrasta: "contrasta con", ejemplifica: "ejemplifica", define: "define",
@@ -142,8 +145,11 @@ QQC2.ScrollView {
             ayuda: "márquelo mientras avanza; también está en el panel Guía"
             ListaTareas {
                 Layout.fillWidth: true
-                tareas: (raiz.e.tareas || []).map(t => Object.assign({}, t, { hecha: (raiz.e.hechas || []).indexOf(t.titulo) >= 0 }))
+                tareas: studio.guia.tareasDe(raiz.e)
                 onMarcada: (titulo, hecha) => raiz.tareaMarcada(titulo, hecha)
+                onEscrita: (titulo, texto) => raiz.tareaEscrita(titulo, texto)
+                onIrALugar: lugar => raiz.irALugar(lugar)
+                onAbrirPanel: nombre => raiz.abrirPanel(nombre)
             }
         }
 

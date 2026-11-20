@@ -78,5 +78,11 @@ def test_las_tareas_y_el_cuerpo_sin_el_bloque():
     texto = RESPUESTA.replace("nawinchay:\n", "nawinchay:\n  tareas:\n    - {titulo: \"Lea\", detalle: \"Despacio\", minutos: \"25 min\", momento: Durante}\n", 1)
     cuerpo, e, _p = separar(texto)
     assert "nawinchay:" not in cuerpo and "```" not in cuerpo           # el cuerpo sale sin el bloque
-    assert e["tareas"] == [{"titulo": "Lea", "detalle": "Despacio", "minutos": 25, "momento": "durante"}] and e["hechas"] == []
+    assert e["tareas"] == [{"titulo": "Lea", "detalle": "Despacio", "minutos": 25, "momento": "durante", "accion": "leer",
+                            "lugar": ""}] and e["hechas"] == []
+    from nawinchay_app.mapa import accion_de
+    assert [accion_de(t) for t in ("Formular la pregunta previa", "Evocación sin mirar", "Ficha de obra", "Glosa de duda",
+                                   "Autoevaluación", "Vistazo al propósito")] == ["escribir", "escribir", "obra", "glosar", "repasar", "leer"]
     assert gu.marcar_tarea(gu.marcar_tarea([], "Lea", True), "Lea", False) == []
+    from nawinchay_app.mapa import accion_de_tarea
+    assert accion_de_tarea("Lea párrafo a párrafo y prediga", "anote qué cree") == "leer"      # el título manda
