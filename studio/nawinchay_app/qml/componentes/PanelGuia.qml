@@ -181,6 +181,9 @@ QQC2.ScrollView {
             QQC2.Button {
                 text: "Guardar la sesión"
                 icon.name: "document-save"
+                QQC2.ToolTip.text: "Guarda en el diario del libro lo que usted escribió y la respuesta de la IA: queda en «Sesiones de este libro» para releerla y alimenta el mapa de lo leído de Biblioteca Studio"
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                 enabled: propio.text.trim() !== "" || raiz.g.respuesta !== ""
                 onClicked: raiz.g.guardarSesion(propio.text)
             }
@@ -194,7 +197,7 @@ QQC2.ScrollView {
             QQC2.ToolButton {
                 text: "Leer en grande"
                 icon.name: "view-fullscreen"
-                onClicked: ventanaLeer.open()
+                onClicked: ventanaLeer.abrirActual()
             }
         }
         VistaTexto {
@@ -265,6 +268,14 @@ QQC2.ScrollView {
                     RowLayout {
                         QQC2.Label { text: tarjeta.modelData.titulo; font.bold: true; Layout.fillWidth: true; elide: Text.ElideRight }
                         QQC2.ToolButton {
+                            visible: tarjeta.modelData.ia
+                            text: "Leer"
+                            icon.name: "document-preview"
+                            onClicked: ventanaLeer.leer(tarjeta.modelData)
+                            QQC2.ToolTip.text: "Leer la respuesta de la IA de esta sesión (tarjetas y texto completo)"
+                            QQC2.ToolTip.visible: hovered
+                        }
+                        QQC2.ToolButton {
                             icon.name: "edit-delete"
                             onClicked: raiz.g.quitarSesion(tarjeta.modelData.id)
                             Accessible.name: "Quitar la sesión"
@@ -308,7 +319,7 @@ QQC2.ScrollView {
             texto.paste()
             if (texto.text.indexOf("<entrada>") >= 0) texto.text = ""          // era el prompt: que pegue la respuesta
         }
-        function usar() { raiz.g.fijarRespuesta(texto.text); close(); if (raiz.g.respuesta !== "") ventanaLeer.open() }
+        function usar() { raiz.g.fijarRespuesta(texto.text); close(); if (raiz.g.respuesta !== "") ventanaLeer.abrirActual() }
         ColumnLayout {
             spacing: Kirigami.Units.smallSpacing
             QQC2.ScrollView {
@@ -345,7 +356,13 @@ QQC2.ScrollView {
         preferredWidth: Math.min(Kirigami.Units.gridUnit * 46, parent ? parent.width * 0.9 : Kirigami.Units.gridUnit * 46)
         padding: 0
         property string vista: "tarjetas"
-        onOpened: vista = (raiz.g.estructura.captado || raiz.g.estructura.conceptos) ? "tarjetas" : "texto"
+        // lo que se lee: la respuesta en curso (por omisión) o la de una sesión guardada (`leer(sesion)`)
+        property string respuesta: ""
+        property var estructura: ({})
+        property bool guardada: false
+        function abrirActual() { respuesta = raiz.g.respuesta; estructura = raiz.g.estructura; guardada = false; open() }
+        function leer(sesion) { respuesta = sesion.respuesta || ""; estructura = sesion.estructura || {}; guardada = true; open() }
+        onOpened: vista = (estructura.captado || estructura.conceptos) ? "tarjetas" : "texto"
         ColumnLayout {
             implicitWidth: ventanaLeer.preferredWidth
             // el alto lo pone el contenido (el diálogo se ajusta a él): casi toda la ventana, sin franja vacía al pie
@@ -363,19 +380,19 @@ QQC2.ScrollView {
                 Layout.fillHeight: true
                 currentIndex: ventanaLeer.vista === "tarjetas" ? 0 : 1
                 TarjetasRespuesta {
-                    estructura: raiz.g.estructura
+                    estructura: ventanaLeer.estructura
                     leftPadding: Kirigami.Units.largeSpacing * 2; rightPadding: Kirigami.Units.largeSpacing * 2
                 }
                 VistaTexto {
                     markdown: true
                     anchoLectura: Kirigami.Units.gridUnit * 40
-                    texto: raiz.g.respuesta
+                    texto: ventanaLeer.respuesta
                     nombreAccesible: "Lo que devolvió la IA"
                 }
             }
         }
         customFooterActions: [
-            Kirigami.Action { text: "Descartar"; icon.name: "edit-delete"; onTriggered: { raiz.g.descartarRespuesta(); ventanaLeer.close() } },
+            Kirigami.Action { text: "Descartar"; icon.name: "edit-delete"; visible: !ventanaLeer.guardada; onTriggered: { raiz.g.descartarRespuesta(); ventanaLeer.close() } },
             Kirigami.Action { text: "Seguir leyendo"; icon.name: "dialog-ok-apply"; onTriggered: ventanaLeer.close() }
         ]
     }

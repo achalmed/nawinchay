@@ -132,7 +132,8 @@ class Guia(QObject):
         for s in reversed(self._sesiones.lista):
             salida.append({"id": s["id"], "titulo": nombres.get(s["tecnica"], s["tecnica"]), "lugar": s.get("lugar") or "",
                            "fecha": s.get("fecha", "")[:16].replace("T", " "), "propio": s.get("propio", ""),
-                           "respuesta": s.get("respuesta", ""), "ia": bool(s.get("respuesta"))})
+                           "respuesta": s.get("respuesta", ""), "ia": bool(s.get("respuesta")),
+                           "estructura": s.get("estructura") or {}})
         return salida
 
     # ---------------------------------------------------------------------------------------------- elegir

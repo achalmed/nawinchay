@@ -286,7 +286,7 @@ def main() -> int:
         if args.respuesta and lector.abierto:
             piezas["espacio"].fijarPanel("guia")
             piezas["guia"].fijarRespuesta(RESPUESTA_MUESTRA)
-            QMetaObject.invokeMethod(raiz.findChild(QObject, "ventanaLeer"), "open")
+            QMetaObject.invokeMethod(raiz.findChild(QObject, "ventanaLeer"), "abrirActual")
         app.capturar(args.salida, espera_ms=2500)
 
     QTimer.singleShot(600, listo)
