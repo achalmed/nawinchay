@@ -186,13 +186,25 @@ QQC2.ScrollView {
             }
         }
 
-        QQC2.TextArea {          // la respuesta ya pegada, para leerla
+        // la respuesta ya pegada, leída como documento (es Markdown: títulos, negritas, listas) y, en grande, en su ventana
+        RowLayout {
             Layout.fillWidth: true
             visible: raiz.g.respuesta !== ""
-            readOnly: true
-            wrapMode: TextEdit.Wrap
-            text: raiz.g.respuesta
-            Accessible.name: "Lo que devolvió la IA"
+            Kirigami.Heading { level: 4; text: "Lo que respondió la IA"; Layout.fillWidth: true }
+            QQC2.ToolButton {
+                text: "Leer en grande"
+                icon.name: "view-fullscreen"
+                onClicked: ventanaLeer.open()
+            }
+        }
+        VistaTexto {
+            Layout.fillWidth: true
+            Layout.preferredHeight: Kirigami.Units.gridUnit * 18
+            visible: raiz.g.respuesta !== ""
+            markdown: true
+            anchoLectura: Kirigami.Units.gridUnit * 40
+            texto: raiz.g.respuesta
+            nombreAccesible: "Lo que devolvió la IA"
         }
         Kirigami.InlineMessage {
             Layout.fillWidth: true
@@ -276,7 +288,7 @@ QQC2.ScrollView {
             texto.paste()
             if (texto.text.indexOf("<entrada>") >= 0) texto.text = ""          // era el prompt: que pegue la respuesta
         }
-        function usar() { raiz.g.fijarRespuesta(texto.text); close() }
+        function usar() { raiz.g.fijarRespuesta(texto.text); close(); if (raiz.g.respuesta !== "") ventanaLeer.open() }
         ColumnLayout {
             spacing: Kirigami.Units.smallSpacing
             QQC2.ScrollView {
@@ -300,6 +312,29 @@ QQC2.ScrollView {
         customFooterActions: [
             Kirigami.Action { text: "Cancelar"; onTriggered: ventanaPegar.close() },
             Kirigami.Action { text: "Usar esta respuesta"; icon.name: "dialog-ok-apply"; enabled: texto.text.trim() !== ""; onTriggered: ventanaPegar.usar() }
+        ]
+    }
+
+    // la respuesta para leerla con calma: una ventana grande con el documento en su columna de lectura
+    Kirigami.Dialog {
+        id: ventanaLeer
+        parent: QQC2.Overlay.overlay
+        title: "Lo que respondió la IA"
+        showCloseButton: false
+        preferredWidth: Math.min(Kirigami.Units.gridUnit * 46, parent ? parent.width * 0.9 : Kirigami.Units.gridUnit * 46)
+        preferredHeight: parent ? parent.height * 0.85 : Kirigami.Units.gridUnit * 30
+        padding: 0
+        VistaTexto {
+            implicitWidth: ventanaLeer.preferredWidth
+            implicitHeight: ventanaLeer.preferredHeight - Kirigami.Units.gridUnit * 5
+            markdown: true
+            anchoLectura: Kirigami.Units.gridUnit * 40
+            texto: raiz.g.respuesta
+            nombreAccesible: "Lo que devolvió la IA"
+        }
+        customFooterActions: [
+            Kirigami.Action { text: "Descartar"; icon.name: "edit-delete"; onTriggered: { raiz.g.descartarRespuesta(); ventanaLeer.close() } },
+            Kirigami.Action { text: "Seguir leyendo"; icon.name: "dialog-ok-apply"; onTriggered: ventanaLeer.close() }
         ]
     }
 }

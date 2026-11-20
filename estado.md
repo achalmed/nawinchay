@@ -32,6 +32,15 @@ Nada.
 
 ## Por hacer
 
+- 2026-11-19 · dueño: director, con el autor (el sábado 2026-11-22, al reponerse el uso) · **la respuesta de la IA como
+  dato y un mapa de lo leído** (pedido del autor): (1) que cada prompt de `prompts/15 lectura guiada` pida, además del
+  texto, un bloque final ```yaml con lo estructurado (lo captado y lo omitido con su lugar [hoja ¶], conceptos con
+  definición, preguntas abiertas, etiquetas, relaciones «A causa/contrasta/ejemplifica B»), cambio que se hace en el
+  repo de prompts con su normativa; (2) que Ñawinchay lo lea (`gui_comun`/`guia.py`, simulando y validando: lo de la IA
+  queda `origen: llm` hasta que el autor lo coteje) y lo presente en tarjetas: su versión, lo que faltó, conceptos,
+  preguntas; (3) que las etiquetas y relaciones de todas las sesiones formen un grafo de conceptos del libro (y entre
+  libros) en una pestaña «Mapa», exportable a notas de Obsidian con enlaces `[[concepto]]`, sin escribir en el vault sin
+  simular. Hoy (`eef5a94` y siguiente) la respuesta ya se lee como documento con «Leer en grande».
 - 2026-11-19 · dueño: **el autor** · usar la pestaña Guía con un libro real y un chat de IA (el plan, párrafo a párrafo y recordar sin mirar, al menos) y anotar aquí lo que no convenza; las técnicas aún no se probaron con un modelo real.
 - 2026-11-19 · dueño: **el autor** · revisar el nombre y la propuesta (aprobados por delegación; la maqueta ya la aprobó
   él) y usarlo con libros reales: `/usr/bin/python3 ~/Documents/nawinchay/studio/main.py`. Lo que no convenza se anota aquí.
