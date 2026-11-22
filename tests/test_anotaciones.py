@@ -122,3 +122,18 @@ def test_volcar_lleva_la_posicion_del_epub_a_la_base(libros):
     assert {"pos0": "/body/DocFragment[3]/body/p[1]/text().4", "pos1": "/body/DocFragment[3]/body/p[1]/text().21"} in filas
     assert an.posicion_base({"posicion": {"formato": "pdf", "indices": [1, 9]}}) == {}
     assert an.posicion_base({"posicion": {"formato": "md", "pos0": "x", "cita": {"exacto": "a"}}}) == {"cita": {"exacto": "a"}}
+
+
+def test_el_reloj_cuenta_los_tramos_con_tope_y_no_cuenta_la_ventana_en_segundo_plano(libros):
+    """2026-11-22, lo pidió el autor («1 h 09 min y apenas leí un párrafo»): cada tramo entre dos señales de lectura cuenta a
+    lo sumo 2 min, y el tiempo con la ventana en segundo plano no cuenta."""
+    d = an.Diario.abrir(an.identificar(libros["pdf"]))
+    d.sesiones = []
+    d.avanzar(hoja=1, hojas=5, fraccion=0.2, momento=2_000_000)
+    d.latido(2_000_030)                               # desplazarse en la hoja: 30 s
+    d.latido(2_000_530)                               # 8 min 20 s sin señales (pruebas, la IA): cuenta 2 min
+    assert d.sesiones[-1]["segundos"] == 30 + an.TOPE_TRAMO == 150
+    d.pausar(2_000_540)                               # otra ventana: los 10 s hasta aquí cuentan
+    d.reanudar(2_000_900)                             # vuelve 6 min después: eso no cuenta
+    d.avanzar(hoja=2, hojas=5, fraccion=0.4, momento=2_000_960)
+    assert len(d.sesiones) == 1 and d.sesiones[-1]["segundos"] == 150 + 10 + 60 and d.progreso["segundos"] == 220

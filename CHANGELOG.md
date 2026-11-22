@@ -27,6 +27,8 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Added
 
+- 2026-11-22 · El repaso como tarjetas de estudio: la sesión de hoy con su barra, la tarjeta que se da vuelta (clic o
+  Espacio), «La sabía» (S) y «Repasar luego» (R), adónde fue la última respuesta y el resumen del día (decisiones §2.10).
 - 2026-11-22 · El menú de un libro en la Biblioteca (clic derecho, la tecla Menú o una pulsación larga): abrir, retirar de
   «Leyendo ahora» (vuelve cuando se lo lee de nuevo), olvidar un archivo suelto, mostrarlo en Dolphin y abrirlo en Okular.
 - 2026-11-22 · El estante «Archivos sueltos»: lo abierto aquí que no está en la biblioteca de Calibre, con su carpeta.
@@ -37,6 +39,10 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Fixed
 
+- 2026-11-22 · Arrastrar la barra de desplazamiento de la hoja ya no cambia el ancho del margen (la barra se aparta de
+  la franja con que el borde recoge el ratón).
+- 2026-11-22 · El reloj de la lectura contaba de más: cada tramo sin señales de lectura cuenta a lo sumo 2 min y, con la
+  ventana en segundo plano, se detiene.
 - 2026-11-22 · «Leyendo ahora» ya no muestra PDF de Descargas o de carpetas temporales ni archivos que se movieron o se
   borraron (van a «Archivos sueltos»); la fila de un archivo que ya no está tenía también su menú deshabilitado.
 

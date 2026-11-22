@@ -267,3 +267,27 @@ o los mueve, y quedaban en «Leyendo ahora», atenuados y sin forma de quitarlos
 - Un archivo que ya no está se ve tenue pero no deshabilitado (antes, `enabled: false` impedía también su menú).
 - Pruebas: `tests/test_fase5.py` (`test_leyendo_ahora_sin_lo_de_paso_y_lo_retirado_vuelve_al_leerlo`); capturas con
   `studio/capturar.py --libro ninguno --sueltos --menu-fila`.
+
+### §2.10 La barra y el borde, el reloj de la lectura y el repaso como tarjetas (2026-11-22)
+
+Con sus capturas, el autor encontró tres cosas más.
+
+- **Arrastrar la barra de desplazamiento cambiaba el ancho del margen.** El borde del `SplitView` de qqc2-desktop-style
+  recoge el ratón 6 px a cada lado de su raya y 12 px si ya está bajo el cursor (`containmentMask` de
+  `org/kde/desktop/SplitView.qml`); la barra de la hoja, pegada al borde y fina con el tema del autor, quedaba dentro de esa
+  franja al llegar desde el margen. La barra del PDF y la del EPUB se apartan 14 px del borde (fuera de la franja); el borde
+  conserva su aspecto (el autor no quería otro). Prueba: `tests/test_barra.py` (falla con HEAD: el margen pasaba de 780 a
+  760 px y el libro no se movía).
+- **El reloj contaba de más** (1 h 09 min en un libro del que se leyó un párrafo, entre pruebas y la IA): se sumaba el
+  tiempo entre dos cambios de hoja con cualquier pausa de hasta 10 min, con la ventana delante o no. Ahora (`TOPE_TRAMO`,
+  como los 120 s por página de KOReader) cada tramo entre dos señales de lectura cuenta **a lo sumo 2 min**; son señales
+  cambiar de hoja, desplazarse en ella, mover el ratón sobre el libro (una cada 5 s) y anotar (`Lector.actividad`,
+  `Diario.latido`); con la ventana en segundo plano **el reloj se detiene** (`fijarVentanaActiva`: `pausar` y `reanudar`).
+  Una hoja muy densa leída sin tocar nada más de 2 min cuenta 2 min: se prefiere quedarse corto a inflar. Lo ya
+  registrado no se recalcula (no se guardaron los momentos intermedios). Prueba en `tests/test_anotaciones.py`.
+- **El repaso, como tarjetas de estudio**: la sesión de hoy («Tarjeta 2 de 5» y su barra, ✓ sabidas y ↻ para luego),
+  las cajas con cada cuántos días vuelven, la tarjeta que se da vuelta (clic, Espacio o «Mostrar la ficha»), «La sabía»
+  (S) y «Repasar luego» (R) a lo ancho, la línea que dice adónde fue la última («Sube a la caja 2: vuelve en 2 días») y,
+  al terminar, el resumen del día con «Guardar el repaso». La lógica no cambia (`Estudio.sesionRepaso` solo la cuenta).
+- **`tests/test_raton.py` ya no falla a ratos**: miraba la hoja 3 tras 1,5 s fijos y, con la máquina cargada, aún no
+  estaba pintada (fallaba también en HEAD, 3 de 8 veces); ahora la espera hasta 8 s.

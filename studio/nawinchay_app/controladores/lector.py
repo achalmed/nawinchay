@@ -446,6 +446,24 @@ class Lector(QObject):
         self._avanzar()
         self.posicionCambiada.emit()
 
+    # --------------------------------------------------------------- el reloj de la lectura (2026-11-22)
+    @Slot()
+    def actividad(self) -> None:
+        """Una señal de que se lee sin cambiar de hoja (desplazarse, mover el ratón sobre el libro, anotar): el tramo cuenta,
+        con su tope (`anotaciones.TOPE_TRAMO`)."""
+        if self._diario and getattr(self, "_activa", True):
+            self._diario.latido()
+
+    @Slot(bool)
+    def fijarVentanaActiva(self, activa: bool) -> None:
+        """Con la ventana en segundo plano el reloj de la lectura se detiene; al volver, el tiempo fuera no cuenta."""
+        activa = bool(activa)
+        if activa == getattr(self, "_activa", True):
+            return
+        self._activa = activa
+        if self._diario:
+            (self._diario.reanudar if activa else self._diario.pausar)()
+
     def _avanzar(self) -> None:
         if not self._diario:
             return
@@ -541,6 +559,7 @@ class Lector(QObject):
     @Slot(str, str, result=str)
     def anotarConNota(self, intencion: str, nota: str) -> str:
         """Anota la selección con una intención (y una nota). Devuelve la clave de la glosa nueva ("" si no se pudo)."""
+        self.actividad()
         if not self._diario or not self.haySeleccion:
             self.aviso.emit("Primero seleccione el pasaje.", "pista")
             return ""

@@ -18,6 +18,15 @@ Item {
     function cerrarPanel() { cajon.close() }
     function buscar() { barraLectura.abrirBusqueda() }
 
+    // el reloj de la lectura (2026-11-22): se detiene con la ventana en segundo plano, y mover el ratón sobre el libro es
+    // una señal de lectura (a lo sumo una cada 5 s); cada tramo sin señales cuenta como mucho 2 min (anotaciones.TOPE_TRAMO)
+    readonly property bool ventanaActiva: Window.active
+    onVentanaActivaChanged: raiz.lector.fijarVentanaActiva(raiz.ventanaActiva)
+    HoverHandler {
+        onPointChanged: if (raiz.lector.abierto && !esperaRaton.running) { raiz.lector.actividad(); esperaRaton.start() }
+    }
+    Timer { id: esperaRaton; interval: 5000 }
+
     ColumnLayout {
         anchors.fill: parent
         spacing: 0

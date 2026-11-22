@@ -70,7 +70,12 @@ def visual(item, nombre):                    # los delegados de una lista no cue
             return r
     return None
 hoja = visual(raiz.contentItem(), "hoja3")
+limite = time.time() + 8                     # con la máquina cargada la hoja tarda más en pintarse: se espera, sin un tiempo fijo
+while hoja is None and time.time() < limite:
+    esperar(100)
+    hoja = visual(raiz.contentItem(), "hoja3")
 assert hoja is not None, "la hoja 3 no está a la vista"
+esperar(300)                                 # y que se asiente donde quedó
 ancho, alto = lector._pdf.tamano(3)
 def punto(fx, fy):
     p = hoja.mapToScene(QPointF(fx * hoja.property("width"), fy * hoja.property("height")))

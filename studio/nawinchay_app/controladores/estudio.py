@@ -373,6 +373,24 @@ class Estudio(QObject):
     def respondidas(self):
         return len(self._respuestas)
 
+    @Property("QVariantMap", notify=repasoCambiado)
+    def sesionRepaso(self):
+        """La sesión de hoy para la vista (2026-11-22): cuántas van de cuántas, cuántas sabidas y para repasar, y lo que pasó
+        con la última respuesta («Sube a la caja 3: vuelve en 4 días» o «Vuelve a la caja 1: mañana otra vez»)."""
+        sabidas = sum(1 for x in self._respuestas if x["sabia"])
+        ultima = ""
+        if self._respuestas:
+            pl = self._respuestas[-1]["plan"]
+            try:
+                dias = getattr(es.repaso(), "INTERVALOS", {}).get(pl["caja"])
+            except Exception:              # sin biblioteca-studio: sin la fecha
+                dias = None
+            cuando = "mañana otra vez" if dias == 1 else (f"vuelve en {dias} días" if dias else "")
+            ultima = (f"Sube a la caja {pl['caja']}" if pl["sabia"] else "Vuelve a la caja 1") + (f": {cuando}" if cuando else "")
+        hechas = len(self._respuestas)
+        return {"hechas": hechas, "total": hechas + len(self._cola), "sabidas": sabidas, "luego": hechas - sabidas,
+                "ultima": ultima, "ultimaSabia": bool(self._respuestas and self._respuestas[-1]["sabia"])}
+
     @Property("QVariantList", notify=repasoCambiado)
     def cajas(self):
         try:
@@ -382,7 +400,11 @@ class Estudio(QObject):
         cuenta = {n: 0 for n in range(1, 6)}
         for t in self._tarjetas:
             cuenta[(estado.get(t["clave"]) or {}).get("caja", 1)] += 1
-        return [{"caja": n, "n": cuenta[n]} for n in range(1, 6)]
+        try:
+            intervalos = dict(es.repaso().INTERVALOS)
+        except Exception:
+            intervalos = {}
+        return [{"caja": n, "n": cuenta[n], "dias": intervalos.get(n, 0)} for n in range(1, 6)]
 
     @Slot()
     def mostrar(self) -> None:

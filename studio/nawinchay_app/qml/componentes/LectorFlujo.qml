@@ -16,7 +16,14 @@ Flickable {
     contentWidth: width
     contentHeight: columna.height + margen * 2
     boundsBehavior: Flickable.StopAtBounds
-    QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
+    // la barra, fuera de la franja con que el borde del margen recoge el ratón (como en el PDF)
+    QQC2.ScrollBar.vertical: QQC2.ScrollBar {
+        parent: raiz.parent
+        anchors.top: raiz.top
+        anchors.bottom: raiz.bottom
+        anchors.right: raiz.right
+        anchors.rightMargin: 14
+    }
 
     function pintar() { lector.pintarFlujo(texto.textDocument) }
 
@@ -32,7 +39,7 @@ Flickable {
     Timer {
         id: vigia
         interval: 400
-        onTriggered: lector.fijarFraccionCapitulo(raiz.contentY / Math.max(1, raiz.contentHeight - raiz.height))
+        onTriggered: { lector.fijarFraccionCapitulo(raiz.contentY / Math.max(1, raiz.contentHeight - raiz.height)); lector.actividad() }
     }
     Connections {
         target: lector

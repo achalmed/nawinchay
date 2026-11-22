@@ -70,7 +70,15 @@ Item {
         topMargin: Kirigami.Units.largeSpacing
         bottomMargin: Kirigami.Units.largeSpacing
         boundsBehavior: Flickable.StopAtBounds
-        QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
+        // la barra, fuera de la franja con que el borde del margen recoge el ratón (6 px a cada lado de su raya, 12 si ya
+        // está bajo el cursor: qqc2-desktop-style); pegada a él, arrastrar la barra también cambiaba el ancho del margen
+        QQC2.ScrollBar.vertical: QQC2.ScrollBar {
+            parent: hojas.parent
+            anchors.top: hojas.top
+            anchors.bottom: hojas.bottom
+            anchors.right: hojas.right
+            anchors.rightMargin: 14
+        }
         QQC2.ScrollBar.horizontal: QQC2.ScrollBar {}
         contentWidth: Math.max(width, raiz.hojaTipo.width * raiz.escala * raiz.porFila + Kirigami.Units.gridUnit * 2)
         flickableDirection: Flickable.AutoFlickDirection
@@ -83,6 +91,7 @@ Item {
             onTriggered: {
                 const fila = hojas.indexAt(hojas.contentX + hojas.width / 2, hojas.contentY + hojas.height / 3)
                 if (fila >= 0) lector.fijarHoja(fila * raiz.porFila + 1)
+                lector.actividad()                 // desplazarse dentro de la hoja también es leer (el reloj, con su tope)
             }
         }
         Component.onCompleted: Qt.callLater(() => {

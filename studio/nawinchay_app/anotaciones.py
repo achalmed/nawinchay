@@ -39,6 +39,8 @@ COLOR = {k: c for k, _t, c in INTENCIONES}
 NOMBRE_INTENCION = {k: t for k, t, _c in INTENCIONES}
 NOMBRES_ORIGEN = {"koreader": "KOReader", "zotero": "Zotero", "okular": "Okular", "yachay": "Yachay", ORIGEN: "aquí"}
 PAUSA_SESION = 600          # como la base con KOReader: más de 10 min sin pasar de hoja cierra la sesión
+TOPE_TRAMO = 120            # un tramo sin señales de lectura cuenta a lo sumo 2 min (KOReader: 120 s por página); antes,
+                            # cualquier pausa de hasta 10 min contaba entera (pruebas, la IA, otra ventana: 2026-11-22)
 
 
 def ahora() -> str:
@@ -215,14 +217,10 @@ class Diario:
 
     # ------------------------------------------------------------------------------------------- progreso y sesiones
     def avanzar(self, *, hoja: int | None, hojas: int | None, fraccion: float, momento: float | None = None) -> None:
-        """Dónde quedó y cuánto tiempo se leyó: una sesión sigue mientras no pasen más de 10 min sin moverse."""
+        """Dónde quedó y cuánto tiempo se leyó: una sesión sigue mientras no pasen más de 10 min sin moverse, y cada tramo
+        entre dos señales de lectura cuenta a lo sumo `TOPE_TRAMO`."""
         t = int(momento if momento is not None else time.time())
-        s = self.sesiones[-1] if self.sesiones else None
-        if s is None or t - s["fin"] > PAUSA_SESION:
-            s = {"origen_id": f"nw-s{t}", "inicio": t, "fin": t, "segundos": 0, "paginas": 0, "desde": hoja, "hasta": hoja, "_hojas": []}
-            self.sesiones.append(s)
-        s["segundos"] += max(0, t - s["fin"])
-        s["fin"] = t
+        s = self._tramo(t, hoja)
         if hoja is not None:
             vistas = set(s.get("_hojas", []))
             vistas.add(int(hoja))
@@ -234,6 +232,32 @@ class Diario:
         self.progreso = {"hoja": hoja, "hojas": hojas, "fraccion": round(float(fraccion), 4), "estado": "leyendo",
                          "segundos": segundos, "primera": primera, "ultima": ahora()}
         self.pendiente = True
+
+    def _tramo(self, t: int, hoja: int | None = None) -> dict:
+        """La sesión en curso con el tramo desde la última señal sumado (con su tope), o una nueva tras una pausa larga."""
+        s = self.sesiones[-1] if self.sesiones else None
+        if s is None or t - s["fin"] > PAUSA_SESION:
+            s = {"origen_id": f"nw-s{t}", "inicio": t, "fin": t, "segundos": 0, "paginas": 0, "desde": hoja, "hasta": hoja, "_hojas": []}
+            self.sesiones.append(s)
+        s["segundos"] += min(max(0, t - s["fin"]), TOPE_TRAMO)
+        s["fin"] = max(s["fin"], t)
+        return s
+
+    def latido(self, momento: float | None = None) -> None:
+        """Una señal de que se está leyendo sin cambiar de lugar (desplazarse dentro de la hoja, mover el ratón sobre el
+        libro, anotar): suma el tramo a la sesión. El progreso no cambia; el total se pone al día en el próximo `avanzar`."""
+        if self.sesiones:
+            self._tramo(int(momento if momento is not None else time.time()))
+
+    def pausar(self, momento: float | None = None) -> None:
+        """La ventana dejó de estar activa: lo leído hasta ahora cuenta y el reloj se detiene (al volver, `reanudar`)."""
+        self.latido(momento)
+
+    def reanudar(self, momento: float | None = None) -> None:
+        """La ventana vuelve a estar activa: el tiempo fuera no cuenta (la sesión sigue si la pausa fue corta)."""
+        t = int(momento if momento is not None else time.time())
+        if self.sesiones and t - self.sesiones[-1]["fin"] <= PAUSA_SESION:
+            self.sesiones[-1]["fin"] = t
 
     # ---------------------------------------------------------------------------------------------------- a la base
     def lectura(self):
