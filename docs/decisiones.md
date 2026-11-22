@@ -245,3 +245,25 @@ largo o al cambiar de pestaña.
 - **Pruebas**: `tests/test_vista.py` y `tests/test_raton.py` (el ratón sobre la ventana de verdad, con `QMouseEvent`:
   el PySide6 del sistema no trae QtTest).
 
+
+### §2.9 «Leyendo ahora» sin lo que está de paso; el menú de una fila (2026-11-22)
+
+Con sus capturas: el autor abre a veces PDF descargados que no piensa conservar (entran por Descargas) y luego los borra
+o los mueve, y quedaban en «Leyendo ahora», atenuados y sin forma de quitarlos.
+
+- **Lo que no entra en «Leyendo ahora»**: un archivo **fuera de la biblioteca de Calibre** (sin `(<id>)` en su carpeta)
+  que **ya no está en su ruta** o que vive **de paso**: en Descargas (`XDG_DOWNLOAD_DIR` de `user-dirs.dirs`), `/tmp`,
+  `/var/tmp`, `/run/user/<uid>` o `$TMPDIR` (`NAWINCHAY_DE_PASO` las reemplaza). No se pierden: van al estante
+  **«Archivos sueltos»** (aparece solo si hay alguno), con su carpeta en el detalle y, si ya no está, «Ya no está en …:
+  se movió o se borró». Un suelto en otra carpeta (unos apuntes propios) sí cuenta como lectura en curso. Los libros
+  de la biblioteca no cambian: los resuelve Calibre aunque se muevan.
+- **Okular no metía estos archivos**: el adaptador de Okular de la base de lectura solo lee los docdata de libros de la
+  biblioteca (`(<id>)/` en la ruta); lo suelto venía de los recientes de Ñawinchay, abiertos aquí desde Descargas.
+- **El menú de una fila** (clic derecho, la tecla Menú o una pulsación larga): «Abrir», «Retirar de «Leyendo ahora»»,
+  «Olvidar este archivo» (un suelto: lo quita de los recientes; el archivo no se toca), «Mostrar en Dolphin» y «Abrir en
+  Okular». Retirar guarda la fecha en `<datos>/leyendo.json` (lo único nuevo que escribe la Biblioteca, como
+  `recientes.json`) y el libro **vuelve cuando se lo lee de nuevo** en cualquier lector; la fecha es la mayor entre ahora
+  y su última lectura, para que un lector con el reloj adelantado no lo devuelva. Nada va a la base ni al libro.
+- Un archivo que ya no está se ve tenue pero no deshabilitado (antes, `enabled: false` impedía también su menú).
+- Pruebas: `tests/test_fase5.py` (`test_leyendo_ahora_sin_lo_de_paso_y_lo_retirado_vuelve_al_leerlo`); capturas con
+  `studio/capturar.py --libro ninguno --sueltos --menu-fila`.

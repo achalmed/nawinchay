@@ -1,7 +1,9 @@
 // FilaLibro.qml — un libro en la Biblioteca (maqueta aprobada): la tapa (la portada de Calibre o el icono de su formato);
 // el título; «autores · año · formato · clave»; la barra de avance con la marca de aquí (acento) y la del lector que va
 // delante (tenue); el estado («Aquí, p. 47 (hoja 59) · KOReader, hoja 31 · pasada 2 en curso» o «KOReader va delante: …»
-// con «Seguir ahí»); a la derecha, las horas, los subrayados y lo que queda sin ficha. Clic: abrirlo donde quedó.
+// con «Seguir ahí»); a la derecha, las horas, los subrayados y lo que queda sin ficha. Clic: abrirlo donde quedó. Clic
+// derecho, la tecla Menú o una pulsación larga: su menú (retirar de «Leyendo ahora», olvidar, Dolphin, Okular). Un archivo que
+// ya no está en su ruta se ve tenue, pero su menú sigue a mano para retirarlo.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
@@ -14,14 +16,21 @@ QQC2.ItemDelegate {
     property bool angosto: false
     signal abrir()
     signal seguir()
+    signal menu()
 
     // el libro abierto en la lectura: su fila va teñida del acento, con su marca (como lo elegido en las listas de la familia)
     readonly property bool elegida: !!studio.lector.abierto && !!fila.ruta && fila.ruta === studio.lector.ruta
 
     Layout.leftMargin: Kirigami.Units.largeSpacing
     Layout.rightMargin: Kirigami.Units.largeSpacing
-    enabled: fila.existe !== false
+    opacity: fila.existe === false ? 0.55 : 1
     onClicked: raiz.abrir()
+    onPressAndHold: raiz.menu()
+    Keys.onMenuPressed: raiz.menu()
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        onTapped: raiz.menu()
+    }
     Accessible.name: "Abrir " + (fila.titulo || "") + (elegida ? ", abierto" : "")
     hoverEnabled: true
     topPadding: Kirigami.Units.largeSpacing

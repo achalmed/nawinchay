@@ -192,3 +192,52 @@ def test_aa_fuente_interlineado_columna_y_fondo(app, libros):
     assert "Una Fuente Inventada" in doc.begin().begin().fragment().charFormat().fontFamilies()
     lector._diario.pendiente = False
     lector.cerrar()
+
+
+def test_leyendo_ahora_sin_lo_de_paso_y_lo_retirado_vuelve_al_leerlo(mundo, tmp_path, monkeypatch):
+    """2026-11-22, pedido del autor: un PDF de Descargas o de una carpeta temporal y uno que ya no está en su ruta no
+    ensucian «Leyendo ahora» (van a «Archivos sueltos»); retirar un libro lo saca hasta que se lo lee de nuevo."""
+    from nawinchay_app.controladores import biblioteca as cb
+    descargas, mios = tmp_path / "Descargas", tmp_path / "apuntes"
+    descargas.mkdir()
+    mios.mkdir()
+    (tmp_path / "config").mkdir(exist_ok=True)        # Descargas, la del escritorio (user-dirs.dirs)
+    (tmp_path / "config" / "user-dirs.dirs").write_text(f'XDG_DOWNLOAD_DIR="{descargas}"\n', encoding="utf-8")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.delenv("NAWINCHAY_DE_PASO", raising=False)
+    for ruta in (descargas / "Criterios-2025.pdf", mios / "Pedro CF.pdf", mios / "borrado.pdf"):
+        ruta.write_bytes(mundo["pdf"].read_bytes())
+        cb.apuntar_reciente(str(ruta), ruta.stem, "", "pdf", 0.2)
+    (mios / "borrado.pdf").unlink()
+
+    datos = estantes.Datos.leer()
+    leyendo = [f["titulo"] for f in datos.filas("leyendo")]
+    assert "Pedro CF" in leyendo and "Criterios-2025" not in leyendo and "borrado" not in leyendo
+    sueltos = {f["titulo"]: f for f in datos.filas("sueltos")}
+    assert set(sueltos) == {"Criterios-2025", "Pedro CF", "borrado"}
+    assert sueltos["Criterios-2025"]["dePaso"] and "Descargas" in sueltos["Criterios-2025"]["detalle"]
+    assert not sueltos["borrado"]["existe"] and sueltos["borrado"]["estado"].startswith("Ya no está en apuntes")
+    assert {e["clave"]: e["n"] for e in datos.estantes()}["sueltos"] == 3
+
+    b = cb.Biblioteca()
+    b.recargar()
+    capital = next(f for f in b.filas if f["calibre_id"] == 9001)
+    assert capital["enLeyendo"]
+    b.retirarDeLeyendo(capital["clave"])
+    assert all(f["calibre_id"] != 9001 for f in b.filas)
+    b.recargar()                                      # se recuerda (<datos>/leyendo.json)
+    assert all(f["calibre_id"] != 9001 for f in b.filas)
+    retirados = cb.leer_retirados()
+    retirados[capital["clave"]] = "2000-01-01T00:00:00Z"   # leído (2099 en KOReader) después de retirarlo: vuelve
+    cb.guardar_retirados(retirados)
+    b.recargar()
+    assert any(f["calibre_id"] == 9001 for f in b.filas)
+
+    pedro = next(f for f in b.filas if f["titulo"] == "Pedro CF")
+    b.olvidarFila(pedro["clave"])                     # olvidar un suelto: fuera de los recientes; el archivo sigue
+    assert all(f["titulo"] != "Pedro CF" for f in b.filas) and (mios / "Pedro CF.pdf").is_file()
+    fuera = []
+    b.abrirFuera.connect(lambda programa, ruta: fuera.append((programa, ruta)))
+    b.fijarEstante("sueltos")
+    b.mostrarEnCarpeta(next(f["clave"] for f in b.filas if f["titulo"] == "Criterios-2025"))
+    assert fuera == [("dolphin", str(descargas / "Criterios-2025.pdf"))]

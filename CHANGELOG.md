@@ -27,11 +27,18 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Added
 
+- 2026-11-22 · El menú de un libro en la Biblioteca (clic derecho, la tecla Menú o una pulsación larga): abrir, retirar de
+  «Leyendo ahora» (vuelve cuando se lo lee de nuevo), olvidar un archivo suelto, mostrarlo en Dolphin y abrirlo en Okular.
+- 2026-11-22 · El estante «Archivos sueltos»: lo abierto aquí que no está en la biblioteca de Calibre, con su carpeta.
+
 - 2026-11-19 · Lo que el autor encontró al usarlo: seleccionar como en cualquier lector (arrastre en vivo, doble y triple
   clic), el menú de un resaltado al hacer clic, los bordes del índice y del margen arrastrables (F9, F8), el zoom del PDF
   (al ancho, la hoja entera, porcentajes), una o dos hojas y las miniaturas; todo se recuerda.
 
 ### Fixed
+
+- 2026-11-22 · «Leyendo ahora» ya no muestra PDF de Descargas o de carpetas temporales ni archivos que se movieron o se
+  borraron (van a «Archivos sueltos»); la fila de un archivo que ya no está tenía también su menú deshabilitado.
 
 - 2026-11-19 · La Guía decía «eso es el prompt» sin decir dónde iba la respuesta de la IA: tras copiar el prompt (en
   el panel o desde la barra de la selección) aparecen tres pasos y la caja «Pegue aquí la respuesta de la IA», que

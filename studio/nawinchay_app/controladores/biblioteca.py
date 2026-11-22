@@ -2,6 +2,8 @@
 su avance aquí y en el lector que va delante, la búsqueda en la biblioteca, en lo subrayado y en las fichas, y «Para hoy».
 Solo lee: todo sale de `estantes.Datos` (en un hilo, por las tareas de gui-comun); la ruta de un libro de Calibre, del
 resolutor único `core/py-common/biblioteca.py`; los recientes, de `<datos>/recientes.json` (lo único que escribe, al abrir).
+El menú de una fila (clic derecho, 2026-11-22) retira un libro de «Leyendo ahora» (`<datos>/leyendo.json`: vuelve cuando se lo
+lee de nuevo), olvida un archivo suelto de los recientes, lo muestra en Dolphin o lo abre en Okular.
 """
 
 from __future__ import annotations
@@ -60,21 +62,42 @@ def leer_recientes() -> list[dict]:
         return []
 
 
+def _ruta_retirados() -> Path:
+    return entorno.datos_dir() / "leyendo.json"
+
+
+def leer_retirados() -> dict[str, str]:
+    """{clave de fila: cuándo se retiró de «Leyendo ahora»}."""
+    try:
+        d = json.loads(_ruta_retirados().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {str(k): str(v) for k, v in (d.get("retirados") or {}).items()} if isinstance(d, dict) else {}
+
+
+def _escribir_json(destino: Path, datos) -> None:
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    tmp = destino.with_suffix(".tmp")
+    tmp.write_text(json.dumps(datos, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(tmp, destino)
+
+
+def guardar_retirados(retirados: dict[str, str]) -> None:
+    _escribir_json(_ruta_retirados(), {"retirados": retirados})
+
+
 def apuntar_reciente(ruta: str, titulo: str, autores: str, formato: str, fraccion: float) -> None:
     lista = [r for r in leer_recientes() if r.get("ruta") != str(ruta)]
     lista.insert(0, {"ruta": str(ruta), "titulo": titulo, "autores": autores, "formato": formato,
                      "fraccion": round(float(fraccion or 0), 4), "ultima": ahora()})
-    destino = _ruta_recientes()
-    destino.parent.mkdir(parents=True, exist_ok=True)
-    tmp = destino.with_suffix(".tmp")
-    tmp.write_text(json.dumps(lista[:MAX_RECIENTES], ensure_ascii=False, indent=1), encoding="utf-8")
-    os.replace(tmp, destino)
+    _escribir_json(_ruta_recientes(), lista[:MAX_RECIENTES])
 
 
 class Biblioteca(QObject):
     cambiado = Signal()
     abrirRuta = Signal(str)
     abrirCon = Signal(str, "QVariantMap")          # ruta y qué hacer al abrir: {panel, glosa, fraccion, hoja}
+    abrirFuera = Signal(str, str)                   # programa («okular», «dolphin») y ruta: lo abre la aplicación
     aviso = Signal(str, str)
 
     def __init__(self, tareas=None, parent=None):
@@ -297,7 +320,45 @@ class Biblioteca(QObject):
     @Slot(str)
     def olvidarReciente(self, ruta: str) -> None:
         lista = [r for r in leer_recientes() if r.get("ruta") != ruta]
-        destino = _ruta_recientes()
-        if destino.exists():
-            destino.write_text(json.dumps(lista, ensure_ascii=False, indent=1), encoding="utf-8")
+        if _ruta_recientes().exists():
+            _escribir_json(_ruta_recientes(), lista)
         self.recargar()
+
+    # ------------------------------------------------------------------------------------------------- el menú de una fila
+    @Slot(str)
+    def retirarDeLeyendo(self, clave: str) -> None:
+        """Lo saca de «Leyendo ahora» hasta que se lo vuelva a leer (aquí o en otro lector). No toca la base ni el libro."""
+        f = self._fila(clave)
+        retirados = leer_retirados()
+        retirados[clave] = max(ahora(), (f or {}).get("ultima") or "")     # un lector con el reloj adelantado no lo devuelve
+        guardar_retirados(retirados)
+        self._datos.ret = retirados
+        self._datos._leyendo = None
+        self._componer()
+        titulo = (f or {}).get("titulo") or "El libro"
+        self.aviso.emit(f"«{titulo}» salió de «Leyendo ahora»; vuelve cuando lo lea de nuevo.", "pista")
+
+    @Slot(str)
+    def olvidarFila(self, clave: str) -> None:
+        """Un archivo suelto: lo quita de los recientes (y de «Leyendo ahora»); el archivo no se toca."""
+        f = self._fila(clave)
+        if f is not None and f.get("ruta") and not f.get("enBiblioteca"):
+            self.olvidarReciente(f["ruta"])
+
+    @Slot(str)
+    def mostrarEnCarpeta(self, clave: str) -> None:
+        f = self._fila(clave)
+        ruta = self._ruta_de(f) if f is not None else ""
+        if ruta:
+            self.abrirFuera.emit("dolphin", ruta)
+        elif f is not None:
+            self.aviso.emit(f"«{f.get('titulo') or 'Ese archivo'}» ya no está en su ruta.", "pista")
+
+    @Slot(str)
+    def abrirEnOkular(self, clave: str) -> None:
+        f = self._fila(clave)
+        ruta = self._ruta_de(f) if f is not None else ""
+        if ruta:
+            self.abrirFuera.emit("okular", ruta)
+        elif f is not None:
+            self.aviso.emit(f"«{f.get('titulo') or 'Ese archivo'}» ya no está en su ruta.", "pista")

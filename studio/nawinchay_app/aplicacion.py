@@ -162,6 +162,8 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
 
     biblioteca.abrirRuta.connect(abrir)
     biblioteca.abrirCon.connect(abrir_con)
+    biblioteca.abrirFuera.connect(lambda programa, ruta: _abrir_con("dolphin", "--select", ruta) if programa == "dolphin"
+                                  else _abrir_con(programa, ruta))
 
     # --- Archivo
     acciones.registrar("archivo.abrir", "&Abrir…", "document-open", StandardKey.Open, "Archivo", al_disparar=pedir("abrir"),

@@ -130,6 +130,8 @@ def main() -> int:
     parser.add_argument("salida")
     parser.add_argument("--esquema", help="archivo .colors de KDE (relanza con XDG_CONFIG_HOME temporal)")
     parser.add_argument("--libro", default="pdf", help="pdf · epub · md · ninguno (la biblioteca)")
+    parser.add_argument("--sueltos", action="store_true", help="con --libro ninguno: un PDF de Descargas y uno borrado, en «Archivos sueltos»")
+    parser.add_argument("--menu-fila", action="store_true", help="con --libro ninguno: abre el menú (clic derecho) de la primera fila")
     parser.add_argument("--definir", action="store_true", help="abre «Definir» con una palabra del PDF")
     parser.add_argument("--seleccion", action="store_true", help="deja un pasaje seleccionado (la barra de anotar a la vista)")
     parser.add_argument("--fichar", action="store_true", help="abre «Fichar…» con un pasaje, simulado")
@@ -210,6 +212,17 @@ def main() -> int:
     lector.cerrar()
     if args.fondo:
         lector.fijarFondo(args.fondo)
+    if args.sueltos:                                   # lo de paso (2026-11-22): un PDF de Descargas y uno que ya no está
+        from nawinchay_app.controladores.biblioteca import apuntar_reciente
+        raiz_c = Path(os.environ["NAWINCHAY_CAPTURA"])
+        descargas, apuntes = raiz_c / "Descargas", raiz_c / "apuntes"
+        descargas.mkdir(exist_ok=True)
+        apuntes.mkdir(exist_ok=True)
+        (Path(os.environ["XDG_CONFIG_HOME"]) / "user-dirs.dirs").write_text(f'XDG_DOWNLOAD_DIR="{descargas}"\n', encoding="utf-8")
+        for ruta in (descargas / "Criterios-de-incorporacion-2025.pdf", apuntes / "Informe del mes pasado.pdf"):
+            shutil.copy2(libros["pdf"], ruta)
+            apuntar_reciente(str(ruta), ruta.stem, "", "pdf", 0.2)
+        (apuntes / "Informe del mes pasado.pdf").unlink()
     biblioteca.recargar()
     if args.libro in ("pdf", "epub", "md"):
         biblioteca.abrirRuta.emit(str(libros[args.libro]))
@@ -227,6 +240,12 @@ def main() -> int:
     raiz.setProperty("height", args.alto)
 
     def listo():
+        if args.sueltos and not lector.abierto:
+            biblioteca.fijarEstante("sueltos")
+        if args.menu_fila and not lector.abierto and biblioteca.filas:
+            from gui_comun.qt import QObject as _Q
+            from PySide6.QtCore import Q_ARG
+            QMetaObject.invokeMethod(raiz.findChild(_Q, "biblioteca"), "abrirMenuFila", Q_ARG("QVariant", biblioteca.filas[0]))
         if args.menu and lector.abierto and lector.formato == "pdf":
             from gui_comun.qt import QObject as _Q
             menu = raiz.findChild(_Q, "menuGlosa")

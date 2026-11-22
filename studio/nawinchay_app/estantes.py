@@ -9,6 +9,9 @@ Método: SOLO LEE, de lo que ya existe: el catálogo de Calibre (`lib/indice.py 
   escrito); los diarios y los recientes de Ñawinchay. «Por fichar» es la regla de Biblioteca Studio (`inicio.por_fichar`):
   un subrayado de 12 caracteres o más que ninguna ficha de su libro contiene.
 Límite: lo que no se puede leer se omite con su aviso (sin base no hay horas; sin escritos no hay repaso); nada se inventa.
+«Leyendo ahora» no admite lo que está de paso (2026-11-22, pedido del autor): un archivo fuera de la biblioteca que ya no
+  está en su ruta o que vive en Descargas o en una carpeta temporal va a «Archivos sueltos», y lo que el autor retiró
+  (`<datos>/leyendo.json`) no vuelve hasta que se lo lea de nuevo.
 """
 
 from __future__ import annotations
@@ -23,7 +26,7 @@ from pathlib import Path
 from nawinchay_app import entorno
 
 ESTANTES = (("leyendo", "Leyendo ahora"), ("fichar", "Por fichar"), ("repasar", "Para repasar hoy"), ("leidos", "Leídos"),
-            ("todos", "Toda la biblioteca"))
+            ("todos", "Toda la biblioteca"), ("sueltos", "Archivos sueltos"))
 ORDENES = (("ultima", "Última lectura"), ("titulo", "Título"), ("autor", "Autor"), ("avance", "Avance"))
 NOMBRES = {"koreader": "KOReader", "zotero": "Zotero", "okular": "Okular", "yachay": "Yachay", "nawinchay": "aquí"}
 TITULOS_OBRA = {"pregunta": "Pregunta", "metodo": "Método", "datos": "Datos", "hallazgo": "Hallazgo", "limites": "Límites",
@@ -47,6 +50,36 @@ def duracion(segundos) -> str:
     m = int(segundos or 0) // 60
     h, m = divmod(m, 60)
     return f"{h} h {m:02d} min" if h else f"{m} min"
+
+
+def _carpeta_descargas() -> Path:
+    """La carpeta de descargas del escritorio (`XDG_DOWNLOAD_DIR` de `user-dirs.dirs`), o ~/Downloads."""
+    casa = Path(os.path.expanduser("~"))
+    conf = Path(os.environ.get("XDG_CONFIG_HOME") or casa / ".config") / "user-dirs.dirs"
+    try:
+        m = re.search(r'^XDG_DOWNLOAD_DIR="([^"]+)"', conf.read_text(encoding="utf-8"), re.M)
+    except OSError:
+        m = None
+    return Path(m.group(1).replace("$HOME", str(casa))) if m else casa / "Downloads"
+
+
+def carpetas_de_paso() -> list[Path]:
+    """Dónde caen los archivos que se abren una vez y se tiran: Descargas y las carpetas temporales. `NAWINCHAY_DE_PASO`
+    (rutas separadas por «:») las reemplaza."""
+    if os.environ.get("NAWINCHAY_DE_PASO") is not None:
+        return [Path(x) for x in os.environ["NAWINCHAY_DE_PASO"].split(os.pathsep) if x]
+    salida = [_carpeta_descargas(), Path("/tmp"), Path("/var/tmp"), Path(f"/run/user/{os.getuid()}")]
+    if os.environ.get("TMPDIR"):
+        salida.append(Path(os.environ["TMPDIR"]))
+    return salida
+
+
+def de_paso(ruta: str) -> bool:
+    """¿Un archivo fuera de la biblioteca de Calibre que vive en Descargas o en una carpeta temporal?"""
+    if not ruta or _id_de_ruta(ruta) is not None:
+        return False
+    p = Path(ruta)
+    return any(p.is_relative_to(c) for c in carpetas_de_paso())
 
 
 def _bs():
@@ -136,6 +169,12 @@ def diarios() -> dict[str, dict]:
 def recientes() -> list[dict]:
     from nawinchay_app.controladores.biblioteca import leer_recientes
     return leer_recientes()
+
+
+def retirados() -> dict[str, str]:
+    """{clave de fila: cuándo se retiró de «Leyendo ahora»} (`<datos>/leyendo.json`)."""
+    from nawinchay_app.controladores.biblioteca import leer_retirados
+    return leer_retirados()
 
 
 # ---------------------------------------------------------------------------------------------- escritos y sus fichas
@@ -255,8 +294,9 @@ class Datos:
 
     def __init__(self, cat: dict[int, dict] | None = None, carpeta: Path | None = None, lec: dict | None = None,
                  dia: dict[str, dict] | None = None, rec: list[dict] | None = None, fichas: list[dict] | None = None,
-                 escritos: list[dict] | None = None, avisos: list[str] | None = None):
+                 escritos: list[dict] | None = None, avisos: list[str] | None = None, ret: dict[str, str] | None = None):
         self.cat, self.carpeta = cat or {}, carpeta
+        self.ret = ret or {}
         self.lec = lec or {"progreso": {}, "subrayados": {}, "obra": {}, "sincronia": "", "libros": {}}
         self.dia, self.rec = dia or {}, rec or []
         self.fichas, self.escritos = fichas or [], escritos or []
@@ -282,7 +322,7 @@ class Datos:
             lec = None
             avisos.append(f"La base de lectura no se pudo leer ({e}).")
         fichas, escritos = fichas_de_escritos()
-        return cls(cat, carpeta, lec, diarios(), recientes(), fichas, escritos, avisos)
+        return cls(cat, carpeta, lec, diarios(), recientes(), fichas, escritos, avisos, retirados())
 
     # ------------------------------------------------------------------------------------------- un libro
     def _diario_de(self, cid: int | None, ruta: str = "") -> dict:
@@ -306,6 +346,8 @@ class Datos:
         sub = [x for x in ([_y(autores)] if autores else [])]
         if md:
             sub = ["Markdown", str(Path(ruta).parent.name) if ruta else ""]
+        elif cid is None and ruta:          # un archivo suelto: dónde está (Descargas, una carpeta temporal…)
+            sub += [formato.upper(), _donde(ruta)]
         else:
             sub += [cat.get("anio", ""), formato.upper(), cat.get("clave", "")]
         progreso = self.lec["progreso"].get(cid, []) if cid is not None else []
@@ -343,6 +385,9 @@ class Datos:
             dias = (date.today() - date.fromtimestamp(Path(ruta).stat().st_mtime)).days
             cuando = "hoy" if dias == 0 else "ayer" if dias == 1 else f"hace {dias} días"
             estado = [f"editado {cuando}" + (": las glosas siguen en su sitio" if diario.get("glosas") else "")]
+        existe = (not ruta) or Path(ruta).is_file()
+        if cid is None and ruta and not existe:
+            estado = [f"Ya no está en {_donde(ruta)}: se movió o se borró"]
         segundos = sum(int(g.get("segundos") or 0) for g in progreso)
         subrayados = len(self.lec["subrayados"].get(cid, [])) if cid is not None else diario.get("glosas", 0)
         metricas = [f"{subrayados} {'glosas' if md else 'subrayados'}"]
@@ -363,7 +408,8 @@ class Datos:
                 "fraccionOtro": round(float(otro["fraccion"]), 4) if otro is not None else -1.0,
                 "estado": " · ".join(estado), "seguir": seguir or {}, "abrirEn": abrir_en or {}, "tiempo": duracion(segundos) if segundos else "",
                 "segundos": segundos, "metricas": metricas, "ultima": max(u_aqui or "", (otro or {}).get("ultima") or ""),
-                "autor": normal(autores[0] if autores else ""), "existe": (not ruta) or Path(ruta).is_file(),
+                "autor": normal(autores[0] if autores else ""), "existe": existe, "enBiblioteca": cid is not None,
+                "dePaso": cid is None and de_paso(ruta), "enLeyendo": False,
                 "terminado": terminado, "sinClave": cid is not None and bool(cat) and not cat.get("clave"),
                 "corto": f"{_autor_corto(autores) or titulo[:30]}{' (' + cat['anio'] + ')' if cat.get('anio') else ''}"}
 
@@ -387,13 +433,38 @@ class Datos:
             if (r.get("ultima") or "") < desde or float(r.get("fraccion") or 0) >= 0.999:
                 continue
             cid = _id_de_ruta(r.get("ruta", ""))
+            if cid is None and not self.suelto_leyendo(r):
+                continue
             filas.append((r.get("ultima") or "", cid if cid is not None else ("r", r.get("ruta", ""))))
+        filas = [(u, k) for u, k in filas if not self.retirado(k, u)]
         for _u, k in sorted(filas, key=lambda x: x[0], reverse=True):
             if k in vistos:
                 continue
             vistos.add(k)
             salida.append(k)
         self._leyendo = salida
+        return salida
+
+    def suelto_leyendo(self, r: dict) -> bool:
+        """¿Un archivo fuera de la biblioteca cuenta como «Leyendo ahora»? Solo si sigue en su ruta y no está de paso
+        (Descargas, una carpeta temporal): lo demás va a «Archivos sueltos»."""
+        ruta = r.get("ruta", "")
+        return bool(ruta) and Path(ruta).is_file() and not de_paso(ruta)
+
+    def retirado(self, k, ultima: str = "") -> bool:
+        """¿El autor lo retiró de «Leyendo ahora» y no lo ha vuelto a leer desde entonces?"""
+        momento = self.ret.get(clave_fila(k))
+        return bool(momento) and (ultima or "") <= momento
+
+    def sueltos(self) -> list[dict]:
+        """Los recientes fuera de la biblioteca de Calibre (salvo los Markdown, que tienen su carpeta), el último primero."""
+        vistos, salida = set(), []
+        for r in self.rec:
+            ruta = r.get("ruta", "")
+            if not ruta or ruta in vistos or _id_de_ruta(ruta) is not None or (r.get("formato") or "") in ("md", "markdown"):
+                continue
+            vistos.add(ruta)
+            salida.append(r)
         return salida
 
     def ids_leidos(self) -> list[int]:
@@ -407,6 +478,8 @@ class Datos:
             ("leyendo", "Leyendo ahora", len(self.ids_leyendo())), ("fichar", "Por fichar", sum(len(v) for v in self.pendientes.values())),
             ("repasar", "Para repasar hoy", sum(self.repaso.values())), ("leidos", "Leídos", len(self.ids_leidos())),
             ("todos", "Toda la biblioteca", len(self.cat)))]
+        if self.sueltos():
+            salida.append({"clave": "sueltos", "texto": "Archivos sueltos", "n": len(self.sueltos()), "grupo": ""})
         series: dict[str, int] = {}
         for l in self.cat.values():
             if l["serie"]:
@@ -432,6 +505,10 @@ class Datos:
         if estante == "leyendo":
             filas = [self.fila(k) if not isinstance(k, tuple) else self.fila(None, next(r for r in self.rec if r.get("ruta") == k[1]))
                      for k in self.ids_leyendo()]
+            for f in filas:
+                f["enLeyendo"] = True
+        elif estante == "sueltos":
+            filas = [self.fila(None, r) for r in self.sueltos()]
         elif estante == "fichar":
             filas = [self.fila(cid) for cid, _l in sorted(self.pendientes.items(), key=lambda kv: -len(kv[1]))]
         elif estante == "repasar":
@@ -536,6 +613,21 @@ class Datos:
         if self.lec.get("sincronia"):
             partes.append(f"base sincronizada a las {hora_local(self.lec['sincronia'])}")
         return " · ".join(partes)
+
+
+def clave_fila(k) -> str:
+    """La clave de una fila (la misma que `fila()["clave"]`) desde lo que da `ids_leyendo`: un id o («r», ruta)."""
+    return f"r:{k[1]}" if isinstance(k, tuple) else f"c{k}"
+
+
+def _donde(ruta: str) -> str:
+    """El nombre de la carpeta de un archivo, como lo diría el autor: «Descargas», «una carpeta temporal» o la suya."""
+    p = Path(ruta).parent
+    if p == _carpeta_descargas():
+        return "Descargas"
+    if any(p.is_relative_to(c) for c in carpetas_de_paso() if c != _carpeta_descargas()):
+        return "una carpeta temporal"
+    return p.name or str(p)
 
 
 def _id_de_ruta(ruta: str) -> int | None:

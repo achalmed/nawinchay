@@ -1,7 +1,7 @@
 ---
 tipo: estado
 estado: activo
-actualizado: 2026-11-19
+actualizado: 2026-11-22
 ---
 # estado.md — nawinchay
 
@@ -12,6 +12,7 @@ viven en [docs/decisiones.md](docs/decisiones.md).
 
 | fecha | qué | dónde se ve |
 |---|---|---|
+| 2026-11-22 | **«Leyendo ahora» sin lo que está de paso y el menú de una fila** (decisiones §2.9, pedido del autor con capturas): los archivos fuera de la biblioteca que ya no están en su ruta o viven en Descargas o en una carpeta temporal van al estante «Archivos sueltos»; clic derecho en un libro: abrir, retirar de «Leyendo ahora» (vuelve al leerlo de nuevo), olvidar un suelto, mostrarlo en Dolphin, abrirlo en Okular | `tests/run.sh` (91); `capturar.py --libro ninguno --sueltos --menu-fila` |
 | 2026-11-20 | **La pestaña «Plan» y la hoja de ruta de la obra** (pedido del autor): la obra entera por partes, sacadas del índice (`guia.ruta_de_lectura`), con su estado según dónde se lee, sus sesiones y «Planificar con la IA» (va a su comienzo y elige el plan sobre esa sección); debajo, las tareas del plan de la parte en curso (el plan sigue a la parte que se lee: cada sesión guarda su `posicion`), en grupos numerados; cada tarea con su manera de cumplirla (escribir aquí, ir al lugar, «Hacer con la Guía», su panel). La Guía queda para las técnicas y el prompt | `tests/test_mapa.py`; `docs/figuras/nawinchay-plan.png`; `studio/capturar.py --respuesta --panel plan` |
 | 2026-11-19 | **El mapa de lo leído, en Biblioteca Studio** (`73b0e31`, su §9.16): el área Lectura dibuja los conceptos y relaciones de las sesiones guiadas, leídos de este diario con `nawinchay_app/mapa.py`, que pasa a ser **contrato** (no renombrar `mapa()`, `clave()` ni la forma de `estructura` sin acordarlo con biblioteca-studio) | `../biblioteca-studio/docs/figuras/biblioteca-studio-mapa-oscuro.png` |
 | 2026-11-19 | **La respuesta de la IA como dato**: el prompt de la Guía pide al final un bloque ```yaml `nawinchay:` (lo captado, lo omitido, lo entendido distinto con su lugar, conceptos, preguntas, etiquetas y relaciones; `mapa.CIERRE`); `mapa.separar` lo valida y la sesión lo guarda en el diario (`estructura`); la ventana de lectura lo muestra en tarjetas o el texto completo | `tests/test_mapa.py`; `docs/figuras/nawinchay-tarjetas-ia.png`; `studio/capturar.py --respuesta` |

@@ -2,7 +2,8 @@
 // las fichas, el orden y «Abrir archivo…»; a la izquierda, los estantes con su cifra (Leyendo ahora, Por fichar, Para
 // repasar hoy, Leídos, Toda la biblioteca, las colecciones de Calibre y las carpetas de Markdown); al centro, los libros
 // del estante; a la derecha, «Para hoy». A ancho de celular, una columna: los estantes en un desplegable y «Para hoy»
-// debajo de la lista. Todo lo lee Python (studio.biblioteca); aquí no se toca el disco.
+// debajo de la lista. Todo lo lee Python (studio.biblioteca); aquí no se toca el disco. El menú de una fila (clic derecho)
+// la retira de «Leyendo ahora», olvida un archivo suelto, lo muestra en Dolphin o lo abre en Okular.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
@@ -11,9 +12,62 @@ import GuiComun
 
 Item {
     id: raiz
+    objectName: "biblioteca"
     readonly property var bib: studio.biblioteca
     readonly property bool angosto: width < Kirigami.Units.gridUnit * 46
     readonly property bool sinHoy: width < Kirigami.Units.gridUnit * 64
+
+    // ---------------------------------------------------------------- el menú de una fila (se crea al primer uso: no
+    // retrasa la carga de la ventana)
+    property var menuFila: null
+    function abrirMenuFila(fila) {
+        if (!raiz.menuFila)
+            raiz.menuFila = componenteMenuFila.createObject(raiz)
+        raiz.menuFila.abrirPara(fila)
+    }
+    Component {
+        id: componenteMenuFila
+        QQC2.Menu {
+            id: menuFila
+            property var f: ({})
+            function abrirPara(fila) { menuFila.f = fila; menuFila.popup() }
+            QQC2.MenuItem {
+                text: "Abrir"
+                icon.name: "document-open"
+                enabled: menuFila.f.existe !== false || !!menuFila.f.enBiblioteca
+                onTriggered: raiz.bib.abrirFila(menuFila.f.clave)
+            }
+            QQC2.MenuItem {
+                text: "Retirar de «Leyendo ahora»"
+                icon.name: "list-remove"
+                visible: !!menuFila.f.enLeyendo
+                height: visible ? implicitHeight : 0
+                onTriggered: raiz.bib.retirarDeLeyendo(menuFila.f.clave)
+            }
+            QQC2.MenuItem {
+                text: "Olvidar este archivo"
+                icon.name: "edit-clear-history"
+                visible: !menuFila.f.enBiblioteca && !!menuFila.f.ruta
+                height: visible ? implicitHeight : 0
+                onTriggered: raiz.bib.olvidarFila(menuFila.f.clave)
+            }
+            QQC2.MenuSeparator {}
+            QQC2.MenuItem {
+                text: "Mostrar en Dolphin"
+                icon.name: "system-file-manager"
+                enabled: menuFila.f.existe !== false || !!menuFila.f.enBiblioteca
+                onTriggered: raiz.bib.mostrarEnCarpeta(menuFila.f.clave)
+            }
+            QQC2.MenuItem {
+                text: "Abrir en Okular"
+                icon.name: "okular"
+                visible: menuFila.f.formato === "pdf" || menuFila.f.formato === "epub"
+                height: visible ? implicitHeight : 0
+                enabled: menuFila.f.existe !== false || !!menuFila.f.enBiblioteca
+                onTriggered: raiz.bib.abrirEnOkular(menuFila.f.clave)
+            }
+        }
+    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -156,6 +210,7 @@ Item {
                             angosto: raiz.angosto
                             onAbrir: raiz.bib.abrirFila(modelData.clave)
                             onSeguir: raiz.bib.seguirAhi(modelData.clave)
+                            onMenu: raiz.abrirMenuFila(modelData)
                         }
                     }
 
