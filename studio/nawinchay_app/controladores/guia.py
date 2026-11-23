@@ -107,6 +107,34 @@ class Guia(QObject):
     def perfilSugerido(self):
         return bool(self._sesiones and self._sesiones.perfil is None and self.perfil)
 
+    @Property(bool, notify=cambiado)
+    def perfilPorCurso(self):
+        """¿El perfil sugerido sale de que la obra es de un curso que se toma (y no del título)?"""
+        lb = self.lector._libro
+        return bool(self.perfilSugerido and lb is not None and cursos.es_del_curso(lb.calibre_id, self.lector.ruta))
+
+    @Property(bool, notify=cambiado)
+    def hayClaveDelCurso(self):
+        return bool(cursos.solucion_de(self.lector.ruta)) if self.lector.abierto else False
+
+    @Slot()
+    def copiarClaveDelCurso(self) -> None:
+        """La solución de la evaluación abierta (la clave del curso), para pegarla en el chat DESPUÉS de responder sin
+        mirar (técnica 15). Un PDF se copia como texto; lo demás se abre con su aplicación."""
+        sol = cursos.solucion_de(self.lector.ruta)
+        if not sol:
+            return
+        if Path(sol).suffix.lower() == ".pdf":
+            import subprocess
+            r = subprocess.run(["pdftotext", "-layout", sol, "-"], capture_output=True, text=True, timeout=60)
+            texto = (r.stdout or "").strip()
+            if r.returncode == 0 and texto:
+                QGuiApplication.clipboard().setText("Clave del curso (la solución del curso, para comparar con mis respuestas):\n\n" + texto)
+                self.aviso.emit("Clave del curso copiada. Péguela en el chat solo después de haber respondido sin mirar.", "pista")
+                return
+        self._lanzar(["xdg-open", sol])
+        self.aviso.emit("La clave del curso se abre aparte: compárela después de responder sin mirar.", "pista")
+
     @Property("QVariantList", notify=cambiado)
     def unidades(self):
         if not self.lector.abierto:
@@ -170,6 +198,8 @@ class Guia(QObject):
             self._respuesta = ""
             self._estructura = None
             self._unidad = ""
+            if clave == "evaluaciones" and "obra" in [u["clave"] for u in self.unidades]:
+                self._unidad = "obra"                  # la evaluación entera, no una hoja
             self._ajustar_unidad()
             self.cambiado.emit()
 
@@ -194,6 +224,8 @@ class Guia(QObject):
     def _obra(self) -> dict:
         lb = self.lector._libro
         clave = fichado.clave_bibtex(lb.calibre_id) if lb and lb.calibre_id is not None else ""
+        if not clave and lb is not None and cursos.de_evaluacion(self.lector.ruta) is not None:
+            clave = "no hace falta: es una evaluación del curso, que no se cita"
         return {"titulo": lb.titulo if lb else "", "autores": lb.autores if lb else "", "clave": clave,
                 "formato": self.lector.formato, "calibre_id": lb.calibre_id if lb else None}
 
@@ -250,15 +282,17 @@ class Guia(QObject):
         # la obra: su índice y su comienzo
         indice = [f"{'  ' * (e.get('nivel', 1) - 1)}- {e['titulo']}" + (f" (p. {e['pagina']})" if e.get("pagina") else "")
                   for e in lr.indice if e.get("seccion") != "Hojas"][:300]
-        comienzo, total = [], 0
+        comienzo, total, entera = [], 0, False
         if lr._pdf:
             for h in range(1, lr.hojas + 1):
                 t = lr._pdf.texto(h)
                 if t.strip():
                     comienzo.append(gu.con_parrafos(t, self._lugar(h)))
                     total += len(t)
-                if total > COMIENZO_OBRA:
+                if total > COMIENZO_OBRA and h < lr.hojas:
                     break
+            else:
+                entera = True                  # una obra breve (una práctica, un artículo corto) cabe entera
         elif lr._epub:
             for c in lr._epub.capitulos:
                 t = lr._mapa_de(c.indice).texto
@@ -267,6 +301,9 @@ class Guia(QObject):
                     total += len(t)
                 if total > COMIENZO_OBRA:
                     break
+        if entera:
+            texto = "La obra entera, hoja por hoja:\n" + "\n\n".join(comienzo)
+            return {"clave": "obra", "nombre": "la obra entera", "lugar": f"hojas 1-{lr.hojas}"}, texto, todas
         texto = ("Índice:\n" + ("\n".join(indice) if indice else "(la obra no trae índice)")
                  + "\n\nEl comienzo de la obra (para el vistazo: no es la obra entera):\n" + "\n\n".join(comienzo))
         return {"clave": "obra", "nombre": "la obra por su estructura", "lugar": "índice y comienzo"}, texto, todas
@@ -443,7 +480,7 @@ class Guia(QObject):
         """Cuántas bases de datos registra el `curso-tomado.yml` para el módulo abierto (0 si no es un módulo de un curso)."""
         lb = self.lector._libro
         par = cursos.de_obra(lb.calibre_id) if lb is not None else None
-        return len(par[1].get("bases") or []) if par else 0
+        return sum(1 for b in par[1].get("bases") or [] if b.get("presente", True)) if par else 0   # solo las que están
 
     @Slot()
     def abrirBasesEnDatafw(self) -> None:

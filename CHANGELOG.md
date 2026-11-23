@@ -4,8 +4,19 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- 2026-11-24 · Lo que salió de estudiar un curso como un estudiante (prueba en vivo con Econometría I de CAF y el curso
+  presencial de la UNI): la obra breve (una práctica de dos hojas) va entera a la IA y no como «índice y comienzo»;
+  la técnica 15 toma la evaluación entera; «Documento» dice «es de un curso que toma» cuando el perfil sale del curso;
+  en una evaluación, «Clave para citar» ya no dice «sin clave»; las bases que no están en el acervo no van al prompt
+  ni encienden el botón de Datafw Studio.
+
 ### Added
 
+- 2026-11-24 · «Copiar la clave del curso»: la solución de la evaluación abierta, como texto, para pegarla después de
+  responder sin mirar. El estante de un curso presencial lista todos los archivos de sus sesiones (un libro de Excel
+  se abre con su aplicación) y, aparte, su sesión resuelta.
 - 2026-11-23 · En «Cursos que tomo», bajo cada módulo, el enunciado de su práctica o su examen (de la sección de
   evaluaciones de docencia, que core encuentra por la serie del curso), con «con solución» si el expediente la trae;
   un curso sin módulos en Calibre muestra sus evaluaciones. Abierta una de ellas, la Guía la reconoce (perfil 27) y

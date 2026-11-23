@@ -19,9 +19,14 @@ def _registrar(notas: Path, pdf: Path) -> None:
     sesion = base / "inei_peu" / "03_SESIONES" / "S01"
     sesion.mkdir(parents=True)
     (sesion / "clase-1.pdf").write_bytes(pdf.read_bytes())
+    (sesion / "metadata.yml").write_text("x: 1\n", encoding="utf-8")                   # no es material
+    resuelta = base / "inei_peu" / "03_SESIONES" / "S01_solucion"
+    resuelta.mkdir(parents=True)
+    (resuelta / "ejercicios r.xlsx").write_bytes(b"PK")
     (base / "inei_peu" / "curso-tomado.yml").write_text(
         "tipo: curso-tomado\nversion: 1\ntitulo: Python\ninstitucion: INEI\nmodalidad: presencial\nestado: por_empezar\n"
-        "modulos:\n  - {id: s01, titulo: Primera clase, ruta: 03_SESIONES/S01}\n", encoding="utf-8")
+        "modulos:\n  - {id: s01, titulo: Primera clase, ruta: 03_SESIONES/S01, solucion: 03_SESIONES/S01_solucion}\n",
+        encoding="utf-8")
 
 
 def test_el_estante_de_cursos_con_sus_modulos_en_orden_y_su_avance(aislado, libros):
@@ -36,7 +41,9 @@ def test_el_estante_de_cursos_con_sus_modulos_en_orden_y_su_avance(aislado, libr
     filas = datos.filas("curso:caf_13")
     assert [f["modulo"] for f in filas] == ["m00", "m01"] and [f["calibre_id"] for f in filas] == [9000, 9001]
     presencial = datos.filas("curso:inei_peu")
-    assert len(presencial) == 1 and presencial[0]["ruta"].endswith("clase-1.pdf") and presencial[0]["modulo"] == "s01"
+    assert [Path(f["ruta"]).name for f in presencial] == ["clase-1.pdf", "ejercicios r.xlsx"]
+    assert presencial[1]["fuera"] and presencial[1]["detalle"] == "s01 · solución · XLSX · se abre con su aplicación"
+    assert not presencial[0].get("fuera")
 
 
 def test_un_modulo_lleva_el_perfil_27_y_el_curso_en_el_paquete(aislado, libros):

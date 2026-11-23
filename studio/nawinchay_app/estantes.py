@@ -530,30 +530,46 @@ class Datos:
             if m.get("calibre_id") is not None:
                 docs = [self.fila(int(m["calibre_id"]))]
             else:
-                docs = [self.fila(None, {"ruta": d, "titulo": Path(d).stem, "formato": Path(d).suffix.lstrip(".").lower()})
-                        for d in m.get("documentos") or []]
+                docs = [self._fila_archivo(d) for d in m.get("documentos") or []]
             for f in docs:
                 f["modulo"] = m["id"]
                 f["detalle"] = f"{m['id']} · " + f["detalle"] if f.get("detalle") else m["id"]
+                filas.append(f)
+            for d in m.get("soluciones") or []:            # la sesión resuelta de un curso presencial, aparte
+                f = self._fila_archivo(d)
+                f["modulo"], f["detalle"] = m["id"], " · ".join(x for x in (m["id"], "solución", f.get("detalle")) if x)
                 filas.append(f)
             filas += self._filas_de_evaluaciones(m.get("evaluaciones") or [], m["id"])
         filas += self._filas_de_evaluaciones(curso.get("sueltas") or [], "")
         return filas
 
+    def _fila_archivo(self, ruta: str) -> dict:
+        """Un archivo de la carpeta de un curso como fila: los que no se leen aquí (Excel, un cuaderno) se abren con la
+        aplicación del escritorio."""
+        formato = Path(ruta).suffix.lstrip(".").lower()
+        f = self.fila(None, {"ruta": ruta, "titulo": Path(ruta).stem, "formato": formato})
+        if not cursos_tomados.se_lee_aqui(ruta):
+            f["fuera"] = True
+            f["detalle"] = f"{formato.upper()} · se abre con su aplicación"
+        return f
+
     def _filas_de_evaluaciones(self, evaluaciones: list[dict], modulo: str) -> list[dict]:
         """El enunciado de cada evaluación (de la sección de evaluaciones de docencia), como un archivo: se abre para
         estudiar con él (técnica 15); la solución queda en su expediente."""
         filas = []
+        nombres = {"practica": "práctica", "cuestionario": "cuestionario", "examen": "examen", "tarea": "tarea"}
         for e in evaluaciones:
-            if not e.get("enunciado"):
-                continue
-            f = self.fila(None, {"ruta": e["enunciado"], "titulo": e.get("titulo") or e["id"], "formato": "pdf"})
-            f["modulo"] = modulo or e.get("modulo") or ""
-            f["evaluacion"] = e["id"]
-            nombres = {"practica": "práctica", "cuestionario": "cuestionario", "examen": "examen", "tarea": "tarea"}
-            f["detalle"] = " · ".join(x for x in (f["modulo"], nombres.get(e.get("tipo"), e.get("tipo") or ""),
-                                                   "con solución" if e.get("solucion") else "sin solución") if x)
-            filas.append(f)
+            docs = cursos_tomados._documentos(e.get("enunciado"))
+            for d in docs:
+                f = self._fila_archivo(str(d))
+                if len(docs) == 1:
+                    f["titulo"] = e.get("titulo") or e["id"]
+                f["modulo"] = modulo or e.get("modulo") or ""
+                f["evaluacion"] = e["id"]
+                f["detalle"] = " · ".join(x for x in (f["modulo"], nombres.get(e.get("tipo"), e.get("tipo") or ""),
+                                                       "con solución" if e.get("solucion") else "sin solución",
+                                                       "se abre con su aplicación" if f.get("fuera") else "") if x)
+                filas.append(f)
         return filas
 
     def markdown(self) -> list[dict]:

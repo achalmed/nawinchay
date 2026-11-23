@@ -270,6 +270,10 @@ class Biblioteca(QObject):
         if not ruta:
             self.aviso.emit(f"«{fila.get('titulo') or 'Ese libro'}» no tiene PDF ni EPUB a mano (ni en Calibre ni en su ruta).", "aviso")
             return
+        if fila.get("fuera"):                # un libro de Excel o un cuaderno de un curso: con la aplicación del escritorio
+            self.abrirFuera.emit("xdg-open", ruta)
+            self.aviso.emit(f"«{fila.get('titulo')}» se abre con su aplicación: Ñawinchay lee PDF, EPUB y Markdown.", "pista")
+            return
         if que:
             self.abrirCon.emit(ruta, que)
         else:

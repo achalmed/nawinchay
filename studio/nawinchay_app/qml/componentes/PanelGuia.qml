@@ -52,7 +52,7 @@ QQC2.ScrollView {
             }
             QQC2.Label {
                 visible: raiz.g.perfilSugerido
-                text: "sugerido por el título"
+                text: raiz.g.perfilPorCurso ? "es de un curso que toma" : "sugerido por el título"
                 opacity: 0.7
                 font: Kirigami.Theme.smallFont
             }
@@ -212,6 +212,14 @@ QQC2.ScrollView {
                 icon.name: "edit-copy"
                 onClicked: { raiz.g.fijarPropio(propio.text); raiz.g.copiarPrompt() }
                 QQC2.ToolTip.text: raiz.g.paraCuaderno ? "La entrada para la caja del chat del cuaderno (Ctrl+Alt+G)" : "Ctrl+Alt+G"
+                QQC2.ToolTip.visible: hovered
+            }
+            QQC2.Button {
+                visible: raiz.g.hayClaveDelCurso
+                text: "Copiar la clave del curso"
+                icon.name: "dialog-ok-apply"
+                onClicked: raiz.g.copiarClaveDelCurso()
+                QQC2.ToolTip.text: "La solución de esta evaluación, para pegarla en el chat después de responder sin mirar"
                 QQC2.ToolTip.visible: hovered
             }
             QQC2.Button {

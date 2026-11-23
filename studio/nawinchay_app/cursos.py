@@ -17,7 +17,8 @@ from pathlib import Path
 
 from nawinchay_app import entorno
 
-DOCUMENTOS = (".pdf", ".epub", ".md", ".markdown")
+DOCUMENTOS = (".pdf", ".epub", ".md", ".markdown")       # los que se leen aquí; los demás (Excel, cuadernos…), fuera
+OCULTOS = ("metadata.yml", ".directory", "README.md")
 _INDICE: dict[int, tuple[dict, dict]] = {}       # calibre_id → (curso, módulo), de la última carga
 _POR_RUTA: dict[str, tuple[dict, dict, dict]] = {}   # enunciado de una evaluación → (curso, módulo o {}, evaluación)
 _CARGADO = False
@@ -33,13 +34,21 @@ def _avance(progreso: dict | None) -> dict[int, float]:
     return salida
 
 
-def _documentos(carpeta: str) -> list[Path]:
+def _documentos(carpeta: str | None) -> list[Path]:
+    """Los archivos de una sesión de la carpeta del curso: los que se leen aquí y los que abre otra aplicación (un libro
+    de Excel, un cuaderno), sin los ocultos ni los metadatos."""
+    if not carpeta:
+        return []
     p = Path(carpeta)
     if p.is_file():
-        return [p] if p.suffix.lower() in DOCUMENTOS else []
+        return [p]
     if p.is_dir():
-        return sorted(x for x in p.rglob("*") if x.is_file() and x.suffix.lower() in DOCUMENTOS)
+        return sorted(x for x in p.rglob("*") if x.is_file() and not x.name.startswith(".") and x.name not in OCULTOS)
     return []
+
+
+def se_lee_aqui(ruta: str) -> bool:
+    return Path(ruta).suffix.lower() in DOCUMENTOS
 
 
 def cargar(progreso: dict | None = None) -> list[dict]:
@@ -69,17 +78,18 @@ def cargar(progreso: dict | None = None) -> list[dict]:
                 salida.append({"id": curso["id"], "resumen": ct.resumen(curso, []), "modulos": [], "error": str(e)})
                 continue
             for m in mods:
-                m["documentos"] = [str(x) for x in _documentos(m["ruta"])] if m.get("ruta") else []
+                m["documentos"] = [str(x) for x in _documentos(m.get("ruta"))]
+                m["soluciones"] = [str(x) for x in _documentos(m.get("solucion"))]
                 if m.get("calibre_id") is not None:
                     indice[int(m["calibre_id"])] = (curso, m)
                 for e in m.get("evaluaciones") or []:
-                    if e.get("enunciado"):
-                        por_ruta[str(Path(e["enunciado"]).resolve())] = (curso, m, e)
+                    for doc in _documentos(e.get("enunciado")):
+                        por_ruta[str(doc.resolve())] = (curso, m, e)
             en_modulo = {e.get("id") for m in mods for e in m.get("evaluaciones") or []}
             sueltas = [e for e in ct.evaluaciones(curso) if e.get("id") not in en_modulo]   # un curso sin módulos en Calibre
             for e in sueltas:
-                if e.get("enunciado"):
-                    por_ruta[str(Path(e["enunciado"]).resolve())] = (curso, {}, e)
+                for doc in _documentos(e.get("enunciado")):
+                    por_ruta[str(doc.resolve())] = (curso, {}, e)
             salida.append({"id": curso["id"], "resumen": ct.resumen(curso, mods) | {"sueltas": len(sueltas)}, "modulos": mods,
                            "sueltas": sueltas, "error": ""})
     finally:
@@ -124,6 +134,12 @@ def es_del_curso(calibre_id: int | None, ruta: str | None = None) -> bool:
     return de_obra(calibre_id) is not None or de_evaluacion(ruta) is not None
 
 
+def solucion_de(ruta: str | None) -> str:
+    """La solución (la clave del curso) de la evaluación abierta, si el expediente la trae; "" si no."""
+    ev = de_evaluacion(ruta)
+    return str(ev[2].get("solucion") or "") if ev else ""
+
+
 def contexto(calibre_id: int | None, ruta: str | None = None) -> list[str]:
     """Las líneas del paquete de la Guía para un módulo o una evaluación de un curso tomado (el perfil 27 y la técnica 15
     las esperan); [] si no lo es."""
@@ -155,8 +171,9 @@ def contexto(calibre_id: int | None, ruta: str | None = None) -> list[str]:
     ev = [f"{e.get('titulo') or e['id']} ({e.get('tipo')}" + (", con solución" if e.get("solucion") else "") + ")"
           for e in modulo.get("evaluaciones") or []]
     lineas.append("Evaluaciones del módulo: " + ("; ".join(ev) if ev else "no registradas"))
+    # solo las que están: una base que falta en el acervo no le sirve a la IA (la ventana la muestra)
     bases = [f"{b.get('clave') or b.get('ruta')}" + (f" ({b['uso']})" if b.get("uso") else "")
-             + ("" if b.get("presente", True) else " [no está hoy en el acervo de datafw]") for b in modulo.get("bases") or []]
-    lineas.append("Bases de datos del módulo: " + ("; ".join(bases) if bases else "ninguna registrada"))
+             for b in modulo.get("bases") or [] if b.get("presente", True)]
+    lineas.append("Bases de datos del módulo: " + ("; ".join(bases) if bases else "ninguna disponible"))
     lineas.append("El material es del curso: se estudia y se cita; no se publica ni se copia a un banco propio.")
     return lineas
