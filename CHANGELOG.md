@@ -6,6 +6,8 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Changed
 
+- 2026-11-23 · El bloque `nawinchay:` de la respuesta lo saca el lector común de lo pegado (`prompts/scripts/pegado.py`,
+  por `core`): un valor con dos puntos sin comillas ya no hace perder el bloque entero; se lee y se avisa.
 - 2026-11-23 · El ciclo con la IA usa el módulo común de `core` (`core/py-common/ia_externa.py`): el repo de prompts, la
   traducción y una sola forma del bloque `origen` en la sesión, la ficha y lo importado del cuaderno. Al copiar un prompt
   que declara datos sensibles (estudiantes, despacho, personales), la Guía y Fichar lo avisan (control C12.3).

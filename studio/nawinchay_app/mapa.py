@@ -4,7 +4,9 @@
    lo estructurado (lo captado, lo omitido, lo entendido distinto, conceptos, preguntas, etiquetas y relaciones), cada
    cosa con su lugar [hoja N ¶M] cuando lo tenga.
 2. `separar(texto)` saca ese bloque de la respuesta: devuelve el cuerpo para leer y la estructura validada (listas de
-   textos o de diccionarios con las claves esperadas; lo demás se descarta). Lo de la IA queda `origen: llm`.
+   textos o de diccionarios con las claves esperadas; lo demás se descarta). Lo de la IA queda `origen: llm`. El bloque lo
+   saca el lector común de los contratos de pegado (`prompts/scripts/pegado.py`, por `core/py-common/ia_externa.py`,
+   2026-11-23), que además repara los valores con dos puntos sin comillas; qué claves valen lo decide este módulo.
 3. `mapa(sesiones)` junta las estructuras de todas las sesiones de un libro: cada concepto (por su término, sin
    distinguir mayúsculas ni tildes al agrupar) con sus definiciones, lugares y etiquetas, y las relaciones entre ellos.
    El mapa no se ve aquí sino en Biblioteca Studio (decisión del autor): este módulo es el contrato que carga por ruta,
@@ -17,7 +19,6 @@ from __future__ import annotations
 import re
 import unicodedata
 
-import yaml
 
 TIPOS = ("causa", "contrasta", "ejemplifica", "define", "parte_de", "depende_de", "se_relaciona")
 NOMBRE_TIPO = {"causa": "causa", "contrasta": "contrasta con", "ejemplifica": "ejemplifica", "define": "define",
@@ -70,7 +71,16 @@ nawinchay:
 ```
 """
 
-_BLOQUE = re.compile(r"```ya?ml[ \t]*\n(.*?)```", re.S | re.I)
+
+def _lector():
+    """El lector común del bloque pegado, o None si Ñawinchay vive fuera del espacio de trabajo (o se cargó por su ruta,
+    como hace Biblioteca Studio para el mapa, que no separa nada)."""
+    try:
+        from nawinchay_app import entorno
+    except ImportError:
+        return None
+    ia = entorno.ia_externa()
+    return ia.pegado() if ia is not None else None
 
 
 def _texto(v, largo: int = 600) -> str:
@@ -93,39 +103,38 @@ def separar(texto: str) -> tuple[str, dict | None, str]:
     """(cuerpo, estructura, problema): el cuerpo sin el último bloque yaml de Ñawinchay, la estructura validada (None si
     no la hay o no se pudo leer) y, si no se pudo, por qué (para avisar sin perder la respuesta)."""
     texto = (texto or "").strip()
-    bloques = list(_BLOQUE.finditer(texto))
-    for m in reversed(bloques):
-        try:
-            datos = yaml.safe_load(m.group(1))
-        except yaml.YAMLError as e:
-            return texto, None, f"el bloque yaml no se pudo leer ({str(e).splitlines()[0]})"
-        if isinstance(datos, dict) and isinstance(datos.get("nawinchay"), dict):
-            d = datos["nawinchay"]
-            estructura = {c: _items(d.get(c), ("texto", "lugar")) for c in LISTAS}
-            estructura["conceptos"] = _items(d.get("conceptos"), ("termino", "definicion", "lugar"))
-            citas = _items(d.get("citas"), ("texto", "lugar", "tipo", "por_que"))
-            for c in citas:
-                c["tipo"] = "parafrasis" if clave(c["tipo"]).startswith("paraf") else "textual"
-            estructura["citas"] = citas
-            estructura["respuestas"] = []          # lo que quien lee responde en las tarjetas (Guia.responder)
-            tareas = _items(d.get("tareas"), ("titulo", "detalle", "minutos", "momento", "accion", "lugar"))
-            for t in tareas:
-                cifra = re.search(r"\d+", t["minutos"])          # (no `m`: es el bloque, que se recorta abajo)
-                t["minutos"] = int(cifra.group()) if cifra else 0
-                t["momento"] = next((x for x in ("antes", "durante", "despues") if clave(t["momento"]).startswith(x[:4])), "")
-                t["accion"] = clave(t["accion"]) if clave(t["accion"]) in ACCIONES else accion_de_tarea(t["titulo"], t["detalle"])
-            estructura["tareas"] = tareas
-            estructura["hechas"] = []              # los títulos de las tareas cumplidas (Guia.marcarTarea)
-            estructura["preguntas"] = [_texto(p) for p in (d.get("preguntas") or [])[:MAXIMO] if _texto(p)] if isinstance(d.get("preguntas"), list) else []
-            etq = d.get("etiquetas") or []
-            estructura["etiquetas"] = [_texto(e, 60).lower() for e in (etq if isinstance(etq, list) else [etq])[:MAXIMO] if _texto(e)]
-            rel = _items(d.get("relaciones"), ("de", "tipo", "a"))
-            for r in rel:
-                r["tipo"] = r["tipo"].lower().replace(" ", "_") if r["tipo"].lower().replace(" ", "_") in TIPOS else "se_relaciona"
-            estructura["relaciones"] = [r for r in rel if r["de"] and r["a"]]
-            cuerpo = (texto[:m.start()] + texto[m.end():]).strip()
-            return cuerpo, estructura, ""
-    return texto, None, "" if not bloques else "el bloque yaml no trae «nawinchay:»"
+    pg = _lector()
+    if pg is None:
+        return texto, None, "" if "nawinchay:" not in texto else "sin el lector común de lo pegado (prompts/scripts/pegado.py)"
+    lec = pg.leer(texto, raiz="nawinchay", ultimo=True)
+    if lec.datos is not None:
+        d = lec.datos
+        estructura = {c: _items(d.get(c), ("texto", "lugar")) for c in LISTAS}
+        estructura["conceptos"] = _items(d.get("conceptos"), ("termino", "definicion", "lugar"))
+        citas = _items(d.get("citas"), ("texto", "lugar", "tipo", "por_que"))
+        for c in citas:
+            c["tipo"] = "parafrasis" if clave(c["tipo"]).startswith("paraf") else "textual"
+        estructura["citas"] = citas
+        estructura["respuestas"] = []          # lo que quien lee responde en las tarjetas (Guia.responder)
+        tareas = _items(d.get("tareas"), ("titulo", "detalle", "minutos", "momento", "accion", "lugar"))
+        for t in tareas:
+            cifra = re.search(r"\d+", t["minutos"])          # (no `m`: es el bloque, que se recorta abajo)
+            t["minutos"] = int(cifra.group()) if cifra else 0
+            t["momento"] = next((x for x in ("antes", "durante", "despues") if clave(t["momento"]).startswith(x[:4])), "")
+            t["accion"] = clave(t["accion"]) if clave(t["accion"]) in ACCIONES else accion_de_tarea(t["titulo"], t["detalle"])
+        estructura["tareas"] = tareas
+        estructura["hechas"] = []              # los títulos de las tareas cumplidas (Guia.marcarTarea)
+        estructura["preguntas"] = [_texto(p) for p in (d.get("preguntas") or [])[:MAXIMO] if _texto(p)] if isinstance(d.get("preguntas"), list) else []
+        etq = d.get("etiquetas") or []
+        estructura["etiquetas"] = [_texto(e, 60).lower() for e in (etq if isinstance(etq, list) else [etq])[:MAXIMO] if _texto(e)]
+        rel = _items(d.get("relaciones"), ("de", "tipo", "a"))
+        for r in rel:
+            r["tipo"] = r["tipo"].lower().replace(" ", "_") if r["tipo"].lower().replace(" ", "_") in TIPOS else "se_relaciona"
+        estructura["relaciones"] = [r for r in rel if r["de"] and r["a"]]
+        return lec.resto, estructura, ""
+    if not re.search(r"```[ \t]*ya?ml|^\s*nawinchay\s*:", texto, re.I | re.M):
+        return texto, None, ""                     # sin bloque (o solo con código): la respuesta se lee entera
+    return texto, None, (lec.errores[0][0].lower() + lec.errores[0][1:]).rstrip(".") if lec.errores else ""
 
 
 ACCIONES = ("escribir", "leer", "glosar", "fichar", "repasar", "obra", "otra")

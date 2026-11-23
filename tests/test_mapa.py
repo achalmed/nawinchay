@@ -145,3 +145,11 @@ def test_sin_raphi_saca_las_hojas_con_pikepdf(tmp_path):
     gu.extraer_para_ia(str(origen), 2, 4, tmp_path / "parte.pdf")
     with pikepdf.open(tmp_path / "parte.pdf") as parte:
         assert len(parte.pages) == 3
+
+
+def test_un_valor_con_dos_puntos_sin_comillas_ya_no_pierde_el_bloque():
+    # el lector común de lo pegado (prompts/scripts/pegado.py) lo pone entre comillas, como hace Qillqa
+    texto = "Respuesta.\n```yaml\nnawinchay:\n  captado:\n    - texto: La tesis: el ahorro precede a la inversión\n      lugar: hoja 3\n```"
+    cuerpo, e, problema = separar(texto)
+    assert cuerpo == "Respuesta." and problema == ""
+    assert e["captado"] == [{"texto": "La tesis: el ahorro precede a la inversión", "lugar": "hoja 3"}]
