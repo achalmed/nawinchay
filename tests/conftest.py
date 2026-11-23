@@ -22,7 +22,7 @@ def aislado(tmp_path, monkeypatch):
     for clave, sub in (("LECTURA_DB", "base/lectura.sqlite"), ("NAWINCHAY_DATOS", "datos"), ("PUERTA_RESPALDOS", "respaldos"),
                        ("XDG_CACHE_HOME", "cache"), ("XDG_CONFIG_HOME", "config"), ("XDG_STATE_HOME", "estado"),
                        ("REPASO_DB", "repaso/repaso.sqlite"), ("WRITING_DIR", "escritura"), ("BIBLIOTECA", "biblioteca"),
-                       ("CALIBRE_DB", "biblioteca/metadata.db")):
+                       ("CALIBRE_DB", "biblioteca/metadata.db"), ("NOTES_DIR", "notas")):
         destino = tmp_path / sub
         (destino.parent if clave in ("LECTURA_DB", "REPASO_DB", "CALIBRE_DB") else destino).mkdir(parents=True, exist_ok=True)
         monkeypatch.setenv(clave, str(destino))

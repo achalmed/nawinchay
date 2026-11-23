@@ -61,7 +61,12 @@ class Puerta:
         return datos
 
     def escritos(self) -> list[dict]:
-        return self._correr("escritos")
+        """Dónde puede ir una ficha: los escritos y los cursos que se toman (`destinos`, 2026-11-23); con un consulta.py
+        anterior, solo los escritos."""
+        try:
+            return self._correr("destinos")
+        except ErrorFichas:
+            return self._correr("escritos")
 
     def formulario(self) -> dict:
         return self._correr("formulario")

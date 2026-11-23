@@ -215,6 +215,14 @@ QQC2.ScrollView {
                 QQC2.ToolTip.visible: hovered
             }
             QQC2.Button {
+                visible: raiz.g.basesDelModulo > 0
+                text: "Sus bases en Datafw Studio"
+                icon.name: "office-chart-line"
+                onClicked: raiz.g.abrirBasesEnDatafw()
+                QQC2.ToolTip.text: "Abre las bases de datos de este módulo del curso como ejercicio, con el tema del curso en la celda"
+                QQC2.ToolTip.visible: hovered
+            }
+            QQC2.Button {
                 visible: studio.lector.formato === "pdf"
                 text: raiz.g.extrayendo ? "Sacando las hojas…" : "PDF de esta sección"
                 icon.name: "document-export"

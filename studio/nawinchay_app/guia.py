@@ -74,6 +74,9 @@ TECNICAS = (
      "Cite siempre el original; su versión en español va como paráfrasis o «traducción propia».", "glosas"),
     ("recuperar", "despues", "Recordar sin mirar y autoevaluarse", "prompt_07_recuperacion_y_autoevaluacion",
      ("seccion", "hoja", "obra"), "Todo lo que recuerda, sin mirar el texto", "Lo que no recordó, vuelva a leerlo; lo esencial, a una ficha para el repaso.", "repaso"),
+    ("evaluaciones", "despues", "Estudiar con las evaluaciones del curso", "prompt_15_estudiar_con_las_evaluaciones_del_curso",
+     ("obra", "seccion", "hoja"), "Sus respuestas a la evaluación, sin mirar el material ni la clave",
+     "Lo que falló, vuelva a estudiarlo en su módulo; las versiones propias, a fichas para el repaso.", "repaso"),
     ("resumen", "despues", "Resumen propio y explicar a otro", "prompt_08_resumen_y_explicar_a_otro", ("seccion", "hoja", "obra"),
      "Su resumen o su explicación para alguien que no leyó", "Corrija su resumen con las páginas que le dio la IA; no copie el suyo.", ""),
     ("mapa", "despues", "Mapa conceptual: del previo al final", "prompt_09_mapa_conceptual_final", ("seccion", "obra"),
@@ -93,6 +96,7 @@ PERFILES = (
     ("norma", "Norma jurídica", "prompt_23_perfil_norma_juridica", ("ley ", "ley n", "decreto", "reglamento", "código", "constitución", "ordenanza", "tuo ")),
     ("sentencia", "Sentencia, resolución o dictamen", "prompt_24_perfil_sentencia_y_resolucion", ("sentencia", "resolución", "casación", "exp.", "expediente", "dictamen", "stc ")),
     ("informe", "Informe técnico o de política pública", "prompt_25_perfil_informe_tecnico_y_de_politica", ("informe", "reporte", "report", "memoria anual", "policy", "documento de trabajo", "working paper")),
+    ("curso", "Material de un curso tomado", "prompt_27_perfil_curso_tomado", ("syllabus", "sílabo", "silabo")),
     ("formal", "Texto matemático o formal", "prompt_26_perfil_texto_matematico_y_formal", ("matemática", "mathemat", "álgebra", "algebra", "cálculo", "calculus", "análisis real", "topolog", "probabilid", "teorema")),
 )
 
@@ -334,16 +338,19 @@ def recortar(partes: list[str], limite: int = LIMITE) -> tuple[str, str]:
 # ------------------------------------------------------------------------------------------------------ el paquete
 def paquete(*, tecnica_clave: str, perfil_clave: str, obra: dict, unidad: dict, texto: str, glosas: list[dict] | None = None,
             escrito_por_quien_lee: str = "", pasada: str = "", sesiones_previas: list[dict] | None = None,
-            idioma: str = "", consultadas: list[dict] | None = None, destino: str = "chat") -> str:
+            idioma: str = "", consultadas: list[dict] | None = None, destino: str = "chat",
+            curso: list[str] | None = None) -> str:
     """La entrada que acompaña al prompt. `obra`: titulo, autores, clave, formato, calibre_id. `unidad`: clave, nombre
     (p. ej. «cap. 3, El mercado») y lugar (p. ej. «pp. 45-60»). `destino` «cuaderno» (2026-11-22): la obra ya es una fuente
-    del cuaderno de Gemini Notebook, en su PDF; el texto de la unidad no viaja, solo dónde está."""
+    del cuaderno de Gemini Notebook, en su PDF; el texto de la unidad no viaja, solo dónde está. `curso`: las líneas del
+    curso tomado al que pertenece la obra (`cursos.contexto`; 2026-11-23), que el perfil 27 espera."""
     t, pf = tecnica(tecnica_clave), perfil(perfil_clave)
     lineas = [f"Técnica: {t['titulo']} ({dict(MOMENTOS)[t['momento']].lower()})",
               f"Obra: {obra.get('titulo') or 'sin título'}" + (f" — {obra['autores']}" if obra.get("autores") else ""),
               f"Clave para citar: {obra.get('clave') or 'sin clave'}",
               f"Tipo de documento: {pf['titulo'] if pf['clave'] else 'por reconocer'}",
               f"Unidad: {unidad.get('nombre') or unidad.get('clave')}" + (f" ({unidad['lugar']})" if unidad.get("lugar") else "")]
+    lineas += list(curso or [])
     if idioma and idioma != "español":
         lineas.append(f"Lengua del texto: {idioma} (quien lee es hispanohablante: responde en español y cita el original)")
     if pasada:

@@ -14,7 +14,7 @@ from nawinchay_app import guia as gu
 def test_catalogo_ordenado_por_momento_y_sin_claves_repetidas():
     cat = gu.catalogo()
     claves = [t["clave"] for t in cat]
-    assert len(claves) == len(set(claves)) == 15
+    assert len(claves) == len(set(claves)) == 16       # con «evaluaciones» (las del curso que se toma, 2026-11-23)
     orden = [m for m, _t in gu.MOMENTOS]
     assert [orden.index(t["momento"]) for t in cat] == sorted(orden.index(t["momento"]) for t in cat)
     for t in cat:

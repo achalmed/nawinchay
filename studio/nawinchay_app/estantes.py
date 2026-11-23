@@ -1,7 +1,8 @@
 """nawinchay_app/estantes.py — la Biblioteca de la maqueta aprobada por el autor (2026-11-19, `docs/maqueta.html`), sin Qt.
 
 Objetivo: abrir Ñawinchay y saber qué leer y qué hacer hoy. Estantes con su cifra (Leyendo ahora, Por fichar, Para
-  repasar hoy, Leídos, Toda la biblioteca, las colecciones de Calibre y las carpetas de Markdown), cada libro con su
+  repasar hoy, Leídos, Toda la biblioteca, los cursos que se toman, las colecciones de Calibre y las carpetas de
+  Markdown), cada libro con su
   avance aquí y en el lector que va delante, sus horas, sus subrayados y lo que queda sin ficha, y la columna «Para hoy».
 Método: SOLO LEE, de lo que ya existe: el catálogo de Calibre (`lib/indice.py editorial`, `mode=ro`) con la clave de
   `indice.json`; la base de lectura (progreso, anotaciones, fichas de obra, corridas); los escritos y sus fichas
@@ -23,6 +24,7 @@ import unicodedata
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+from nawinchay_app import cursos as cursos_tomados
 from nawinchay_app import entorno
 
 ESTANTES = (("leyendo", "Leyendo ahora"), ("fichar", "Por fichar"), ("repasar", "Para repasar hoy"), ("leidos", "Leídos"),
@@ -179,11 +181,12 @@ def retirados() -> dict[str, str]:
 
 # ---------------------------------------------------------------------------------------------- escritos y sus fichas
 def fichas_de_escritos() -> tuple[list[dict], list[dict]]:
-    """(fichas textuales y de paráfrasis con libro, escritos) de todos los escritos de escritura; solo lee."""
+    """(fichas textuales y de paráfrasis con libro, destinos) de los escritos de escritura y de los cursos que se toman (una
+    sola cola de repaso, 2026-11-23); solo lee."""
     try:
         from nawinchay_app import estudio
         c = estudio._consulta()
-        escritos = c.escritos()
+        escritos = c.destinos() if hasattr(c, "destinos") else c.escritos()
     except Exception:              # sin biblioteca-studio o sin escritura: sin fichas ni repaso
         return [], []
     fichas = []
@@ -294,8 +297,10 @@ class Datos:
 
     def __init__(self, cat: dict[int, dict] | None = None, carpeta: Path | None = None, lec: dict | None = None,
                  dia: dict[str, dict] | None = None, rec: list[dict] | None = None, fichas: list[dict] | None = None,
-                 escritos: list[dict] | None = None, avisos: list[str] | None = None, ret: dict[str, str] | None = None):
+                 escritos: list[dict] | None = None, avisos: list[str] | None = None, ret: dict[str, str] | None = None,
+                 cursos: list[dict] | None = None):
         self.cat, self.carpeta = cat or {}, carpeta
+        self.cursos = cursos or []          # los cursos que se toman (`cursos.cargar`), cada uno con sus módulos
         self.ret = ret or {}
         self.lec = lec or {"progreso": {}, "subrayados": {}, "obra": {}, "sincronia": "", "libros": {}}
         self.dia, self.rec = dia or {}, rec or []
@@ -322,7 +327,12 @@ class Datos:
             lec = None
             avisos.append(f"La base de lectura no se pudo leer ({e}).")
         fichas, escritos = fichas_de_escritos()
-        return cls(cat, carpeta, lec, diarios(), recientes(), fichas, escritos, avisos, retirados())
+        try:
+            cursos = cursos_tomados.cargar((lec or {}).get("progreso"))
+        except Exception as e:     # noqa: BLE001 — sin el registro de cursos, la Biblioteca sigue
+            cursos = []
+            avisos.append(f"Los cursos que toma no se pudieron leer ({e}).")
+        return cls(cat, carpeta, lec, diarios(), recientes(), fichas, escritos, avisos, retirados(), cursos)
 
     # ------------------------------------------------------------------------------------------- un libro
     def _diario_de(self, cid: int | None, ruta: str = "") -> dict:
@@ -481,6 +491,13 @@ class Datos:
             ("todos", "Toda la biblioteca", len(self.cat)))]
         if self.sueltos():
             salida.append({"clave": "sueltos", "texto": "Archivos sueltos", "n": len(self.sueltos()), "grupo": ""})
+        for c in self.cursos:
+            r = c["resumen"]
+            if r.get("estado") == "abandonado":
+                continue
+            texto = r["titulo"] + (f" · {r['institucion']}" if r.get("institucion") and len(r["institucion"]) <= 12 else "")
+            salida.append({"clave": f"curso:{c['id']}", "texto": texto, "n": r["modulos"], "grupo": "Cursos que tomo",
+                           "detalle": f"{r.get('nombreModalidad', '')} · {r['terminados']} de {r['modulos']} módulos"})
         series: dict[str, int] = {}
         for l in self.cat.values():
             if l["serie"]:
@@ -493,6 +510,25 @@ class Datos:
         for c, n in sorted(carpetas.items()):
             salida.append({"clave": f"md:{c}", "texto": c, "n": n, "grupo": "Markdown"})
         return salida
+
+    def filas_de_curso(self, cid_curso: str) -> list[dict]:
+        """Los módulos de un curso que se toma, en el orden del curso: los de Calibre como sus libros; los de la carpeta
+        (un curso presencial), cada documento como un archivo. El módulo va delante del detalle."""
+        curso = next((c for c in self.cursos if c["id"] == cid_curso), None)
+        if curso is None:
+            return []
+        filas = []
+        for m in curso["modulos"]:
+            if m.get("calibre_id") is not None:
+                docs = [self.fila(int(m["calibre_id"]))]
+            else:
+                docs = [self.fila(None, {"ruta": d, "titulo": Path(d).stem, "formato": Path(d).suffix.lstrip(".").lower()})
+                        for d in m.get("documentos") or []]
+            for f in docs:
+                f["modulo"] = m["id"]
+                f["detalle"] = f"{m['id']} · " + f["detalle"] if f.get("detalle") else m["id"]
+                filas.append(f)
+        return filas
 
     def markdown(self) -> list[dict]:
         vistos, salida = set(), []
@@ -519,6 +555,8 @@ class Datos:
         elif estante == "todos":
             ids = sorted(self.cat, key=lambda c: (c not in self.lec["progreso"], normal(self.cat[c]["titulo"])))
             filas = [self.fila(cid) for cid in ids[:MAX_FILAS]]
+        elif estante.startswith("curso:"):
+            filas = self.filas_de_curso(estante[6:])
         elif estante.startswith("serie:"):
             s = estante[6:]
             filas = [self.fila(cid) for cid, l in self.cat.items() if l["serie"] == s][:MAX_FILAS]
@@ -643,6 +681,6 @@ def ordenar(filas: list[dict], orden: str, estante: str = "") -> list[dict]:
         return sorted(filas, key=lambda f: (f["autor"] == "", f["autor"], normal(f["titulo"])))
     if orden == "avance":
         return sorted(filas, key=lambda f: -max(f["fraccion"], f["fraccionOtro"]))
-    if estante in ("fichar", "repasar"):           # ya vienen por lo que más pide
+    if estante in ("fichar", "repasar") or estante.startswith("curso:"):   # por lo que más pide; un curso, en su orden
         return filas
     return sorted(filas, key=lambda f: f["ultima"] or "", reverse=True)

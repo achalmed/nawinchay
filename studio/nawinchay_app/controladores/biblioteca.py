@@ -130,6 +130,8 @@ class Biblioteca(QObject):
         if self._busqueda:
             return f"Lo que dice «{self._busqueda}»"
         e = next((x for x in self._estantes if x["clave"] == self._estante), None)
+        if e and e.get("detalle"):                     # un curso que se toma: su modalidad y su avance por módulos
+            return f"{e['texto']} · {e['detalle']}"
         return e["texto"] if e else ""
 
     @Property("QVariantList", constant=True)

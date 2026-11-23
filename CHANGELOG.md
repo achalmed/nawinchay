@@ -4,6 +4,16 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- 2026-11-23 · **Estudiar un curso que se toma, de cualquier modalidad** (plan «aprender y enseñar», fase 2): el
+  estante «Cursos que tomo» (cada `curso-tomado.yml` de `notas/40-cursos-y-formacion/`, por `core`), con sus módulos en
+  el orden del curso y su avance de la base de lectura (los de un curso presencial, los documentos de sus sesiones);
+  en la Guía, la técnica «Estudiar con las evaluaciones del curso» (`15/15`) y el perfil «Material de un curso tomado»
+  (`15/27`), elegido solo cuando la obra es un módulo, con el curso, el módulo, sus evaluaciones y sus bases en el
+  paquete; y «Sus bases en Datafw Studio», que lo abre con las bases del módulo como ejercicio. Las fichas pueden ir
+  a un curso y su repaso es la misma cola (`consulta.py destinos`).
+
 ### Changed
 
 - 2026-11-23 · El bloque `nawinchay:` de la respuesta lo saca el lector común de lo pegado (`prompts/scripts/pegado.py`,

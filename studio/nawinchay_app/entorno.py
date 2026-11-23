@@ -82,6 +82,23 @@ def ia_externa():
     return modulo
 
 
+@lru_cache(maxsize=1)
+def curso_tomado():
+    """`core/py-common/curso_tomado.py`: el contrato `curso-tomado.yml` de los cursos que la persona toma (2026-11-23),
+    cargado por su ruta; None si este repo vive fuera del espacio de trabajo."""
+    env = core_env()
+    if env is None:
+        return None
+    ruta = Path(env.__file__).resolve().parent / "py-common" / "curso_tomado.py"
+    if not ruta.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location("core_curso_tomado", ruta)
+    modulo = importlib.util.module_from_spec(spec)
+    sys.modules["core_curso_tomado"] = modulo
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
 def origen_llm(herramienta: str, verificacion: str | None = "pendiente") -> dict:
     """El bloque `origen` de lo que propone una IA (C3.3), en la forma única de `core` ({autor, herramienta, fecha,
     verificacion}); sin `core`, la misma forma armada aquí."""

@@ -240,7 +240,7 @@ def fichas_del_libro(calibre_id: int) -> list[dict]:
     c = _consulta()
     salida = []
     for e in c.usos(int(calibre_id)):
-        carpeta = Path(os.environ.get("WRITING_DIR") or entorno.core_env().WRITING_DIR) / e["proyecto"]
+        carpeta = Path(e.get("carpeta") or Path(os.environ.get("WRITING_DIR") or entorno.core_env().WRITING_DIR) / e["proyecto"])
         try:
             lista = fichas_de(carpeta)
         except (SystemExit, OSError, ValueError):

@@ -10,10 +10,13 @@ flujo que la técnica alimenta (glosas, pasadas, obra, repaso). Nada de esto esc
 
 from __future__ import annotations
 
+import os
+from pathlib import Path
+
 from gui_comun.qt import Property, QObject, QSettings, Signal, Slot
 from PySide6.QtGui import QGuiApplication
 
-from nawinchay_app import fichado
+from nawinchay_app import cursos, entorno, fichado
 from nawinchay_app import guia as gu
 
 COMIENZO_OBRA = 12_000            # caracteres del comienzo de la obra que acompañan al índice
@@ -91,6 +94,8 @@ class Guia(QObject):
             return ""
         if self._sesiones.perfil is None:
             lb = self.lector._libro
+            if lb is not None and cursos.de_obra(lb.calibre_id) is not None:     # un módulo de un curso que se toma
+                return "curso"
             return gu.sugerir_perfil(lb.titulo if lb else "", self.lector.formato, self.lector.hojas)
         return self._sesiones.perfil
 
@@ -275,7 +280,8 @@ class Guia(QObject):
                              glosas=glosas, escrito_por_quien_lee=self.propio, pasada=pasada,
                              sesiones_previas=self._sesiones.lista if self._sesiones else [], idioma=idioma,
                              consultadas=self._sesiones.consultadas if self._sesiones else [],
-                             destino="cuaderno" if self._cuaderno else "chat")
+                             destino="cuaderno" if self._cuaderno else "chat",
+                             curso=cursos.contexto(self._obra()["calibre_id"]))
         if self._cuaderno:                           # dos piezas: las instrucciones del chat y la pregunta (2026-11-22)
             r = gu.para_cuaderno(self._tecnica, self.perfil, entrada)
             r["prompt"] = r["pregunta"]
@@ -430,6 +436,37 @@ class Guia(QObject):
         if any(u["clave"] == "seccion" for u in self.unidades):
             self.elegirUnidad("seccion")
         self.aviso.emit("Escriba para qué lee esta parte y copie el prompt: la IA le arma su plan.", "pista")
+
+    # ------------------------------------------------------------------------------- un módulo de un curso que se toma
+    @Property(int, notify=cambiado)
+    def basesDelModulo(self) -> int:
+        """Cuántas bases de datos registra el `curso-tomado.yml` para el módulo abierto (0 si no es un módulo de un curso)."""
+        lb = self.lector._libro
+        par = cursos.de_obra(lb.calibre_id) if lb is not None else None
+        return len(par[1].get("bases") or []) if par else 0
+
+    @Slot()
+    def abrirBasesEnDatafw(self) -> None:
+        """Abre Datafw Studio con las bases del módulo como ejercicio (`main.py --curso ID --modulo mNN`; fase 2.3)."""
+        lb = self.lector._libro
+        par = cursos.de_obra(lb.calibre_id) if lb is not None else None
+        if not par:
+            return
+        env = entorno.core_env()
+        main = Path(os.environ.get("DATAFW_DIR") or getattr(env, "DATAFW_DIR", "")) / "studio" / "main.py"
+        if not main.is_file():
+            self.aviso.emit("No se encontró Datafw Studio (datafw/studio/main.py).", "aviso")
+            return
+        argv = ["/usr/bin/python3", str(main), "--curso", par[0]["id"], "--modulo", par[1]["id"]]
+        if self._lanzar(argv):
+            self.aviso.emit(f"Datafw Studio abre las bases de {par[1]['id']} como ejercicio.", "positivo")
+        else:
+            self.aviso.emit("No arrancó Datafw Studio.", "aviso")
+
+    def _lanzar(self, argv: list[str]) -> bool:
+        from PySide6.QtCore import QProcess
+        r = QProcess.startDetached(argv[0], argv[1:])
+        return bool(r[0] if isinstance(r, tuple) else r)
 
     @Property(bool, notify=extrayendoCambiado)
     def extrayendo(self) -> bool:
