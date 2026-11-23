@@ -12,6 +12,7 @@ viven en [docs/decisiones.md](docs/decisiones.md).
 
 | fecha | qué | dónde se ve |
 |---|---|---|
+| 2026-11-22 | **Probado en la ventana con el cuaderno real** (decisiones §2.13; Dunlosky, «Interleaved Practice», técnica «Sección» con perfil de artículo): instrucciones iguales a las del chat del cuaderno, pregunta de 1 071 caracteres, 22 de 22 pasajes ubicados y seleccionables. Corregidos la afirmación de cada pasaje (se repetía la línea entera) y la «Página impresa» de una ficha de un PDF sin páginas impresas (tomaba la hoja). `tests/run.sh` (110) | `cuaderno.py` (`_contexto`); `controladores/fichador.py`; `docs/figuras/nawinchay-cuaderno-real.png` |
 | 2026-11-22 | **El cuaderno, probado con uno real** (decisiones §2.12; Dunlosky 2013, técnica «Sección», con y sin perfil): el cuaderno obedece el pasaje entre «…» y el importador ubicó 16 de 16 y 19 de 19. Corregido lo que salió: el prompt no cabía en la caja del chat (unos 3 750 caracteres) y ahora son dos piezas, las instrucciones para ⋮ › Configure Chat › Custom (10 000) y la pregunta; sin páginas impresas ya no hay falsa alarma de página; «Ir» selecciona también con el guion de corte U+FFFE o entre hojas. `tests/run.sh` (109) | `studio/nawinchay_app/guia.py` (`para_cuaderno`, `encajar`); `cuaderno.py` (`tramo`); `capturar.py --cuaderno --vista-ia panel` |
 | 2026-11-22 | **Lo que vuelve de un cuaderno de Gemini Notebook** (decisiones §2.11; el autor: «importamos los resultados de google notebook», con el PDF siempre en el cuaderno y sin la API todavía): «Para un cuaderno» en la Guía (el prompt sin el texto de la unidad y con el pasaje literal entre «…», destino «cuaderno» del repo de prompts) e «Importar…»: cada pasaje que cita la IA, buscado en el mismo PDF (exacto, aproximado, otra página, no hallado), con «Ir» y «Fichar…» (`origen.herramienta: Gemini Notebook`); las tarjetas en CSV, para practicar aquí. En el diario, aparte de las sesiones de la Guía. `tests/run.sh` (104) | `studio/nawinchay_app/cuaderno.py`; `controladores/cuaderno.py`; `qml/componentes/VentanaCuaderno.qml`; `tests/test_cuaderno.py`; `docs/figuras/nawinchay-cuaderno.png` (`capturar.py --cuaderno`) |
 | 2026-11-22 | **La fila del libro sin la clave de cita** (pedido del autor con captura): la Biblioteca muestra «autores · año · formato»; la clave de Better BibTeX ya no aparece en la línea, pero se sigue buscando por ella; 94 pruebas | `studio/nawinchay_app/estantes.py`; `tests/test_fase5.py` |
@@ -42,9 +43,9 @@ Nada.
 
 ## Por hacer
 
-- 2026-11-22 · dueño: **el autor** · usar el cuaderno con un libro suyo de punta a punta en la ventana (la prueba real se
-  hizo fuera de ella, con el mismo código): «Instrucciones del chat» en Configure Chat › Custom, «Copiar la pregunta»,
-  «Importar…» y «Revisar». Apagar en el chat del cuaderno las herramientas Web y Google Drive (estaban activas).
+- 2026-11-22 · dueño: **el autor** · usar el cuaderno con un libro suyo en su ventana (la ventana se probó sin pantalla,
+  con datos aislados y el cuaderno real) y guardar una ficha de punta a punta. Apagar en el chat del cuaderno las
+  herramientas Web y Google Drive (estaban activas).
 - 2026-11-22 · dueño: director, con la sesión de biblioteca-studio · que el mapa de lo leído lea también la estructura
   (`nawinchay:`) de lo importado del cuaderno (`diario.estudio["cuaderno"]`), si el autor lo quiere: hoy solo lee las
   sesiones de la Guía (`mapa.py` es contrato).

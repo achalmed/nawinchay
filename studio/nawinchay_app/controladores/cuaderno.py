@@ -115,7 +115,7 @@ class Cuaderno(QObject):
         if not self.lector.irAPasaje(int(p["posicion"]), p.get("ancla") or p["texto"]):
             self.aviso.emit(f"Está en {p['lugar']}, pero no se pudo seleccionar tal cual: selecciónelo y use «Fichar…».", "pista")
             return
-        self.fichador.preparar_desde_ia(p.get("contexto") or "", cu.HERRAMIENTA)     # la ficha se enlaza a su glosa al guardarla
+        self.fichador.preparar_desde_ia(p.get("contexto") or "", cu.HERRAMIENTA, p.get("pagina_dicha") or "")     # la ficha se enlaza a su glosa al guardarla
 
 
 def _estado(p: dict) -> str:

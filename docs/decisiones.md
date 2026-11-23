@@ -354,3 +354,22 @@ de su respuesta entrega Markdown sin los números de cita y con esos pasajes int
 
 Prueba: `tests/test_cuaderno.py`; captura: `capturar.py --cuaderno --vista-ia panel`.
 
+### §2.13 Probado en la ventana: la afirmación de cada pasaje y la ficha sin página impresa (2026-11-22)
+
+La ventana entera, con el cuaderno real (sin pantalla y con datos aislados, porque la sesión no controla el escritorio):
+la Guía con «Para un cuaderno» copió instrucciones idénticas a las guardadas en el chat del cuaderno y una pregunta de
+1 071 caracteres; «Importar…» ubicó 22 de 22 pasajes, todos seleccionables. Dos defectos, corregidos:
+
+- **La afirmación de cada pasaje** (`cuaderno._contexto`) tomaba la línea entera, y el cuaderno escribe líneas largas: partes
+  separadas por «·», tablas, listas de citas entre paréntesis y varias citas en una oración. La misma línea se repetía para
+  cada cita y pasaba a la paráfrasis de la ficha. Ahora una afirmación termina también en «·», en la raya de una celda y en
+  un punto seguido de mayúscula («p. 16» y «e.g.» no cortan); se toma la frase que va justo antes de la cita (o después de
+  la cita anterior); dentro de una lista entre paréntesis, lo que va antes del paréntesis; y si la cita va sola en su celda,
+  la celda anterior de la fila. Sin las citas, las páginas ni los rótulos en mayúsculas («SU IDEA PRINCIPAL:»).
+- **La ficha de un PDF sin páginas impresas** ponía la hoja como «Página impresa» (5 en vez de 16): `Pdf.etiqueta` da el
+  número de hoja cuando el PDF no trae `/PageLabels`. Ahora `Fichador.preparar` la deja vacía y avisa que se escriba la del
+  ejemplar, y desde el cuaderno el aviso dice además la página que dio la IA, para cotejarla. Vale para cualquier ficha de
+  un PDF así, no solo las del cuaderno.
+
+Prueba: `tests/test_cuaderno.py`; captura: `docs/figuras/nawinchay-cuaderno-real.png`.
+

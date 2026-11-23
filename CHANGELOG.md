@@ -6,6 +6,11 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Added
 
+- 2026-11-22 · Probado en la ventana con el cuaderno real (22 de 22 pasajes ubicados y seleccionables): cada pasaje
+  importado lleva su propia afirmación (la frase de antes de la cita, la parte entre «·», la celda de la tabla), no la
+  línea entera; y al fichar de un PDF sin páginas impresas la «Página impresa» queda vacía con un aviso, en vez de tomar
+  la hoja por página (decisiones §2.13).
+
 - 2026-11-22 · Probado con un cuaderno real: «Para un cuaderno de Gemini Notebook» da dos piezas, «Instrucciones del
   chat» (técnica y perfil condensados, hasta 10 000 caracteres, para ⋮ › Configure Chat › Custom) y «Copiar la pregunta»
   (la entrada, hasta 3 700: la caja del chat no admite más de unos 3 750); el panel recuerda de qué técnica son las

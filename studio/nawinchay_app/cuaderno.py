@@ -132,19 +132,62 @@ def _tramos(ps: list[str], n: int = TRAMO) -> list[tuple[str, ...]]:
 
 
 # --------------------------------------------------------------------------------------------------------- leer
+# Dónde termina una afirmación: un salto de línea, el fin de una oración (un punto seguido de mayúscula: «p. 16» y
+# «e.g., …» no lo son), el «·» con que la IA separa las partes de una línea y la raya de una celda de tabla.
+_FRONTERA = re.compile(r"\n|(?<=[.!?…])\s+(?=[A-ZÁÉÍÓÚÑ¿¡])|\s·\s|\|")
+_PAGINA = re.compile(r"\(\s*(?:p\.|pág\.|pp\.)\s*[0-9ivxlcdm\-–]+\s*\)", re.I)
+_ROTULO = re.compile(r"^(?:[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ]{2,}|Lo captado|Lo que falta|Lo entendido distinto|Función|Sentido del autor)"
+                     r"(?:\s*\[[HI]\])?\s*:\s*")
+
+
+def _limpia(t: str) -> str:
+    t = re.sub(r"«[^«»]*»|“[^“”]*”", " ", t)                 # las citas (esta y las demás de la misma línea)
+    t = _PAGINA.sub(" ", t)
+    t = re.sub(r"\[\d{1,3}(?:\s*[,:–-][^\]]*)?\]", " ", t)
+    t = re.sub(r"[*`]", "", t)
+    t = re.sub(r"^\s*(?:[-•]|\d+\.)\s+", "", t.strip())
+    t = " ".join(t.split()).strip(" :;,-—.·(")
+    t = _ROTULO.sub("", t)
+    t = re.sub(r"^\[[HI]\]\s*:?\s*", "", t)
+    return re.sub(r"\(\s*[,;\s]*\)", "", t).strip(" :;,-—.")
+
+
 def _contexto(texto: str, inicio: int, fin: int) -> str:
-    """La afirmación que acompaña a un pasaje: la línea (o la oración) donde está, sin el pasaje."""
-    salto, punto = texto.rfind("\n", 0, inicio), texto.rfind(". ", 0, inicio)
-    a = max(salto + 1, punto + 2 if punto >= 0 else 0)
+    """La afirmación que acompaña a un pasaje: el tramo de la línea donde está (la oración, la parte entre «·» o la celda de
+    la tabla), sin las citas ni las páginas. Si el pasaje va en una lista entre paréntesis («señales: («…», «…»)»), lo de
+    antes del paréntesis; si va solo en su celda, la celda anterior de la fila con algo que decir (cuaderno real,
+    2026-11-22: la línea entera se repetía para cada cita)."""
+    a = 0
+    for m in _FRONTERA.finditer(texto, 0, inicio):
+        a = m.end()
     pg = re.match(r"\s*\(?\s*(?:p\.|pág\.|pp\.)\s*[0-9ivxlcdm\-–]+\s*\)?", texto[fin:fin + 30], re.I)
-    tras = fin + (pg.end() if pg else 0)
-    fines = [x for x in (texto.find("\n", tras), texto.find(". ", tras)) if x >= 0]
-    b = min(fines) if fines else len(texto)
-    linea = texto[a:b].replace(texto[inicio:fin], " ")
-    linea = re.sub(r"\(\s*(?:p\.|pág\.|pp\.)\s*[0-9ivxlcdm\-–]+\s*\)", " ", linea, flags=re.I)
-    linea = re.sub(r"\[\d{1,3}(?:\s*[,:–-][^\]]*)?\]", " ", linea)
-    linea = re.sub(r"^\s*(?:[-*]|\d+\.)\s+", "", linea)
-    return " ".join(linea.split()).strip(" :;,-—.")[:600]
+    m = _FRONTERA.search(texto, fin + (pg.end() if pg else 0))
+    b = m.start() if m else len(texto)
+    abre = texto.rfind("(", a, inicio)
+    lista = abre >= 0 and texto.find(")", abre, inicio) < 0
+    if not lista:                                                # la frase que va justo antes de la cita (o de la anterior)
+        previa = max(texto.rfind("»", a, inicio), texto.rfind("”", a, inicio))
+        desde = a
+        if previa >= 0:
+            pg_previa = re.match(r"\s*\(?\s*(?:p\.|pág\.|pp\.)\s*[0-9ivxlcdm\-–]+\s*\)?", texto[previa + 1:previa + 31], re.I)
+            desde = previa + 1 + (pg_previa.end() if pg_previa else 0)
+        frase = re.sub(r"^(?:y|e|o|u)\s+", "", _limpia(texto[desde:inicio]))
+        if len(frase.split()) >= 3:
+            return frase[:400]
+    if lista:                                                    # dentro de una lista entre paréntesis
+        b = abre
+        cierra = texto.rfind(")", a, abre)                         # una lista anterior en la misma línea: lo de entre las dos
+        if cierra >= 0 and len(_limpia(texto[cierra + 1:abre]).split()) >= 2:
+            a = cierra + 1
+    linea = re.sub(r"^(?:y|e|o|u)\s+", "", _limpia(texto[a:b]))
+    if len(linea.split()) < 3 and a > 0 and texto[a - 1] == "|":  # la cita sola en su celda: la celda anterior
+        ini_fila = texto.rfind("\n", 0, inicio) + 1
+        celdas = texto[ini_fila:a - 1].split("|")
+        for celda in reversed(celdas):
+            c = _limpia(celda)
+            if len(c.split()) >= 3:
+                return c[:400]
+    return linea[:400]
 
 
 def es_csv(texto: str) -> bool:

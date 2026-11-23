@@ -99,6 +99,9 @@ class Fichador(QObject):
             s = lector._sel
             texto = " ".join(s["texto"].split())
             pagina = lector._pdf.etiqueta(int(s["hoja"])) if lector._pdf else f"cap. {lector.capitulo}"
+            if lector._pdf and not lector._pdf.tiene_etiquetas():
+                # sin páginas impresas en el PDF, la etiqueta es el número de hoja: no se cita como página (decisiones §2.13)
+                pagina = ""
             clave_glosa = lector.anotar("parafrasis" if tipo == "parafrasis" else "cita")   # toda ficha nace de una glosa
         else:
             self.aviso.emit("Seleccione el pasaje o elija una glosa para fichar.", "pista")
@@ -115,6 +118,10 @@ class Fichador(QObject):
         self.cambiado.emit()
         self.simulacionCambiada.emit()
         self.pedirDialogo.emit()
+        if not pagina and lector._pdf and not getattr(self, "_callar_pagina", False):
+            hoja = int(lector._sel["hoja"]) if lector._sel else lector.hoja
+            self.aviso.emit(f"Este PDF no trae sus páginas impresas: escriba la del ejemplar (el pasaje está en la hoja {hoja} "
+                            "del archivo, que no es su página).", "aviso")
 
     def _ordenar_escritos(self, calibre_id) -> str:
         """Primero los escritos que ya usan el libro (con su número de fichas); propone el último elegido si lo usa, o
@@ -254,18 +261,25 @@ class Fichador(QObject):
         QGuiApplication.clipboard().setText(r["prompt"])
         self.aviso.emit("Prompt de paráfrasis copiado: péguelo en la IA y traiga su respuesta con «Pegar lo de la IA».", "pista")
 
-    def preparar_desde_ia(self, propuesta: str, herramienta: str) -> bool:
+    def preparar_desde_ia(self, propuesta: str, herramienta: str, pagina_ia: str = "") -> bool:
         """Una ficha de paráfrasis del pasaje seleccionado con la afirmación que propuso la IA (lo importado de un cuaderno de
         Gemini Notebook): el literal es el del PDF, la paráfrasis la de la IA, y la ficha queda con su origen (C3.3)."""
         if not self.lector.haySeleccion:
             return False
-        self.preparar("parafrasis")
+        self._callar_pagina = True                      # su propio aviso ya dice lo de la página
+        try:
+            self.preparar("parafrasis")
+        finally:
+            self._callar_pagina = False
         if not self._datos:
             return False
         self._datos = dict(self._datos, parafrasis=" ".join((propuesta or "").split()), ia=True, herramienta=herramienta)
         self.cambiado.emit()
+        sin_pagina = not self._datos.get("pagina")
+        pista = (f" Este PDF no trae sus páginas impresas: escriba la del ejemplar{f' (la IA dijo p. {pagina_ia}: cotéjela)' if pagina_ia else ''}."
+                 if sin_pagina else "")
         self.aviso.emit(f"La afirmación la propuso {herramienta}: el literal ya es el del PDF; revise la paráfrasis con la página "
-                        "antes de guardar (la ficha queda marcada como de la IA).", "aviso")
+                        f"antes de guardar (la ficha queda marcada como de la IA).{pista}", "aviso")
         return True
 
     @Slot()

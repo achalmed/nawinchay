@@ -119,6 +119,7 @@ def test_panel_importa_va_al_pasaje_y_lo_ficha_con_su_origen(app, escrito, libro
     lector, fichador, c = _piezas(app)
     avisos = []
     c.aviso.connect(lambda t, n: avisos.append((t, n)))
+    fichador.aviso.connect(lambda t, n: avisos.append((t, n)))
     assert c.importar(RESPUESTA, "respuesta", "") == ""                 # sin libro abierto no se importa
     assert lector.abrir(str(libro_en_calibre))
     id_ = c.importar(RESPUESTA, "respuesta", "La definición")
@@ -140,6 +141,10 @@ def test_panel_importa_va_al_pasaje_y_lo_ficha_con_su_origen(app, escrito, libro
     fichador.guardar()
     ficha = next((escrito / "fuentes" / "fichas").glob("*-parafrasis-*.md")).read_text(encoding="utf-8")
     assert "autor: llm" in ficha and "Gemini Notebook" in ficha and "pagina: 46" in ficha
+    # un PDF sin páginas impresas: la ficha no toma la hoja por página; la deja vacía y avisa (decisiones §2.13)
+    lector._pdf.tiene_etiquetas = lambda: False
+    c.fichar(id_, 0)
+    assert fichador.datos["pagina"] == "" and "no trae sus páginas impresas" in avisos[-1][0] and "la IA dijo p. 45" in avisos[-1][0]
     c.quitar(id_)
     assert c.importaciones == []
     lector._diario.pendiente = False
@@ -169,6 +174,29 @@ def test_el_tramo_a_seleccionar_con_el_guion_de_corte_y_entre_hojas():
     assert hoja[ini:fin] == "forces students to re-\nview the most"
     assert cu.tramo(hoja, "nada de esto aparece en la hoja") is None
     assert cu.normal("Administer\ufffe\ning  “la ﬁcha”") == 'administering "la ficha"'
+
+
+def test_la_afirmacion_de_cada_pasaje_en_respuestas_largas():
+    """Como responde un cuaderno real (2026-11-22): partes de una línea separadas por «·», listas de citas entre paréntesis,
+    tablas y dos citas en una oración. Cada pasaje lleva la frase que va antes de él, no la línea entera."""
+    texto = (
+        "SU IDEA PRINCIPAL: captó que estudiar rinde después «Se llama inversión en capital humano a todo gasto que eleva la "
+        "capacidad productiva futura» (p. 45) · falta el costo de lo que se deja de ganar «El costo de estudiar incluye los "
+        "ingresos que se dejan de percibir» (p. 46).\n"
+        "ORGANIZACIÓN: Causa · señales: conectores de definición («y queda incorporado en quien lo recibe») y "
+        "conectores de causa («Por eso el capital humano no se vende ni se hipoteca»).\n"
+        "| Párrafos 1-2 | Definir | La inversión se define por su rendimiento futuro. | «Su rasgo común es que el rendimiento "
+        "llega después del gasto» (p. 45) |\n"
+        "Asimismo, el costo incluye ingresos perdidos «durante la formación. Por eso el capital humano no se vende» (p. 46), "
+        "y el crédito escasea «el crédito para financiarlo es escaso» (p. 46).")
+    ctx = {p["texto"][:20]: p["contexto"] for p in cu.leer(texto)["pasajes"]}
+    assert ctx["Se llama inversión e"] == "captó que estudiar rinde después"
+    assert ctx["El costo de estudiar"] == "falta el costo de lo que se deja de ganar"
+    assert ctx["Por eso el capital h"] == "conectores de causa"
+    assert ctx["y queda incorporado "] == "señales: conectores de definición"
+    assert ctx["Su rasgo común es qu"] == "La inversión se define por su rendimiento futuro"
+    assert ctx["durante la formación"] == "Asimismo, el costo incluye ingresos perdidos"
+    assert ctx["el crédito para fina"] == "el crédito escasea"
 
 
 def test_sin_paginas_impresas_no_hay_falsa_alarma():
