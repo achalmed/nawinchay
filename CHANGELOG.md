@@ -6,6 +6,8 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Fixed
 
+- 2026-11-24 · Al fichar un pasaje de un módulo de un curso que se toma, ese curso va primero y queda propuesto como
+  destino («el curso de esta obra»), salvo que el último destino elegido ya use el libro.
 - 2026-11-24 · Lo que salió de estudiar un curso como un estudiante (prueba en vivo con Econometría I de CAF y el curso
   presencial de la UNI): la obra breve (una práctica de dos hojas) va entera a la IA y no como «índice y comienzo»;
   la técnica 15 toma la evaluación entera; «Documento» dice «es de un curso que toma» cuando el perfil sale del curso;

@@ -10,9 +10,11 @@ ficha `origen: llm` y avisa que hay que cotejarla con la página (C3.3).
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from gui_comun.qt import Property, QGuiApplication, QObject, QSettings, Signal, Slot
 
-from nawinchay_app import fichado
+from nawinchay_app import cursos, fichado
 
 CATEGORIAS_RESPALDO = ["Cita clave", "Idea principal", "Definición", "Evidencia empírica", "Dato", "Método", "Argumento",
                        "Contraargumento", "Antecedente", "Crítica", "Pregunta abierta"]
@@ -132,16 +134,21 @@ class Fichador(QObject):
             usan = {u["proyecto"]: u.get("fichas", 0) for u in estudio._consulta().usos(int(calibre_id))}
         except Exception:          # sin escritos legibles: el orden de siempre
             usan = {}
+        par = cursos.de_obra(calibre_id)                 # un módulo de un curso que se toma: ese curso, primero
+        del_curso = str(Path(par[0]["carpeta"]).resolve()) if par else ""
         for e in self._escritos:
             e["usa"] = e["proyecto"] in usan
             e["fichas"] = usan.get(e["proyecto"], 0)
-            e["texto"] = e["titulo"] + (f" · ya lo usa ({e['fichas']} fichas)" if e["usa"] else "")
-        self._escritos.sort(key=lambda e: (not e["usa"], e["titulo"].lower()))
+            e["esDelCurso"] = bool(del_curso) and str(Path(e["carpeta"]).resolve()) == del_curso
+            e["texto"] = e["titulo"] + (" · el curso de esta obra" if e["esDelCurso"] else "") + (
+                f" · ya lo usa ({e['fichas']} fichas)" if e["usa"] else "")
+        self._escritos.sort(key=lambda e: (not e["esDelCurso"], not e["usa"], e["titulo"].lower()))
         self.escritosCambiados.emit()
         ultimo = str(QSettings().value("fichar/escrito", "") or "")
         carpetas = [e["carpeta"] for e in self._escritos]
         if ultimo in carpetas and (usan.get(next(e["proyecto"] for e in self._escritos if e["carpeta"] == ultimo)) is not None or not usan):
-            return ultimo
+            if not del_curso or usan.get(next(e["proyecto"] for e in self._escritos if e["carpeta"] == ultimo)) is not None:
+                return ultimo
         return carpetas[0] if carpetas else ""
 
     @Slot(str, "QVariant")

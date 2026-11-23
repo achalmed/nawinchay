@@ -104,3 +104,22 @@ def test_las_practicas_del_curso_salen_de_docencia_bajo_su_modulo(aislado, libro
     lineas = cursos.contexto(None, enunciado)
     assert "Evaluación del curso: Ejercicios sesion 01 (practica), del módulo m01, Capital humano" in lineas
     assert any(x.startswith("Clave del curso: la solución está aparte") for x in lineas)
+
+
+def test_al_fichar_un_modulo_el_curso_va_primero_y_queda_propuesto(aislado, libros, monkeypatch, app):
+    """Un estudiante ficha un pasaje del módulo m01 de su curso: el destino propuesto es ese curso, primero en la lista."""
+    _registrar(aislado / "notas", libros["pdf"])
+    cursos.cargar()
+    from types import SimpleNamespace
+
+    from nawinchay_app import estudio
+    from nawinchay_app.controladores import fichador as cf
+    monkeypatch.setattr(estudio, "_consulta", lambda: SimpleNamespace(usos=lambda cid: []))
+    carpeta_curso = str(aislado / "notas" / "40-cursos-y-formacion" / "caf_13")
+    falso = SimpleNamespace(_escritos=[{"proyecto": "reports/a", "carpeta": "/x/a", "titulo": "Informe A"},
+                                       {"proyecto": "cursos/caf_13", "carpeta": carpeta_curso, "titulo": "Curso: Econometría I"}],
+                            escritosCambiados=SimpleNamespace(emit=lambda: None))
+    propuesto = cf.Fichador._ordenar_escritos(falso, 9001)
+    assert propuesto == carpeta_curso and falso._escritos[0]["texto"] == "Curso: Econometría I · el curso de esta obra"
+    cf.Fichador._ordenar_escritos(falso, 12345)                         # un libro que no es de un curso: como siempre
+    assert not any("el curso de esta obra" in e["texto"] for e in falso._escritos)
