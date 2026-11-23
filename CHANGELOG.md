@@ -6,6 +6,10 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Changed
 
+- 2026-11-22 · La caja de Leitner de la ficha actual, en el repaso, sigue al esquema de color de la ventana
+  (`EstiloSeleccion` de gui-comun 4.4): con «Ajustes ▸ Esquema de color de la ventana ▸ Lliphi Dark» es un bloque lleno
+  como en Dolphin con su cifra en el texto resaltado; con «Predeterminado», el tinte de siempre.
+
 - 2026-11-19 · El acabado de la ventana entera, al nivel de la barra de la selección (gui-comun 4.2): la hoja del PDF y
   las miniaturas son papel con sombra sobre una mesa; las tres cabeceras de la lectura comparten altura y sus
   conmutadores son selectores segmentados u opciones teñidas; lo elegido va teñido con su marca (nunca el bloque rojo

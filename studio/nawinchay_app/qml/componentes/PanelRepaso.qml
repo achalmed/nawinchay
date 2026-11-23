@@ -76,10 +76,14 @@ QQC2.ScrollView {
                     id: caja
                     required property var modelData
                     readonly property bool actual: raiz.hayTarjeta && (raiz.t.caja || 1) === modelData.caja
+                    // la caja de la ficha actual, como lo elegido del esquema de color (EstiloSeleccion, gui-comun 4.4):
+                    // teñida con el predeterminado; con «Lliphi Dark», el bloque lleno con el texto resaltado
+                    readonly property color tinta: actual ? EstiloSeleccion.texto(Kirigami.Theme.textColor, Kirigami.Theme.highlightedTextColor)
+                                                          : Kirigami.Theme.textColor
                     Layout.fillWidth: true
                     implicitHeight: columna.implicitHeight + Kirigami.Units.smallSpacing * 2
                     radius: Kirigami.Units.cornerRadius
-                    color: actual ? Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.highlightColor, 0.22)
+                    color: actual ? EstiloSeleccion.fondo(Kirigami.Theme.backgroundColor, Kirigami.Theme.highlightColor, 0.22)
                          : Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.05)
                     border.width: 1
                     border.color: actual ? Kirigami.Theme.highlightColor
@@ -94,8 +98,8 @@ QQC2.ScrollView {
                         id: columna
                         anchors.centerIn: parent
                         spacing: 0
-                        QQC2.Label { text: caja.modelData.n; font.weight: Font.DemiBold; font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.2; opacity: caja.modelData.n > 0 ? 1 : 0.45; Layout.alignment: Qt.AlignHCenter; font.features: { "tnum": 1 } }
-                        QQC2.Label { text: caja.modelData.dias ? (caja.modelData.dias === 1 ? "1 día" : caja.modelData.dias + " días") : "caja " + caja.modelData.caja; opacity: 0.65; font.pointSize: Kirigami.Theme.smallFont.pointSize; Layout.alignment: Qt.AlignHCenter }
+                        QQC2.Label { text: caja.modelData.n; color: caja.tinta; font.weight: Font.DemiBold; font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.2; opacity: caja.modelData.n > 0 ? 1 : 0.45; Layout.alignment: Qt.AlignHCenter; font.features: { "tnum": 1 } }
+                        QQC2.Label { color: caja.tinta; text: caja.modelData.dias ? (caja.modelData.dias === 1 ? "1 día" : caja.modelData.dias + " días") : "caja " + caja.modelData.caja; opacity: 0.65; font.pointSize: Kirigami.Theme.smallFont.pointSize; Layout.alignment: Qt.AlignHCenter }
                     }
                 }
             }
