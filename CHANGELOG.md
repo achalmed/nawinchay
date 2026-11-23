@@ -4,6 +4,12 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- 2026-11-24 · La ronda intercalada de la técnica 15: abierta una evaluación de un curso que se toma, el paquete trae lo
+  que falló quien lee en las tres evaluaciones anteriores del mismo curso (lo omitido y lo entendido distinto de sus
+  sesiones guardadas), para que la IA lo mezcle sin decir de qué módulo es.
+
 ### Fixed
 
 - 2026-11-24 · Lo que dejó probar los prompts con una IA sin contexto (fase 6): el paquete de una evaluación dice la

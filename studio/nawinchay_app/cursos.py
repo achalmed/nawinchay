@@ -140,6 +140,40 @@ def solucion_de(ruta: str | None) -> str:
     return str(ev[2].get("solucion") or "") if ev else ""
 
 
+def _sesiones_de(doc: Path) -> list[dict]:
+    """Las sesiones guiadas guardadas en el diario de un documento (solo lee; sin diario, ninguna)."""
+    from nawinchay_app import anotaciones
+    try:
+        d = anotaciones.Diario.abrir(anotaciones.identificar(doc))
+    except Exception:          # noqa: BLE001 — un documento que no se puede identificar no tiene sesiones
+        return []
+    return list(((d.estudio or {}).get("guia") or {}).get("sesiones") or [])
+
+
+def errores_anteriores(ruta: str | None, evaluaciones: int = 3, maximo: int = 8) -> list[str]:
+    """Lo que falló quien lee en las evaluaciones anteriores del mismo curso (técnica 15: lo omitido y lo entendido
+    distinto que guardó cada sesión), de las `evaluaciones` más recientes antes de la abierta: la ronda intercalada de la
+    técnica 15 los mezcla sin decir de qué módulo son. Solo lee los diarios."""
+    ev = de_evaluacion(ruta)
+    if ev is None:
+        return []
+    curso, _modulo, actual = ev
+    anteriores = sorted({id(e): e for _c, _m, e in _POR_RUTA.values() if _c["id"] == curso["id"] and e.get("modulo")
+                         and e["modulo"] < (actual.get("modulo") or "")}.values(), key=lambda e: e["modulo"], reverse=True)
+    salida: list[str] = []
+    for e in anteriores[:evaluaciones]:
+        for doc in _documentos(e.get("enunciado"))[:1]:
+            for sesion in _sesiones_de(doc):
+                if sesion.get("tecnica") != "evaluaciones":
+                    continue
+                estructura = sesion.get("estructura") or {}
+                for x in (estructura.get("distinto") or []) + (estructura.get("omitido") or []):
+                    texto = " ".join(str(x.get("texto") if isinstance(x, dict) else x).split())
+                    if texto and texto not in salida:
+                        salida.append(texto)
+    return salida[:maximo]
+
+
 def contexto(calibre_id: int | None, ruta: str | None = None) -> list[str]:
     """Las líneas del paquete de la Guía para un módulo o una evaluación de un curso tomado (el perfil 27 y la técnica 15
     las esperan); [] si no lo es."""
@@ -156,6 +190,10 @@ def contexto(calibre_id: int | None, ruta: str | None = None) -> list[str]:
                                              "responder sin mirar" if e.get("solucion") else "el curso no trae solución registrada"))
         lineas.append("El material del módulo no viene en este paquete: para «volver a», di el módulo y el tema; la página la "
                       "ubica quien lee.")
+        previos = errores_anteriores(ruta)
+        if previos:
+            lineas.append("Errores de quien lee en evaluaciones anteriores del curso (para la ronda intercalada; no digas de qué "
+                          "módulo son): " + " | ".join(previos))
         lineas.append("El material es del curso: se estudia y se practica; no se publica ni se copia a un banco propio.")
         return lineas
     par = de_obra(calibre_id)

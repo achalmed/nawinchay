@@ -124,3 +124,29 @@ def test_al_fichar_un_modulo_el_curso_va_primero_y_queda_propuesto(aislado, libr
     assert propuesto == carpeta_curso and falso._escritos[0]["texto"] == "Curso: Econometría I · el curso de esta obra"
     cf.Fichador._ordenar_escritos(falso, 12345)                         # un libro que no es de un curso: como siempre
     assert not any("el curso de esta obra" in e["texto"] for e in falso._escritos)
+
+
+def test_la_ronda_intercalada_trae_los_errores_de_evaluaciones_anteriores(aislado, libros, monkeypatch):
+    """Técnica 15, paso 6: abierta la práctica de m02, el paquete trae lo que falló quien lee en la de m01 (lo omitido y
+    lo entendido distinto de su sesión guardada), sin decir de qué módulo es."""
+    _registrar(aislado / "notas", libros["pdf"])
+    yml = aislado / "notas" / "40-cursos-y-formacion" / "caf_13" / "curso-tomado.yml"
+    yml.write_text(yml.read_text(encoding="utf-8").replace("  - {id: m01, titulo: Capital humano, calibre_id: 9001}\n",
+                   "  - {id: m01, titulo: Capital humano, calibre_id: 9001}\n  - {id: m02, titulo: Dos, calibre_id: 9002}\n")
+                   + "coleccion: {serie: CAF 13 - Econometria I}\n", encoding="utf-8")
+    for n in (1, 2):
+        exp = aislado / "docencia" / "contenido" / "cursos" / "econometria-i" / "04-evaluaciones" / "practicas" / f"2022_pr_0{n}"
+        exp.mkdir(parents=True)
+        (exp / "e.pdf").write_bytes(libros["pdf"].read_bytes())
+        (exp / f"2022_pr_0{n}.md").write_text(f"---\nserie: CAF 13 - Econometria I\nfuentes:\n- archivo: e.pdf\n  rol: enunciado\n"
+                                              f"  titulo_calibre: Ejercicios sesion 0{n}\n---\n", encoding="utf-8")
+    sesiones = {"2022_pr_01": [{"tecnica": "evaluaciones", "estructura": {
+        "distinto": [{"texto": "Confundió la covarianza con la correlación", "lugar": "hoja 1"}], "omitido": []}}],
+        "2022_pr_02": []}
+    monkeypatch.setattr(cursos, "_sesiones_de", lambda doc: sesiones[Path(doc).parent.name])
+    cursos.cargar()
+    actual = aislado / "docencia" / "contenido" / "cursos" / "econometria-i" / "04-evaluaciones" / "practicas" / "2022_pr_02" / "e.pdf"
+    assert cursos.errores_anteriores(str(actual)) == ["Confundió la covarianza con la correlación"]
+    assert any(x.startswith("Errores de quien lee en evaluaciones anteriores del curso") for x in cursos.contexto(None, str(actual)))
+    primera = actual.parent.parent / "2022_pr_01" / "e.pdf"
+    assert cursos.errores_anteriores(str(primera)) == []                  # la primera no tiene anteriores
