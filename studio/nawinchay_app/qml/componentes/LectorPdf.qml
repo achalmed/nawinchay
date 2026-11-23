@@ -43,12 +43,43 @@ Item {
     PdfDocument { id: documento; source: lector.rutaUrl }
     MenuGlosa { id: menuGlosa; objectName: "menuGlosa" }
 
+    // ir a una hoja: si el PDF aún no tiene esa hoja en la lista (QtPdf la carga después, y con la máquina cargada tarda),
+    // queda pendiente y se va cuando llegan las hojas; mientras, el desplazamiento no cuenta como lectura. Antes se pedía
+    // a una lista vacía: la vista se quedaba en la hoja 1 y el vigía daba por leída esa en lugar de la guardada.
+    // Ya en la lista, la hoja queda anclada mientras la vista se asienta (las hojas toman su alto y la escala el ancho del
+    // panel): cada cambio de alto la vuelve a colocar y el vigía no cuenta ese vaivén; antes la vista volvía arriba y la
+    // hoja guardada se perdía.
+    property int hojaPendiente: 0
+    property real fraccionPendiente: 0
+    property int hojaAnclada: 0
+    property real fraccionAnclada: 0
+    function colocar(n, f) {
+        hojas.positionViewAtIndex(Math.max(0, raiz.filaDe(n)), ListView.Beginning)
+        if (f > 0) hojas.contentY += Math.max(0, f * documento.pagePointSize(n - 1).height * raiz.escala - Kirigami.Units.gridUnit * 3)
+    }
+    function ir(n, f) {
+        const fila = Math.max(0, raiz.filaDe(n))
+        if (fila >= hojas.count) {
+            raiz.hojaPendiente = Math.max(1, n); raiz.fraccionPendiente = f; hojas.ubicada = false
+            return
+        }
+        raiz.hojaPendiente = 0
+        raiz.hojaAnclada = Math.max(1, n); raiz.fraccionAnclada = f
+        raiz.colocar(n, f)
+        asentar.restart()
+        hojas.ubicada = true
+    }
+    Timer {
+        id: asentar
+        interval: 400
+        onTriggered: raiz.hojaAnclada = 0          // asentada: desde aquí, desplazarse es leer
+    }
+
     Connections {
         target: lector
         function onIrA(n, f) {
             if (lector.formato !== "pdf") return
-            hojas.positionViewAtIndex(Math.max(0, raiz.filaDe(n)), ListView.Beginning)
-            if (f > 0) hojas.contentY += Math.max(0, f * documento.pagePointSize(n - 1).height * raiz.escala - Kirigami.Units.gridUnit * 3)
+            raiz.ir(n, f)
         }
     }
     Connections {
@@ -84,7 +115,8 @@ Item {
         flickableDirection: Flickable.AutoFlickDirection
 
         property bool ubicada: false            // hasta ubicarse donde quedó, el desplazamiento no cuenta como lectura
-        onContentYChanged: if (ubicada) vigia.restart()
+        onContentYChanged: if (ubicada && raiz.hojaAnclada === 0) vigia.restart()
+        onContentHeightChanged: if (raiz.hojaAnclada > 0) { raiz.colocar(raiz.hojaAnclada, raiz.fraccionAnclada); asentar.restart() }
         Timer {
             id: vigia
             interval: 250
@@ -94,10 +126,8 @@ Item {
                 lector.actividad()                 // desplazarse dentro de la hoja también es leer (el reloj, con su tope)
             }
         }
-        Component.onCompleted: Qt.callLater(() => {
-            hojas.positionViewAtIndex(Math.max(0, raiz.filaDe(lector.hoja)), ListView.Beginning)
-            hojas.ubicada = true
-        })
+        Component.onCompleted: Qt.callLater(() => raiz.ir(lector.hoja, 0))
+        onCountChanged: if (raiz.hojaPendiente > 0) Qt.callLater(() => { if (raiz.hojaPendiente > 0) raiz.ir(raiz.hojaPendiente, raiz.fraccionPendiente) })
 
         WheelHandler {
             acceptedModifiers: Qt.ControlModifier

@@ -43,6 +43,10 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Fixed
 
+- 2026-11-22 · Un PDF vuelve a abrir en la hoja donde se dejó: si la vista se colocaba antes de que QtPdf cargara las
+  hojas, o mientras tomaban su alto, volvía a la hoja 1 y esa quedaba como la leída. Ahora la hoja pedida espera a que la
+  lista la tenga y se mantiene mientras la vista se asienta, sin contar ese vaivén como lectura.
+
 - 2026-11-22 · Arrastrar la barra de desplazamiento de la hoja ya no cambia el ancho del margen (la barra se aparta de
   la franja con que el borde recoge el ratón).
 - 2026-11-22 · El reloj de la lectura contaba de más: cada tramo sin señales de lectura cuenta a lo sumo 2 min y, con la
