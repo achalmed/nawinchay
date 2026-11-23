@@ -121,8 +121,11 @@ de aplicaciones como «Ñawinchay» y en «Abrir con» de los PDF, EPUB y Markdo
   botón **Guía** de la barra (o Anotar › Guía, Ctrl+Alt+E para explicar) copia de una vez explicar, palabras, otra lengua
   o párrafo a párrafo.
 - **Con un cuaderno de Gemini Notebook** (antes NotebookLM; en la pestaña **Guía**): usted sube el PDF del libro a su
-  cuaderno; con **«Para un cuaderno de Gemini Notebook»** marcado, «Copiar el prompt» no lleva el texto de la unidad (el
-  cuaderno ya lo tiene) y pide el pasaje literal de cada afirmación entre «…». **«Importar…»** trae lo que devolvió el
+  cuaderno; con **«Para un cuaderno de Gemini Notebook»** marcado, la Guía da dos piezas, porque la caja del chat del
+  cuaderno no admite más de unos 3 750 caracteres: **«Instrucciones del chat»** (la técnica y el perfil, condensados, hasta
+  10 000) se pegan una vez por técnica en ⋮ › Configure Chat › Custom, y **«Copiar la pregunta»** lleva solo la entrada,
+  sin el texto de la unidad (el cuaderno ya lo tiene). El panel dice si el chat tiene las instrucciones de otra técnica.
+  Se pide el pasaje literal de cada afirmación entre «…». **«Importar…»** trae lo que devolvió el
   cuaderno (una respuesta, una nota, una guía de estudio o un informe, o las tarjetas en CSV): cada pasaje se busca en el
   mismo PDF y queda con su página («p. 45», «aproximado», «la IA dijo p. 47», «no está en este libro»); «Revisar» los
   muestra con **«Ir»** (lo deja seleccionado en su hoja, para glosarlo) y **«Fichar…»** (la ficha de paráfrasis con el

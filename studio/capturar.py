@@ -159,7 +159,8 @@ def main() -> int:
     parser.add_argument("--menu", action="store_true", help="abre el menú del primer resaltado de la hoja (PDF)")
     parser.add_argument("--respuesta", action="store_true", help="la Guía con una respuesta de muestra de la IA y su ventana de lectura")
     parser.add_argument("--vista-ia", default="tarjetas", help="con --respuesta: tarjetas · texto · panel (la ventana cerrada: el plan en el panel)")
-    parser.add_argument("--cuaderno", action="store_true", help="la Guía con lo importado de un cuaderno de Gemini Notebook y su ventana")
+    parser.add_argument("--cuaderno", action="store_true", help="la Guía para un cuaderno de Gemini Notebook, con lo importado y su ventana "
+                        "(con --vista-ia panel, sin la ventana)")
     parser.add_argument("--ancho", type=int, default=1440)
     parser.add_argument("--alto", type=int, default=900)
     args = parser.parse_args()
@@ -353,10 +354,12 @@ def main() -> int:
                     QTimer.singleShot(300, lambda: v.setProperty("vista", "texto"))
         if args.cuaderno and lector.abierto:
             piezas["espacio"].fijarPanel("guia")
+            piezas["guia"].fijarParaCuaderno(True)            # la configuración es la temporal de la captura
             id_ = piezas["cuaderno"].importar(CUADERNO_MUESTRA, "respuesta", "¿Qué es invertir en capital humano?")
             imp = next(i for i in piezas["cuaderno"].importaciones if i["id"] == id_)
             from PySide6.QtCore import Q_ARG
-            QMetaObject.invokeMethod(raiz.findChild(QObject, "ventanaCuaderno"), "abrir", Q_ARG("QVariant", imp))
+            if args.vista_ia != "panel":                       # «--vista-ia panel»: el panel con las dos piezas, sin la ventana
+                QMetaObject.invokeMethod(raiz.findChild(QObject, "ventanaCuaderno"), "abrir", Q_ARG("QVariant", imp))
         app.capturar(args.salida, espera_ms=2500)
 
     QTimer.singleShot(600, listo)

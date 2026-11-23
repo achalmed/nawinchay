@@ -128,4 +128,6 @@ def _estado(p: dict) -> str:
         texto += f" · aproximado ({int(round((p.get('confianza') or 0) * 100))} %)"
     if p.get("discrepa"):
         texto += f" · la IA dijo p. {p['pagina_dicha']}"
+    elif p.get("pagina_dicha") and texto.startswith("hoja"):     # sin páginas impresas: lo que dijo la IA, como dato
+        texto += f" (la IA dijo p. {p['pagina_dicha']})"
     return texto

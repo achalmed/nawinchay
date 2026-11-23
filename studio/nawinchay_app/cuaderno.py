@@ -56,14 +56,68 @@ def _sin_tildes(t: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFKD", t) if not unicodedata.combining(c))
 
 
+_PAREJOS = str.maketrans({"“": '"', "”": '"', "„": '"', "’": "'", "‘": "'", "–": "-", "—": "-"})
+
+
+def normal_con_mapa(texto: str) -> tuple[str, list[int]]:
+    """El texto como se compara y, para cada carácter, su índice en el original (para seleccionar lo hallado en la hoja):
+    ligaduras deshechas (NFKC), sin el guion blando (QtPdf da el de corte de palabra como U+FFFE) ni el guion de corte de
+    línea, comillas y guiones parejos, en minúsculas y con los espacios colapsados."""
+    texto = texto or ""
+    salida: list[str] = []
+    mapa: list[int] = []
+    i, n = 0, len(texto)
+    while i < n:
+        ch = texto[i]
+        if ch in "\u00ad\ufffe":                                   # guion blando: la palabra sigue sin él
+            i += 1
+            while i < n and texto[i].isspace():
+                i += 1
+            continue
+        if ch == "-" and salida and salida[-1].isalnum():          # «estu-\ndiar»: el guion de corte de línea
+            j = i + 1
+            while j < n and texto[j] in " \t":
+                j += 1
+            if j < n and texto[j] in "\r\n":
+                while j < n and texto[j].isspace():
+                    j += 1
+                if j < n and texto[j].isalnum():
+                    i = j
+                    continue
+        if ch.isspace():
+            if salida and salida[-1] != " ":
+                salida.append(" ")
+                mapa.append(i)
+            i += 1
+            continue
+        for c in unicodedata.normalize("NFKC", ch).translate(_PAREJOS).lower():
+            salida.append(c)
+            mapa.append(i)
+        i += 1
+    while salida and salida[-1] == " ":
+        salida.pop()
+        mapa.pop()
+    return "".join(salida), mapa
+
+
 def normal(texto: str) -> str:
-    """El texto como se compara: ligaduras deshechas (NFKC), sin el guion blando ni el de corte de línea, comillas y
-    guiones parejos, en minúsculas y con los espacios colapsados."""
-    t = unicodedata.normalize("NFKC", texto or "")
-    t = re.sub(r"[­￾]\s*", "", t)
-    t = re.sub(r"(\w)-\s*\n\s*(\w)", r"\1\2", t)
-    t = t.translate(str.maketrans({"“": '"', "”": '"', "„": '"', "’": "'", "‘": "'", "–": "-", "—": "-", " ": " "}))
-    return " ".join(t.lower().split())
+    """El texto como se compara (`normal_con_mapa` sin el mapa)."""
+    return normal_con_mapa(texto)[0]
+
+
+def tramo(texto: str, pasaje: str) -> tuple[int, int] | None:
+    """(inicio, fin) del pasaje en el texto de una hoja, en índices del original, para seleccionarlo; si el pasaje sigue en
+    la hoja siguiente, el tramo que está en esta (al menos cinco palabras). None si no está."""
+    hoja, mapa = normal_con_mapa(texto)
+    ps = pasaje.split()
+    for k in range(len(ps), min(MIN_PALABRAS, len(ps)) - 1, -1):
+        aguja = normal(" ".join(ps[:k])).strip(" «»\"'.,;:")
+        if len(aguja) < 3:
+            break
+        i = hoja.find(aguja)
+        if i >= 0:
+            return mapa[i], mapa[i + len(aguja) - 1] + 1
+    return None
 
 
 def palabras(texto: str) -> list[str]:
@@ -203,8 +257,8 @@ def leer(texto: str, tipo: str = "") -> dict:
 def ubicar(pasajes: list[dict], partes: list[tuple[int, str, str]]) -> list[dict]:
     """Cada pasaje con su lugar en el libro. `partes`: [(posición, lugar, texto)], una por hoja del PDF (o capítulo del
     EPUB). Agrega {posicion, lugar, estado (exacto, aproximado, no_hallado), confianza, ancla, discrepa}: `ancla` es el
-    tramo del pasaje que sí está tal cual en esa parte (para seleccionarlo); `discrepa`, si la página que dijo la IA no es
-    la que se halló."""
+    tramo del pasaje que sí está tal cual en esa parte (para seleccionarlo); `discrepa`, si la página impresa que dijo la IA
+    no es la que se halló (solo si el libro trae páginas impresas: con «hoja N» no hay con qué comparar)."""
     normales = [(pos, lugar, normal(t)) for pos, lugar, t in partes]
     tramos_de = [set(_tramos(palabras(t))) for _p, _l, t in partes]
     salida = []
@@ -230,7 +284,9 @@ def ubicar(pasajes: list[dict], partes: list[tuple[int, str, str]]) -> list[dict
             if mejor >= 0 and puntos >= UMBRAL:
                 r.update(posicion=normales[mejor][0], lugar=normales[mejor][1], estado="aproximado", confianza=round(puntos, 2),
                          ancla=_ancla(p["texto"], tramos_de[mejor]))
-        if r["estado"] != "no_hallado" and p.get("pagina_dicha"):
+        # solo se compara con la página impresa: un PDF sin páginas impresas se rotula «hoja N», y la hoja no es la página
+        # que ve la IA (probado el 2026-11-22: el aviso saltaba en todos los pasajes)
+        if r["estado"] != "no_hallado" and p.get("pagina_dicha") and r["lugar"].lower().startswith(("p.", "pp.")):
             dicha = p["pagina_dicha"].lower()
             r["discrepa"] = not re.search(r"\b%s\b" % re.escape(dicha), r["lugar"].lower())
         salida.append(r)

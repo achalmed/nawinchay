@@ -33,6 +33,10 @@ from nawinchay_app import entorno
 
 CARPETA = "15 lectura guiada"
 LIMITE = 40_000                 # caracteres de la unidad que viajan (≈ 10 000 palabras); lo demás se pide por partes
+# Un cuaderno de Gemini Notebook, medido el 2026-11-22: «Configure Chat › Custom» admite 10 000 caracteres y la caja del chat
+# deja de aceptar entre 3 750 y 3 998. Las instrucciones van a la configuración y la entrada, en cada pregunta.
+LIMITE_INSTRUCCIONES = 10_000
+LIMITE_PREGUNTA = 3_700
 MAX_SESIONES = 200
 RAPIDAS = ("explicar", "vocabulario", "otra_lengua", "parrafo")      # las que se piden desde la selección
 EN = frozenset("the and of to in is that for are with as this be by on not or which from it an at was were these their".split())
@@ -386,7 +390,7 @@ def _repo_prompts() -> Path | None:
     return Path(ruta) if ruta else None
 
 
-def _limpio(archivo: Path, repo: Path, destino: str = "chat") -> str:
+def _limpio(archivo: Path, repo: Path, destino: str = "chat", nota: bool = True) -> str:
     texto = archivo.read_text(encoding="utf-8")
     try:                                          # la limpieza única de los prompts para una IA que no ve nada nuestro
         if str(repo / "scripts") not in sys.path:
@@ -394,25 +398,25 @@ def _limpio(archivo: Path, repo: Path, destino: str = "chat") -> str:
         import para_ia_externa  # noqa: E402
 
         if destino != "chat":                     # el destino «cuaderno» (prompts, 2026-11-22); uno anterior no lo tiene
-            try:
-                return para_ia_externa.para_ia_externa(texto, repo, anexos=False, destino=destino).strip()
-            except TypeError:
-                pass
+            for extra in ({"nota": nota}, {}):
+                try:
+                    return para_ia_externa.para_ia_externa(texto, repo, anexos=False, destino=destino, **extra).strip()
+                except TypeError:
+                    continue
         return para_ia_externa.para_ia_externa(texto, repo, anexos=False).strip()
     except Exception:                             # sin el limpiador, el prompt sin su frontmatter
         return re.sub(r"\A---\n.*?\n---\n?", "", texto, flags=re.S).strip()
 
 
-def prompt(tecnica_clave: str, perfil_clave: str, entrada: str, destino: str = "chat") -> dict:
-    """{prompt, fuente, perfil}: el prompt de la técnica, el del perfil (si lo hay) y la entrada, listo para pegar. `destino`
-    «cuaderno»: para el chat de un cuaderno de Gemini Notebook con la obra entre sus fuentes."""
+def prompt(tecnica_clave: str, perfil_clave: str, entrada: str) -> dict:
+    """{prompt, fuente, perfil}: el prompt de la técnica, el del perfil (si lo hay) y la entrada, listo para pegar."""
     t, pf = tecnica(tecnica_clave), perfil(perfil_clave)
     repo = _repo_prompts()
     cuerpo = fuente = fuente_perfil = ""
     if repo:
         archivo = repo / CARPETA / f"{t['archivo']}.md"
         if archivo.is_file():
-            cuerpo, fuente = _limpio(archivo, repo, destino), f"{CARPETA}/{archivo.name}"
+            cuerpo, fuente = _limpio(archivo, repo), f"{CARPETA}/{archivo.name}"
     if not cuerpo:
         cuerpo = FALLA_PROMPT.format(titulo=t["titulo"])
     partes = [cuerpo]
@@ -421,11 +425,90 @@ def prompt(tecnica_clave: str, perfil_clave: str, entrada: str, destino: str = "
         if archivo.is_file():
             fuente_perfil = f"{CARPETA}/{archivo.name}"
             partes.append(f"\n\n---\n\nPerfil del documento que se lee ({pf['titulo']}): aplícalo a la técnica de arriba; si discrepan "
-                          f"en cómo se lee este tipo de documento, manda el perfil; en qué entregar, manda la técnica.\n\n{_limpio(archivo, repo, destino)}")
+                          f"en cómo se lee este tipo de documento, manda el perfil; en qué entregar, manda la técnica.\n\n{_limpio(archivo, repo)}")
     from nawinchay_app.mapa import CIERRE             # 2026-11-19: lo estructurado al final, para leerlo y para el mapa
     partes.append(CIERRE)
     partes.append(f"\n\n<entrada>\n{entrada}\n</entrada>\n")
     return {"prompt": "".join(partes), "fuente": fuente, "perfil": fuente_perfil}
+
+
+# ------------------------------------------------------------------------------------------------- un cuaderno
+FALLA_CUADERNO = ("> Instrucciones de este chat de un cuaderno de Gemini Notebook: la obra ya está entre las fuentes, en su PDF; "
+                  "cada mensaje trae la entrada (qué parte se lee y lo que escribe quien lee). Tras cada afirmación sobre la obra, "
+                  "copia entre «…» el pasaje literal que la respalda (de 8 a 40 palabras, tal cual) y su página impresa.\n\n")
+PERFIL_SE_SUMA = ("\n\n---\n\nPerfil del documento que se lee ({titulo}): aplícalo a la técnica de arriba; si discrepan en cómo "
+                  "se lee este tipo de documento, manda el perfil; en qué entregar, manda la técnica.\n\n")
+# lo que se deja fuera del perfil si las instrucciones no caben, en este orden (el flujo es lo último que se recorta)
+SECCIONES_PRESCINDIBLES = ("## 7 Formato", "## 6 Restricciones", "## 3 Objetivo", "## 1 Rol")
+NOTA_RECORTE = "\n\n[El perfil va recortado para caber en la configuración del chat.]"
+
+
+def _sin_seccion(texto: str, titulo: str) -> str:
+    return re.sub(r"(?ms)^%s.*?(?=^## |\Z)" % re.escape(titulo), "", texto).strip()
+
+
+def encajar(tecnica_texto: str, perfil_titulo: str, perfil_texto: str, limite: int = LIMITE_INSTRUCCIONES) -> tuple[str, bool]:
+    """Las instrucciones del chat (la técnica y, si cabe, el perfil) en `limite` caracteres: (texto, recortado). Si no
+    caben, el perfil pierde primero su formato, sus restricciones, su objetivo y su rol, y después las últimas líneas de su
+    flujo; la técnica no se recorta salvo que sola no quepa."""
+    if not perfil_texto:
+        return (tecnica_texto, False) if len(tecnica_texto) <= limite else (tecnica_texto[:limite - 80].rstrip() + "\n\n[Recortado.]", True)
+    cabeza = tecnica_texto + PERFIL_SE_SUMA.format(titulo=perfil_titulo)
+    perfil_txt, recortado = perfil_texto, False
+    for titulo in SECCIONES_PRESCINDIBLES:
+        if len(cabeza) + len(perfil_txt) <= limite:
+            break
+        perfil_txt, recortado = _sin_seccion(perfil_txt, titulo), True
+    lineas = perfil_txt.split("\n")
+    while len(cabeza) + len("\n".join(lineas)) + len(NOTA_RECORTE) > limite and len(lineas) > 1:
+        lineas.pop()
+        recortado = True
+    if len(cabeza) + len("\n".join(lineas)) > limite:           # ni el comienzo del perfil cabe: la técnica sola
+        return encajar(tecnica_texto, "", "", limite)[0], True
+    return cabeza + "\n".join(lineas).rstrip() + (NOTA_RECORTE if recortado else ""), recortado
+
+
+def pregunta_para_cuaderno(tecnica_titulo: str, entrada: str, limite: int = LIMITE_PREGUNTA) -> tuple[str, bool]:
+    """El mensaje del chat: la técnica y la entrada, en `limite` caracteres: (texto, recortado). Si no cabe, se quitan primero
+    las últimas glosas de la lista de lo marcado, después las palabras buscadas y las sesiones anteriores, y al final se corta."""
+    def armar(e):
+        return f"Técnica: {tecnica_titulo}. Sigue las instrucciones de este chat; esta es la entrada.\n\n<entrada>\n{e.strip()}\n</entrada>"
+    lineas, recortado = entrada.split("\n"), False
+    prescindibles = (lambda l: l.startswith("- ["), lambda l: l.startswith("Palabras que quien lee buscó"),
+                     lambda l: l.startswith("Sesiones guiadas anteriores"), lambda l: l.startswith("Lo que quien lee respondió"))
+    for es in prescindibles:
+        while len(armar("\n".join(lineas))) > limite and any(es(l) for l in lineas):
+            i = max(k for k, l in enumerate(lineas) if es(l))
+            del lineas[i]
+            recortado = True
+    texto = armar("\n".join(lineas))
+    if len(texto) > limite:
+        texto, recortado = armar("\n".join(lineas)[:limite - 200].rstrip() + " […]"), True
+    return texto, recortado
+
+
+def para_cuaderno(tecnica_clave: str, perfil_clave: str, entrada: str) -> dict:
+    """Para un cuaderno de Gemini Notebook (2026-11-22): {instrucciones, pregunta, recortado, fuente, perfil}. Las
+    instrucciones (la técnica y el perfil condensados por el destino «cuaderno» del repo de prompts) van una vez a «Configure
+    Chat › Custom»; la pregunta (la entrada), a la caja del chat. Sin el cierre en YAML de la Guía: no cabe en la
+    configuración y lo importado del cuaderno no alimenta todavía el mapa."""
+    t, pf = tecnica(tecnica_clave), perfil(perfil_clave)
+    repo = _repo_prompts()
+    cuerpo = fuente = fuente_perfil = perfil_txt = ""
+    if repo:
+        archivo = repo / CARPETA / f"{t['archivo']}.md"
+        if archivo.is_file():
+            cuerpo, fuente = _limpio(archivo, repo, "cuaderno"), f"{CARPETA}/{archivo.name}"
+        if pf["archivo"]:
+            archivo = repo / CARPETA / f"{pf['archivo']}.md"
+            if archivo.is_file():
+                perfil_txt, fuente_perfil = _limpio(archivo, repo, "cuaderno", nota=False), f"{CARPETA}/{archivo.name}"
+    if not cuerpo:
+        cuerpo = FALLA_CUADERNO + FALLA_PROMPT.format(titulo=t["titulo"])
+    instrucciones, recorte_i = encajar(cuerpo, pf["titulo"], perfil_txt)
+    pregunta, recorte_p = pregunta_para_cuaderno(t["titulo"], entrada)
+    return {"instrucciones": instrucciones, "pregunta": pregunta, "recortado": {"instrucciones": recorte_i, "pregunta": recorte_p},
+            "fuente": fuente, "perfil": fuente_perfil}
 
 
 # ------------------------------------------------------------------------------------------------------- sesiones

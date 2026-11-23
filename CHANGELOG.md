@@ -6,6 +6,12 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Added
 
+- 2026-11-22 · Probado con un cuaderno real: «Para un cuaderno de Gemini Notebook» da dos piezas, «Instrucciones del
+  chat» (técnica y perfil condensados, hasta 10 000 caracteres, para ⋮ › Configure Chat › Custom) y «Copiar la pregunta»
+  (la entrada, hasta 3 700: la caja del chat no admite más de unos 3 750); el panel recuerda de qué técnica son las
+  instrucciones del chat. Sin páginas impresas en el PDF ya no salta «la IA dijo p. N» en cada pasaje, y «Ir» selecciona
+  también los pasajes con guion de corte o que siguen en la hoja siguiente (decisiones §2.12).
+
 - 2026-11-22 · Con un cuaderno de Gemini Notebook (antes NotebookLM), en la pestaña Guía: «Para un cuaderno de Gemini
   Notebook» copia el prompt sin el texto de la unidad y pidiendo el pasaje literal de cada afirmación entre «…»;
   «Importar…» trae lo que devolvió el cuaderno (respuesta, nota, guía de estudio o informe, tarjetas en CSV), busca cada

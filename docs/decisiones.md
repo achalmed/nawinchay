@@ -326,3 +326,31 @@ responde preguntas: solo crea cuadernos y sube fuentes).
   en su ventana (`VentanaCuaderno.qml`). Prueba: `tests/test_cuaderno.py`; captura: `capturar.py --cuaderno`
   (`docs/figuras/nawinchay-cuaderno.png`).
 
+### §2.12 El cuaderno real: dos piezas, la hoja sin página impresa y el guion de corte (2026-11-22)
+
+Probado el mismo día con un cuaderno real (Dunlosky, 2013, Calibre 11124: 10 hojas sin `/PageLabels`; técnica «Sección»
+sobre dos secciones, con y sin el perfil de artículo). El cuaderno obedece el pasaje literal entre «…» y el botón «Copiar»
+de su respuesta entrega Markdown sin los números de cita y con esos pasajes intactos: el importador ubicó 16 de 16 y
+19 de 19. Tres cosas que no se veían con la muestra:
+
+- **El prompt no cabía.** La caja del chat deja de aceptar entre 3 750 y 3 998 caracteres; los prompts de la Guía medían
+  de 8 400 a 13 500 (hasta 23 000 con perfil). «Configure Chat › Custom» admite 10 000. Con «Para un cuaderno», la Guía da
+  dos piezas (`guia.para_cuaderno`): las **instrucciones del chat**, condensadas por el destino «cuaderno» del repo de
+  prompts (sin contexto, entrada, verificación ni anexos; el perfil sin su nota), que `encajar` deja en 10 000 recortando
+  primero el perfil (formato, restricciones, objetivo, rol y, al final, las últimas líneas de su flujo); y la
+  **pregunta**, la entrada, que `pregunta_para_cuaderno` deja en 3 700 quitando primero lo marcado. El cierre en YAML no va
+  (no cabe y lo importado aún no alimenta el mapa). Las instrucciones se pegan una vez por técnica; el diario del libro
+  recuerda de cuál son (`guia.cuaderno_instrucciones`) y el panel avisa si se cambió de técnica. Con la técnica «Sección»
+  y el perfil de artículo: 9 545 y 1 027 caracteres, y el cuaderno siguió los dos formatos.
+- **La página que dice la IA no es fiable, y sin páginas impresas no hay con qué compararla.** Sin `/PageLabels` el lugar
+  es «hoja N» y el aviso «la IA dijo p. N» saltaba en todos los pasajes. Ahora solo se compara con la página impresa;
+  con «hoja N» lo que dijo la IA va como dato, entre paréntesis. La IA, además, se equivocó: dio p. 13 y p. 15 para
+  pasajes de la p. 14. Ubicar el pasaje en el PDF da la página; creerle a la IA, no.
+- **Cinco pasajes exactos no se dejaban seleccionar.** `Pdf.buscar` no deshace el guion de corte de palabra que QtPdf
+  entrega como U+FFFE y no sigue un pasaje en la hoja siguiente. `Lector.irAPasaje` usa entonces `cuaderno.tramo`, con
+  el mismo normalizado que la importación y su mapa al original (`normal_con_mapa`), y selecciona lo que hay en la hoja.
+- **Ruido conocido**: una frase de quien lee citada entre «…» o una glosa propuesta en español quedan «no está en este
+  libro»; la nota de las instrucciones pide no hacerlo.
+
+Prueba: `tests/test_cuaderno.py`; captura: `capturar.py --cuaderno --vista-ia panel`.
+

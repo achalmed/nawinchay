@@ -179,19 +179,39 @@ QQC2.ScrollView {
             text: "Para un cuaderno de Gemini Notebook (con el PDF de la obra)"
             checked: raiz.g.paraCuaderno
             onToggled: raiz.g.fijarParaCuaderno(checked)
-            QQC2.ToolTip.text: "El prompt no lleva el texto de la unidad (el cuaderno ya tiene el PDF) y pide el pasaje literal de cada afirmación entre «…», para ubicarlo al importar"
+            QQC2.ToolTip.text: "Dos piezas: las instrucciones del chat (la técnica, una vez, en ⋮ › Configure Chat › Custom del cuaderno) y la pregunta (sin el texto de la unidad: el cuaderno ya tiene el PDF). Se pide el pasaje literal de cada afirmación entre «…», para ubicarlo al importar"
             QQC2.ToolTip.visible: hovered
             QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+        }
+        QQC2.Label {         // qué instrucciones tiene el chat del cuaderno, según lo último copiado
+            Layout.fillWidth: true
+            visible: raiz.g.paraCuaderno
+            wrapMode: Text.Wrap
+            font: Kirigami.Theme.smallFont
+            color: raiz.g.instruccionesCuaderno === "otras" ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.disabledTextColor
+            text: raiz.g.instruccionesCuaderno === "al_dia"
+                  ? "El chat del cuaderno ya tiene las instrucciones de esta técnica: copie la pregunta."
+                  : raiz.g.instruccionesCuaderno === "otras"
+                    ? "El chat del cuaderno tiene las instrucciones de «" + raiz.g.instruccionesCuadernoDe + "»: copie las de esta técnica y péguelas en ⋮ › Configure Chat › Custom."
+                    : "Primero, «Instrucciones del chat»: péguelas en el cuaderno, en ⋮ › Configure Chat › Custom, y guarde. Después, la pregunta."
         }
 
         Flow {
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing
+            QQC2.Button {
+                visible: raiz.g.paraCuaderno
+                text: "Instrucciones del chat"
+                icon.name: "configure"
+                onClicked: { raiz.g.fijarPropio(propio.text); raiz.g.copiarInstrucciones() }
+                QQC2.ToolTip.text: "La técnica (y el perfil) para ⋮ › Configure Chat › Custom del cuaderno: hasta 10 000 caracteres, una vez por técnica"
+                QQC2.ToolTip.visible: hovered
+            }
             BotonPrincipal {
-                text: "Copiar el prompt"
+                text: raiz.g.paraCuaderno ? "Copiar la pregunta" : "Copiar el prompt"
                 icon.name: "edit-copy"
                 onClicked: { raiz.g.fijarPropio(propio.text); raiz.g.copiarPrompt() }
-                QQC2.ToolTip.text: "Ctrl+Alt+G"
+                QQC2.ToolTip.text: raiz.g.paraCuaderno ? "La entrada para la caja del chat del cuaderno (Ctrl+Alt+G)" : "Ctrl+Alt+G"
                 QQC2.ToolTip.visible: hovered
             }
             QQC2.Button {

@@ -276,9 +276,56 @@ class Guia(QObject):
                              sesiones_previas=self._sesiones.lista if self._sesiones else [], idioma=idioma,
                              consultadas=self._sesiones.consultadas if self._sesiones else [],
                              destino="cuaderno" if self._cuaderno else "chat")
-        r = gu.prompt(self._tecnica, self.perfil, entrada, destino="cuaderno" if self._cuaderno else "chat")
+        if self._cuaderno:                           # dos piezas: las instrucciones del chat y la pregunta (2026-11-22)
+            r = gu.para_cuaderno(self._tecnica, self.perfil, entrada)
+            r["prompt"] = r["pregunta"]
+        else:
+            r = gu.prompt(self._tecnica, self.perfil, entrada)
         r["unidad"], r["idioma"] = unidad, idioma
         return r
+
+    # ----------------------------------------------------------------------------------- el chat de un cuaderno
+    def _clave_instrucciones(self) -> dict:
+        return {"tecnica": self._tecnica, "perfil": self.perfil or ""}
+
+    @Property(str, notify=cambiado)
+    def instruccionesCuaderno(self) -> str:
+        """Qué instrucciones tiene el chat del cuaderno de este libro, según lo último copiado aquí: «al_dia», «otras» (las
+        de otra técnica o perfil: hay que copiarlas de nuevo) o «ninguna»."""
+        if not self._sesiones:
+            return "ninguna"
+        hechas = self._sesiones.datos.get("cuaderno_instrucciones") or {}
+        if not hechas:
+            return "ninguna"
+        return "al_dia" if {k: hechas.get(k) for k in ("tecnica", "perfil")} == self._clave_instrucciones() else "otras"
+
+    @Property(str, notify=cambiado)
+    def instruccionesCuadernoDe(self) -> str:
+        hechas = (self._sesiones.datos.get("cuaderno_instrucciones") or {}) if self._sesiones else {}
+        return gu.tecnica(hechas["tecnica"])["titulo"] if hechas.get("tecnica") in [c for c, *_r in gu.TECNICAS] else ""
+
+    @Slot()
+    def copiarInstrucciones(self) -> None:
+        """Las instrucciones del chat del cuaderno (la técnica y el perfil, condensados): se pegan una vez en «⋮ › Configure
+        Chat › Custom» del cuaderno y valen para cada pregunta de esa técnica."""
+        if not self.lector.abierto or not self._unidad:
+            self.aviso.emit("Abra un libro y elija la técnica que va a usar.", "pista")
+            return
+        r = self.texto_prompt() if self._cuaderno else None
+        if r is None:
+            self.fijarParaCuaderno(True)
+            r = self.texto_prompt()
+        QGuiApplication.clipboard().setText(r["instrucciones"])
+        if self._sesiones:
+            self._sesiones.datos["cuaderno_instrucciones"] = dict(self._clave_instrucciones(), fecha=gu.ahora())
+            self._sesiones.diario.guardar()
+        self.cambiado.emit()
+        t = gu.tecnica(self._tecnica)
+        recorte = " El perfil va recortado para caber." if r["recortado"]["instrucciones"] else ""
+        cifra = lambda n: f"{n:,}".replace(",", " ")      # noqa: E731
+        self.aviso.emit(f"Instrucciones del chat copiadas («{t['titulo']}», {cifra(len(r['instrucciones']))} de "
+                        f"{cifra(gu.LIMITE_INSTRUCCIONES)} caracteres).{recorte} En el cuaderno: ⋮ › Configure Chat › Custom, "
+                        "péguelas y guarde (Save). Después copie la pregunta.", "pista")
 
     @Slot()
     def copiarPrompt(self) -> None:
@@ -294,8 +341,13 @@ class Guia(QObject):
         if r["idioma"] not in ("", "español") and self._tecnica not in ("otra_lengua", "vocabulario"):
             falta += f" El texto está en {r['idioma'] if r['idioma'] != 'otra' else 'otra lengua'}: «Leer en inglés u otra lengua» lo acompaña mejor."
         if self._cuaderno:
-            self.aviso.emit(f"Prompt para el cuaderno copiado: «{t['titulo']}» sobre {r['unidad']['nombre']}{sin_repo}. Péguelo en el "
-                            f"chat del cuaderno que tiene el PDF y traiga la respuesta con «Importar del cuaderno».{falta}", "pista")
+            antes = {"al_dia": "", "otras": f" Ojo: el chat del cuaderno tiene las instrucciones de «{self.instruccionesCuadernoDe}»; "
+                                            "copie antes las de esta técnica («Instrucciones del chat»).",
+                     "ninguna": " Si el chat del cuaderno aún no tiene sus instrucciones, cópielas antes con «Instrucciones del chat»."}
+            recorte = " Se quitó parte de lo marcado para que quepa." if r["recortado"]["pregunta"] else ""
+            self.aviso.emit(f"Pregunta para el cuaderno copiada: «{t['titulo']}» sobre {r['unidad']['nombre']}{sin_repo}. Péguela en el "
+                            f"chat del cuaderno que tiene el PDF y traiga la respuesta con «Importar…».{recorte}"
+                            f"{antes[self.instruccionesCuaderno]}{falta}", "pista")
             return
         self.aviso.emit(f"Prompt copiado: «{t['titulo']}» sobre {r['unidad']['nombre']}{sin_repo}. Péguelo en la IA.{falta}", "pista")
 

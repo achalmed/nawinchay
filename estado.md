@@ -12,6 +12,7 @@ viven en [docs/decisiones.md](docs/decisiones.md).
 
 | fecha | qué | dónde se ve |
 |---|---|---|
+| 2026-11-22 | **El cuaderno, probado con uno real** (decisiones §2.12; Dunlosky 2013, técnica «Sección», con y sin perfil): el cuaderno obedece el pasaje entre «…» y el importador ubicó 16 de 16 y 19 de 19. Corregido lo que salió: el prompt no cabía en la caja del chat (unos 3 750 caracteres) y ahora son dos piezas, las instrucciones para ⋮ › Configure Chat › Custom (10 000) y la pregunta; sin páginas impresas ya no hay falsa alarma de página; «Ir» selecciona también con el guion de corte U+FFFE o entre hojas. `tests/run.sh` (109) | `studio/nawinchay_app/guia.py` (`para_cuaderno`, `encajar`); `cuaderno.py` (`tramo`); `capturar.py --cuaderno --vista-ia panel` |
 | 2026-11-22 | **Lo que vuelve de un cuaderno de Gemini Notebook** (decisiones §2.11; el autor: «importamos los resultados de google notebook», con el PDF siempre en el cuaderno y sin la API todavía): «Para un cuaderno» en la Guía (el prompt sin el texto de la unidad y con el pasaje literal entre «…», destino «cuaderno» del repo de prompts) e «Importar…»: cada pasaje que cita la IA, buscado en el mismo PDF (exacto, aproximado, otra página, no hallado), con «Ir» y «Fichar…» (`origen.herramienta: Gemini Notebook`); las tarjetas en CSV, para practicar aquí. En el diario, aparte de las sesiones de la Guía. `tests/run.sh` (104) | `studio/nawinchay_app/cuaderno.py`; `controladores/cuaderno.py`; `qml/componentes/VentanaCuaderno.qml`; `tests/test_cuaderno.py`; `docs/figuras/nawinchay-cuaderno.png` (`capturar.py --cuaderno`) |
 | 2026-11-22 | **La fila del libro sin la clave de cita** (pedido del autor con captura): la Biblioteca muestra «autores · año · formato»; la clave de Better BibTeX ya no aparece en la línea, pero se sigue buscando por ella; 94 pruebas | `studio/nawinchay_app/estantes.py`; `tests/test_fase5.py` |
 | 2026-11-22 | **El PDF vuelve a abrir en la hoja guardada**: el visor se colocaba en la hoja pedida antes de que QtPdf cargara las hojas o de que tomaran su alto; con la máquina cargada la vista volvía a la hoja 1 y el vigía la daba por leída. Ahora la hoja queda pendiente hasta que la lista la tiene y anclada mientras la vista se asienta (el vigía no cuenta ese vaivén). Era la causa de que `test_raton` fallara una de cada dos veces; 4 corridas seguidas de la suite en verde (93) | `studio/nawinchay_app/qml/componentes/LectorPdf.qml`; `tests/test_raton.py` |
@@ -41,9 +42,9 @@ Nada.
 
 ## Por hacer
 
-- 2026-11-22 · dueño: **el autor** · probar el cuaderno con un libro real: subir su PDF a un cuaderno de Gemini Notebook,
-  copiar el prompt con «Para un cuaderno» marcado, pegarlo en el chat del cuaderno e «Importar…» la respuesta. Anotar
-  aquí si el cuaderno obedece el pasaje literal entre «…» (si no, los pasajes no se ubican) y cuántos quedan exactos.
+- 2026-11-22 · dueño: **el autor** · usar el cuaderno con un libro suyo de punta a punta en la ventana (la prueba real se
+  hizo fuera de ella, con el mismo código): «Instrucciones del chat» en Configure Chat › Custom, «Copiar la pregunta»,
+  «Importar…» y «Revisar». Apagar en el chat del cuaderno las herramientas Web y Google Drive (estaban activas).
 - 2026-11-22 · dueño: director, con la sesión de biblioteca-studio · que el mapa de lo leído lea también la estructura
   (`nawinchay:`) de lo importado del cuaderno (`diario.estudio["cuaderno"]`), si el autor lo quiere: hoy solo lee las
   sesiones de la Guía (`mapa.py` es contrato).

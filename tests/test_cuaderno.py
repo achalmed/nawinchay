@@ -159,17 +159,60 @@ def test_panel_tarjetas_y_lo_que_vuelve_sin_pasajes(app, libros):
     lector.cerrar()
 
 
-def test_la_guia_copia_el_prompt_para_un_cuaderno(app, libros, tmp_path, monkeypatch):
-    """Con «Para un cuaderno», el prompt (traducido por el `para_ia_externa` del repo de prompts hermano) no lleva el texto
-    de la hoja y pide el pasaje literal de cada afirmación; sin marcarlo, como siempre."""
+def test_el_tramo_a_seleccionar_con_el_guion_de_corte_y_entre_hojas():
+    """QtPdf da el guion de corte de palabra como U+FFFE y `Pdf.buscar` no lo deshace; un pasaje puede seguir en la hoja
+    siguiente (cuaderno real, 2026-11-22: 5 de 19 pasajes exactos no se dejaban seleccionar)."""
+    hoja = "Another way is a cumulative exam. Administer\ufffe\ning a cumulative exam that forces students to re-\nview the most"
+    ini, fin = cu.tramo(hoja, "Administering a cumulative exam that forces students to review the most")
+    assert hoja[ini:fin].startswith("Administer") and hoja[ini:fin].endswith("most")
+    ini, fin = cu.tramo(hoja, "forces students to review the most important information is another way")   # sigue en la otra hoja
+    assert hoja[ini:fin] == "forces students to re-\nview the most"
+    assert cu.tramo(hoja, "nada de esto aparece en la hoja") is None
+    assert cu.normal("Administer\ufffe\ning  “la ﬁcha”") == 'administering "la ficha"'
+
+
+def test_sin_paginas_impresas_no_hay_falsa_alarma():
+    """Un PDF sin /PageLabels se rotula «hoja N»; la página que dice la IA no se compara con la hoja (cuaderno real,
+    2026-11-22: el aviso saltaba en los 16 pasajes)."""
+    from nawinchay_app.controladores.cuaderno import _estado
+    partes = [(h, f"hoja {h}", "\n".join(l)) for h, l in enumerate(muestra.PARRAFOS_PDF, start=1)]
+    (p,) = cu.ubicar(cu.leer(RESPUESTA)["pasajes"][:1], partes)
+    assert p["lugar"] == "hoja 3" and p["pagina_dicha"] == "45" and not p["discrepa"]
+    assert _estado(p) == "hoja 3 (la IA dijo p. 45)"
+
+
+def test_las_instrucciones_caben_en_la_configuracion_del_chat():
+    tecnica = "# Técnica\n\n" + "x" * 6000
+    perfil = "## 1 Rol\n" + "r" * 800 + "\n## 3 Objetivo\n" + "o" * 500 + "\n## 5 Flujo\n" + "\n".join("f" * 90 for _ in range(40)) \
+        + "\n## 6 Restricciones\n" + "s" * 700 + "\n## 7 Formato de salida\n" + "t" * 900
+    texto, recortado = gu.encajar(tecnica, "Norma jurídica", perfil)
+    assert len(texto) <= gu.LIMITE_INSTRUCCIONES and recortado and texto.startswith(tecnica)
+    assert "## 7 Formato" not in texto and "## 5 Flujo" in texto and "recortado" in texto
+    corto, recorte = gu.encajar("# Técnica\n\nbreve", "Artículo", "## 5 Flujo\nlee")
+    assert not recorte and "Perfil del documento que se lee (Artículo)" in corto and corto.endswith("lee")
+
+
+def test_la_pregunta_cabe_en_la_caja_del_chat():
+    entrada = "Técnica: X\nLo que quien lee ya marcó en esta parte (intención, pasaje, lugar, nota):\n" + "\n".join(
+        f"- [cita] «{'pasaje largo ' * 30}» (p. {n})" for n in range(30)) + "\n\nEl texto de la unidad no va aquí."
+    texto, recortado = gu.pregunta_para_cuaderno("Sección", entrada)
+    assert len(texto) <= gu.LIMITE_PREGUNTA and recortado
+    assert texto.startswith("Técnica: Sección.") and "<entrada>" in texto and "El texto de la unidad no va aquí." in texto
+    assert texto.count("- [cita]") < 30
+
+
+def test_la_guia_copia_instrucciones_y_pregunta_para_un_cuaderno(app, libros, tmp_path, monkeypatch):
+    """Con «Para un cuaderno», dos piezas (cuaderno real, 2026-11-22: la caja del chat no pasa de unos 3 750 caracteres y
+    «Configure Chat › Custom» admite 10 000): las instrucciones, condensadas por el destino «cuaderno» del repo de prompts
+    hermano, y la pregunta, sin el texto de la hoja. El panel recuerda de qué técnica son las instrucciones del chat."""
     import shutil
     import textwrap
     from pathlib import Path
 
     from PySide6.QtGui import QGuiApplication
     traductor = Path(__file__).resolve().parents[2] / "prompts" / "scripts" / "para_ia_externa.py"
-    if not traductor.is_file() or "NOTA_CUADERNO" not in traductor.read_text(encoding="utf-8"):
-        pytest.skip("sin el repo de prompts con el destino «cuaderno»")
+    if not traductor.is_file() or "SECCIONES_FUERA_DEL_CUADERNO" not in traductor.read_text(encoding="utf-8"):
+        pytest.skip("sin el repo de prompts con el destino «cuaderno» condensado")
     r = tmp_path / "prompts"
     (r / gu.CARPETA).mkdir(parents=True)
     (r / "scripts").mkdir()
@@ -183,6 +226,14 @@ def test_la_guia_copia_el_prompt_para_un_cuaderno(app, libros, tmp_path, monkeyp
         ## 1 Rol
 
         Eres un tutor que explica después del intento.
+
+        ## 2 Contexto
+
+        Marcos y obras que no caben en el chat del cuaderno.
+
+        ## 5 Flujo
+
+        1. Pide el intento.
         """), encoding="utf-8")
     monkeypatch.setenv("PROMPTS_DIR", str(r))
     monkeypatch.delitem(__import__("sys").modules, "para_ia_externa", raising=False)
@@ -192,6 +243,8 @@ def test_la_guia_copia_el_prompt_para_un_cuaderno(app, libros, tmp_path, monkeyp
     lector = Lector()
     lector.fijarVolcarSolo(False)
     g = Guia(lector, Estudio(lector))
+    avisos = []
+    g.aviso.connect(lambda t, n: avisos.append((t, n)))
     assert lector.abrir(str(libros["pdf"]))
     lector.irAHoja(3)
     g.elegirTecnica("explicar")
@@ -200,11 +253,18 @@ def test_la_guia_copia_el_prompt_para_un_cuaderno(app, libros, tmp_path, monkeyp
     chat = QGuiApplication.clipboard().text()
     assert "Se llama inversión" in chat and "Todo lo que necesitas va en este mensaje" in chat
     g.fijarParaCuaderno(True)
-    assert g.paraCuaderno
+    assert g.paraCuaderno and g.instruccionesCuaderno == "ninguna"
     g.copiarPrompt()
-    para_cuaderno = QGuiApplication.clipboard().text()
-    assert "Se llama inversión" not in para_cuaderno and "ya está entre las fuentes del cuaderno" in para_cuaderno
-    assert "Todo lo que necesitas va en este mensaje" not in para_cuaderno and "entre las fuentes de este cuaderno" in para_cuaderno
+    pregunta = QGuiApplication.clipboard().text()
+    assert "Se llama inversión" not in pregunta and "<entrada>" in pregunta and len(pregunta) <= gu.LIMITE_PREGUNTA
+    assert "Eres un tutor" not in pregunta and "Instrucciones del chat" in avisos[-1][0]
+    g.copiarInstrucciones()
+    instrucciones = QGuiApplication.clipboard().text()
+    assert "Eres un tutor" in instrucciones and "Cada mensaje trae la entrada" in instrucciones
+    assert "Marcos y obras" not in instrucciones and "<entrada>" not in instrucciones
+    assert len(instrucciones) <= gu.LIMITE_INSTRUCCIONES and g.instruccionesCuaderno == "al_dia"
+    g.elegirTecnica("parrafo")
+    assert g.instruccionesCuaderno == "otras" and g.instruccionesCuadernoDe == gu.tecnica("explicar")["titulo"]
     g.fijarParaCuaderno(False)
     lector._diario.pendiente = False
     lector.cerrar()

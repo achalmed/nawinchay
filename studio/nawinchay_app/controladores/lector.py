@@ -1008,6 +1008,10 @@ class Lector(QObject):
         if self._pdf:
             self.irAHoja(int(posicion))
             s = self._pdf.buscar(int(posicion), texto) if texto else None
+            if not s and texto:                # con el guion de corte U+FFFE, o si sigue en la hoja siguiente (2026-11-22)
+                from nawinchay_app.cuaderno import tramo
+                t = tramo(self._pdf.texto(int(posicion)), texto)
+                s = self._pdf.seleccion_por_indice(int(posicion), t[0], t[1] - t[0]) if t else None
             if not s:
                 self.irA.emit(int(posicion), 0.0)
                 return False
