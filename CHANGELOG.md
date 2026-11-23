@@ -6,6 +6,9 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Changed
 
+- 2026-11-22 · La fila de un libro en la Biblioteca dice «autores · año · formato», sin la clave de cita de Better
+  BibTeX (no decía nada al leer); buscar por la clave sigue encontrando el libro.
+
 - 2026-11-22 · La caja de Leitner de la ficha actual, en el repaso, sigue al esquema de color de la ventana
   (`EstiloSeleccion` de gui-comun 4.4): con «Ajustes ▸ Esquema de color de la ventana ▸ Lliphi Dark» es un bloque lleno
   como en Dolphin con su cifra en el texto resaltado; con «Predeterminado», el tinte de siempre.

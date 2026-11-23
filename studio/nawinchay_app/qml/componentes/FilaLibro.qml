@@ -1,5 +1,5 @@
 // FilaLibro.qml — un libro en la Biblioteca (maqueta aprobada): la tapa (la portada de Calibre o el icono de su formato);
-// el título; «autores · año · formato · clave»; la barra de avance con la marca de aquí (acento) y la del lector que va
+// el título; «autores · año · formato» (la clave de cita, no: solo sirve para buscar); la barra de avance con la marca de aquí (acento) y la del lector que va
 // delante (tenue); el estado («Aquí, p. 47 (hoja 59) · KOReader, hoja 31 · pasada 2 en curso» o «KOReader va delante: …»
 // con «Seguir ahí»); a la derecha, las horas, los subrayados y lo que queda sin ficha. Clic: abrirlo donde quedó. Clic
 // derecho, la tecla Menú o una pulsación larga: su menú (retirar de «Leyendo ahora», olvidar, Dolphin, Okular). Un archivo que

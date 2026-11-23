@@ -331,7 +331,7 @@ class Datos:
         return next((d for d in self.dia.values() if ruta and d["libro"].get("ruta") == ruta), {})
 
     def fila(self, cid: int | None = None, reciente: dict | None = None) -> dict:
-        """Un libro como lo muestra la Biblioteca: título, «autores · año · formato · clave», avance aquí y en el lector que va
+        """Un libro como lo muestra la Biblioteca: título, «autores · año · formato» (sin la clave de cita), avance aquí y en el lector que va
         delante (con «seguir ahí»), estado (página, pasadas), horas, subrayados y lo que queda sin ficha."""
         cat = self.cat.get(cid, {}) if cid is not None else {}
         base_libro = self.lec["libros"].get(cid, {}) if cid is not None else {}
@@ -349,7 +349,8 @@ class Datos:
         elif cid is None and ruta:          # un archivo suelto: dónde está (Descargas, una carpeta temporal…)
             sub += [formato.upper(), _donde(ruta)]
         else:
-            sub += [cat.get("anio", ""), formato.upper(), cat.get("clave", "")]
+            # sin la clave de cita (2026-11-22, pedido del autor): en la fila no dice nada; se sigue buscando por ella
+            sub += [cat.get("anio", ""), formato.upper()]
         progreso = self.lec["progreso"].get(cid, []) if cid is not None else []
         aqui = next((g for g in progreso if g["origen"] == "nawinchay"), None)
         dp = diario.get("progreso") or {}

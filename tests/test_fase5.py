@@ -64,6 +64,16 @@ def test_la_fila_dice_donde_va_cada_lector_y_ofrece_seguir_ahi(mundo):
     assert f["sinClave"] is True                      # el Calibre de muestra no tiene índice con clave
 
 
+def test_la_fila_no_muestra_la_clave_de_cita_pero_se_busca_por_ella(mundo):
+    # 2026-11-22, pedido del autor: «autores · año · formato», sin la clave de Better BibTeX (no le dice nada al leer)
+    datos = estantes.Datos.leer()
+    cid = datos.filas("leyendo")[0]["calibre_id"]
+    datos.cat[cid]["clave"] = "bakerEvaluacionImpactoProyectos2000"
+    f = datos.fila(cid)
+    assert f["detalle"] == "Muestra · 1964 · PDF" and "baker" not in f["detalle"]
+    assert [l["calibre_id"] for l in datos.buscar("bakerEvaluacionImpacto")["libros"]] == [cid]
+
+
 def test_para_hoy(mundo):
     hoy = estantes.Datos.leer().para_hoy()
     por = {p["accion"]: p for p in hoy}
