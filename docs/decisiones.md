@@ -291,3 +291,38 @@ Con sus capturas, el autor encontró tres cosas más.
   al terminar, el resumen del día con «Guardar el repaso». La lógica no cambia (`Estudio.sesionRepaso` solo la cuenta).
 - **`tests/test_raton.py` ya no falla a ratos**: miraba la hoja 3 tras 1,5 s fijos y, con la máquina cargada, aún no
   estaba pintada (fallaba también en HEAD, 3 de 8 veces); ahora la espera hasta 8 s.
+
+### §2.11 Lo que vuelve de un cuaderno de Gemini Notebook (2026-11-22)
+
+Pedido del autor, tras el análisis de cómo trabajar con NotebookLM (hoy Gemini Notebook): «importamos los resultados de
+google notebook», y «sí o sí voy [con] el PDF al notebook». Sin la API de Google todavía (está en vista previa y no
+responde preguntas: solo crea cuadernos y sube fuentes).
+
+- **La ida es el PDF de Calibre, tal cual.** El cuaderno lo tiene entero; el prompt con «Para un cuaderno de Gemini
+  Notebook» (`Guia.paraCuaderno`, recordado en los ajustes) no repite el texto de la unidad, solo dice cuál es y dónde
+  está (`guia.paquete(destino="cuaderno")`), y su nota de uso es la del repo de prompts
+  (`para_ia_externa.NOTA_CUADERNO`, destino «cuaderno»; con un repo de prompts anterior, la de siempre). La pide en el
+  prompt de la técnica y en el del perfil.
+- **El pasaje literal, porque la cita del cuaderno no viaja.** Copiar una respuesta del cuaderno deja solo los números
+  de cita («…humano1,2» o «[1]»), sin el texto que señalan; «Guardar en nota» los conserva dentro del cuaderno y la
+  exportación a Docs no los trae (la ayuda de Google no lo documenta; lo dicen las extensiones y los foros, 2026-11-22).
+  Por eso el prompt pide, tras cada afirmación, el pasaje literal entre «…» y su página impresa; comillas angulares para
+  no confundirlas con las de la obra. También se leen los fragmentos que dejan las extensiones que abren cada cita (en
+  línea, `[1: "…"]`, o al pie, «Fuentes:» con `[1] archivo.pdf: …`) y un pasaje largo entre comillas rectas.
+- **Cada pasaje se busca en el mismo PDF** (`cuaderno.ubicar`, sobre `Lector.partes_de_texto`): tal cual, con los
+  espacios colapsados y sin guiones de corte, es «exacto»; si no, por tramos de cinco palabras sin tildes ni signos, la
+  hoja con tres de cada cinco tramos o más lo da por «aproximado» (con su porcentaje y el tramo que sí está, para
+  seleccionarlo); si no, «no está en este libro». Si la IA dijo otra página, se avisa. Un pasaje ubicado dice dónde está
+  el texto, no que la afirmación sea cierta.
+- **Lo importado no entra solo a ningún lado** (C3.3, como la Guía §2.6): queda en `diario.estudio["cuaderno"]`
+  (`cuaderno.Importaciones`) con `origen: {autor: llm, herramienta: Gemini Notebook, verificacion: pendiente}`, aparte
+  de las sesiones de la Guía, para no tocar el contrato de `mapa.py` con Biblioteca Studio (si trae el bloque
+  `nawinchay:`, se guarda su estructura; el mapa aún no la lee). «Ir» deja el pasaje seleccionado (`Lector.irAPasaje`)
+  para glosarlo con la barra de siempre; «Fichar…» abre la ficha de paráfrasis con el literal del PDF y la afirmación de
+  la IA (`Fichador.preparar_desde_ia`), con `origen.herramienta: Gemini Notebook` (`fichado.origen_ia`).
+- **Las tarjetas del cuaderno** (su CSV) se importan para practicar aquí, no entran a `repaso.sqlite`: el repaso es de
+  fichas con su página, y una tarjeta de la IA no la tiene.
+- **Sin panel nuevo**: la sección «Del cuaderno de Gemini Notebook» va en la Guía (ya hay siete pestañas) y la revisión,
+  en su ventana (`VentanaCuaderno.qml`). Prueba: `tests/test_cuaderno.py`; captura: `capturar.py --cuaderno`
+  (`docs/figuras/nawinchay-cuaderno.png`).
+

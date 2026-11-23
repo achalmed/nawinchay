@@ -331,9 +331,10 @@ def recortar(partes: list[str], limite: int = LIMITE) -> tuple[str, str]:
 # ------------------------------------------------------------------------------------------------------ el paquete
 def paquete(*, tecnica_clave: str, perfil_clave: str, obra: dict, unidad: dict, texto: str, glosas: list[dict] | None = None,
             escrito_por_quien_lee: str = "", pasada: str = "", sesiones_previas: list[dict] | None = None,
-            idioma: str = "", consultadas: list[dict] | None = None) -> str:
+            idioma: str = "", consultadas: list[dict] | None = None, destino: str = "chat") -> str:
     """La entrada que acompaña al prompt. `obra`: titulo, autores, clave, formato, calibre_id. `unidad`: clave, nombre
-    (p. ej. «cap. 3, El mercado») y lugar (p. ej. «pp. 45-60»)."""
+    (p. ej. «cap. 3, El mercado») y lugar (p. ej. «pp. 45-60»). `destino` «cuaderno» (2026-11-22): la obra ya es una fuente
+    del cuaderno de Gemini Notebook, en su PDF; el texto de la unidad no viaja, solo dónde está."""
     t, pf = tecnica(tecnica_clave), perfil(perfil_clave)
     lineas = [f"Técnica: {t['titulo']} ({dict(MOMENTOS)[t['momento']].lower()})",
               f"Obra: {obra.get('titulo') or 'sin título'}" + (f" — {obra['autores']}" if obra.get("autores") else ""),
@@ -367,6 +368,12 @@ def paquete(*, tecnica_clave: str, perfil_clave: str, obra: dict, unidad: dict, 
     if vistas:
         lineas += ["", "Palabras que quien lee buscó en el diccionario mientras leía (palabra, lugar): "
                    + "; ".join(f"{c['palabra']} ({c.get('lugar') or 's/l'})" for c in vistas)]
+    if destino == "cuaderno":
+        donde = unidad.get("lugar") or unidad.get("nombre") or "la obra"
+        lineas += ["", f"El texto de la unidad no va aquí: está entre las fuentes de este cuaderno, en el PDF de la obra. Lee "
+                       f"solo {unidad.get('nombre') or 'esa parte'} ({donde}). Para citar, copia entre «…» el pasaje literal y "
+                       "su página impresa: los rótulos «¶» no existen en esta fuente."]
+        return "\n".join(lineas)
     lineas += ["", "El texto de la unidad (cada parte con su lugar; cita siempre ese lugar):", texto.strip() or "(sin texto: un PDF escaneado sin capa de texto)"]
     return "\n".join(lineas)
 
@@ -379,27 +386,33 @@ def _repo_prompts() -> Path | None:
     return Path(ruta) if ruta else None
 
 
-def _limpio(archivo: Path, repo: Path) -> str:
+def _limpio(archivo: Path, repo: Path, destino: str = "chat") -> str:
     texto = archivo.read_text(encoding="utf-8")
     try:                                          # la limpieza única de los prompts para una IA que no ve nada nuestro
         if str(repo / "scripts") not in sys.path:
             sys.path.insert(0, str(repo / "scripts"))
         import para_ia_externa  # noqa: E402
 
+        if destino != "chat":                     # el destino «cuaderno» (prompts, 2026-11-22); uno anterior no lo tiene
+            try:
+                return para_ia_externa.para_ia_externa(texto, repo, anexos=False, destino=destino).strip()
+            except TypeError:
+                pass
         return para_ia_externa.para_ia_externa(texto, repo, anexos=False).strip()
     except Exception:                             # sin el limpiador, el prompt sin su frontmatter
         return re.sub(r"\A---\n.*?\n---\n?", "", texto, flags=re.S).strip()
 
 
-def prompt(tecnica_clave: str, perfil_clave: str, entrada: str) -> dict:
-    """{prompt, fuente, perfil}: el prompt de la técnica, el del perfil (si lo hay) y la entrada, listo para pegar."""
+def prompt(tecnica_clave: str, perfil_clave: str, entrada: str, destino: str = "chat") -> dict:
+    """{prompt, fuente, perfil}: el prompt de la técnica, el del perfil (si lo hay) y la entrada, listo para pegar. `destino`
+    «cuaderno»: para el chat de un cuaderno de Gemini Notebook con la obra entre sus fuentes."""
     t, pf = tecnica(tecnica_clave), perfil(perfil_clave)
     repo = _repo_prompts()
     cuerpo = fuente = fuente_perfil = ""
     if repo:
         archivo = repo / CARPETA / f"{t['archivo']}.md"
         if archivo.is_file():
-            cuerpo, fuente = _limpio(archivo, repo), f"{CARPETA}/{archivo.name}"
+            cuerpo, fuente = _limpio(archivo, repo, destino), f"{CARPETA}/{archivo.name}"
     if not cuerpo:
         cuerpo = FALLA_PROMPT.format(titulo=t["titulo"])
     partes = [cuerpo]
@@ -408,7 +421,7 @@ def prompt(tecnica_clave: str, perfil_clave: str, entrada: str) -> dict:
         if archivo.is_file():
             fuente_perfil = f"{CARPETA}/{archivo.name}"
             partes.append(f"\n\n---\n\nPerfil del documento que se lee ({pf['titulo']}): aplícalo a la técnica de arriba; si discrepan "
-                          f"en cómo se lee este tipo de documento, manda el perfil; en qué entregar, manda la técnica.\n\n{_limpio(archivo, repo)}")
+                          f"en cómo se lee este tipo de documento, manda el perfil; en qué entregar, manda la técnica.\n\n{_limpio(archivo, repo, destino)}")
     from nawinchay_app.mapa import CIERRE             # 2026-11-19: lo estructurado al final, para leerlo y para el mapa
     partes.append(CIERRE)
     partes.append(f"\n\n<entrada>\n{entrada}\n</entrada>\n")

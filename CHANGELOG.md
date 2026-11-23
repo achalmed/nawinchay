@@ -4,6 +4,15 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- 2026-11-22 · Con un cuaderno de Gemini Notebook (antes NotebookLM), en la pestaña Guía: «Para un cuaderno de Gemini
+  Notebook» copia el prompt sin el texto de la unidad y pidiendo el pasaje literal de cada afirmación entre «…»;
+  «Importar…» trae lo que devolvió el cuaderno (respuesta, nota, guía de estudio o informe, tarjetas en CSV), busca cada
+  pasaje en el mismo PDF y lo deja con su página (exacto, aproximado, en otra página de la que dijo la IA o no hallado);
+  «Revisar» lleva a cada pasaje seleccionado («Ir») o a una ficha de paráfrasis marcada `herramienta: Gemini Notebook`
+  («Fichar…»). Lo importado queda en el diario como de la IA y por cotejar (decisiones §2.11).
+
 ### Changed
 
 - 2026-11-22 · La fila de un libro en la Biblioteca dice «autores · año · formato», sin la clave de cita de Better

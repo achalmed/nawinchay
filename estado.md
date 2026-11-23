@@ -12,6 +12,7 @@ viven en [docs/decisiones.md](docs/decisiones.md).
 
 | fecha | qué | dónde se ve |
 |---|---|---|
+| 2026-11-22 | **Lo que vuelve de un cuaderno de Gemini Notebook** (decisiones §2.11; el autor: «importamos los resultados de google notebook», con el PDF siempre en el cuaderno y sin la API todavía): «Para un cuaderno» en la Guía (el prompt sin el texto de la unidad y con el pasaje literal entre «…», destino «cuaderno» del repo de prompts) e «Importar…»: cada pasaje que cita la IA, buscado en el mismo PDF (exacto, aproximado, otra página, no hallado), con «Ir» y «Fichar…» (`origen.herramienta: Gemini Notebook`); las tarjetas en CSV, para practicar aquí. En el diario, aparte de las sesiones de la Guía. `tests/run.sh` (104) | `studio/nawinchay_app/cuaderno.py`; `controladores/cuaderno.py`; `qml/componentes/VentanaCuaderno.qml`; `tests/test_cuaderno.py`; `docs/figuras/nawinchay-cuaderno.png` (`capturar.py --cuaderno`) |
 | 2026-11-22 | **La fila del libro sin la clave de cita** (pedido del autor con captura): la Biblioteca muestra «autores · año · formato»; la clave de Better BibTeX ya no aparece en la línea, pero se sigue buscando por ella; 94 pruebas | `studio/nawinchay_app/estantes.py`; `tests/test_fase5.py` |
 | 2026-11-22 | **El PDF vuelve a abrir en la hoja guardada**: el visor se colocaba en la hoja pedida antes de que QtPdf cargara las hojas o de que tomaran su alto; con la máquina cargada la vista volvía a la hoja 1 y el vigía la daba por leída. Ahora la hoja queda pendiente hasta que la lista la tiene y anclada mientras la vista se asienta (el vigía no cuenta ese vaivén). Era la causa de que `test_raton` fallara una de cada dos veces; 4 corridas seguidas de la suite en verde (93) | `studio/nawinchay_app/qml/componentes/LectorPdf.qml`; `tests/test_raton.py` |
 | 2026-11-22 | **La caja de la ficha actual sigue al esquema de color de la ventana (gui-comun 4.4)**: en el repaso, la caja de Leitner toma `EstiloSeleccion` (fondo y cifras); con «Ajustes ▸ Esquema de color de la ventana ▸ Lliphi Dark», un bloque lleno como en Dolphin; con «Predeterminado», el tinte con su borde de siempre; las técnicas, las tarjetas, el plan, la cinta y las estadísticas siguen con su tinte (no son selección); `tests/run.sh` (92) | `studio/nawinchay_app/qml/componentes/PanelRepaso.qml` |
@@ -40,6 +41,12 @@ Nada.
 
 ## Por hacer
 
+- 2026-11-22 · dueño: **el autor** · probar el cuaderno con un libro real: subir su PDF a un cuaderno de Gemini Notebook,
+  copiar el prompt con «Para un cuaderno» marcado, pegarlo en el chat del cuaderno e «Importar…» la respuesta. Anotar
+  aquí si el cuaderno obedece el pasaje literal entre «…» (si no, los pasajes no se ubican) y cuántos quedan exactos.
+- 2026-11-22 · dueño: director, con la sesión de biblioteca-studio · que el mapa de lo leído lea también la estructura
+  (`nawinchay:`) de lo importado del cuaderno (`diario.estudio["cuaderno"]`), si el autor lo quiere: hoy solo lee las
+  sesiones de la Guía (`mapa.py` es contrato).
 - 2026-11-19 · dueño: **el autor** · usar la pestaña Guía con un libro real y un chat de IA (el plan, párrafo a párrafo y recordar sin mirar, al menos) y anotar aquí lo que no convenza; las técnicas aún no se probaron con un modelo real.
 - 2026-11-19 · dueño: **el autor** · revisar el nombre y la propuesta (aprobados por delegación; la maqueta ya la aprobó
   él) y usarlo con libros reales: `/usr/bin/python3 ~/Documents/nawinchay/studio/main.py`. Lo que no convenza se anota aquí.

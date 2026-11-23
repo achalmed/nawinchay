@@ -1,7 +1,9 @@
 // PanelGuia.qml — la lectura guiada por prompt: el tipo de documento, la técnica (antes, mientras y después de leer, y
 // el cierre), la unidad (el pasaje, la hoja, la sección o el capítulo, la obra), lo que escribe quien lee antes de
 // pedir nada, «Copiar el prompt», «Pegar lo de la IA» (marcado y por cotejar), «Guardar la sesión» en el diario y lo
-// que sigue en el flujo. Las sesiones del libro, debajo. QML no escribe: todo va por `studio.guia`.
+// que sigue en el flujo. Las sesiones del libro, debajo. «Para un cuaderno» (2026-11-22): el prompt va al chat de un
+// cuaderno de Gemini Notebook que ya tiene el PDF, y lo que devuelve se importa abajo («Del cuaderno de Gemini Notebook»,
+// por `studio.cuaderno`). QML no escribe: todo va por `studio.guia` y `studio.cuaderno`.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
@@ -172,6 +174,16 @@ QQC2.ScrollView {
             Accessible.name: "Lo que escribe quien lee"
         }
 
+        QQC2.CheckBox {
+            Layout.fillWidth: true
+            text: "Para un cuaderno de Gemini Notebook (con el PDF de la obra)"
+            checked: raiz.g.paraCuaderno
+            onToggled: raiz.g.fijarParaCuaderno(checked)
+            QQC2.ToolTip.text: "El prompt no lleva el texto de la unidad (el cuaderno ya tiene el PDF) y pide el pasaje literal de cada afirmación entre «…», para ubicarlo al importar"
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+        }
+
         Flow {
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing
@@ -273,6 +285,65 @@ QQC2.ScrollView {
                 icon.name: "go-next"
                 onClicked: raiz.g.seguir()
                 Accessible.name: "Ir al paso que sigue"
+            }
+        }
+
+        // 2026-11-22: lo que vuelve del cuaderno (respuestas, notas, guías, tarjetas), con cada pasaje ubicado en este libro
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.topMargin: Kirigami.Units.largeSpacing
+            Kirigami.Heading { level: 4; text: "Del cuaderno de Gemini Notebook"; Layout.fillWidth: true; elide: Text.ElideRight }
+            QQC2.Button {
+                text: "Importar…"
+                icon.name: "document-import"
+                enabled: studio.lector.abierto
+                onClicked: ventanaImportar.abrir()
+                QQC2.ToolTip.text: "Pegue lo que copió del cuaderno (una respuesta, una nota, una guía de estudio o las tarjetas en CSV): cada pasaje que cita se busca en este libro"
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+            }
+        }
+        QQC2.Label {
+            Layout.fillWidth: true
+            visible: studio.cuaderno.importaciones.length === 0
+            wrapMode: Text.Wrap
+            font: Kirigami.Theme.smallFont
+            opacity: 0.7
+            text: "Suba el PDF de este libro a su cuaderno, pregunte allí con el prompt «Para un cuaderno» y traiga aquí lo que responda."
+        }
+        Repeater {
+            model: studio.cuaderno.importaciones
+            delegate: Kirigami.AbstractCard {
+                id: tarjetaImp
+                required property var modelData
+                Layout.fillWidth: true
+                contentItem: ColumnLayout {
+                    spacing: 2
+                    RowLayout {
+                        QQC2.Label { text: tarjetaImp.modelData.titulo; font.bold: true; Layout.fillWidth: true; elide: Text.ElideRight }
+                        QQC2.ToolButton {
+                            text: "Revisar"
+                            icon.name: "document-preview"
+                            onClicked: ventanaCuaderno.abrir(tarjetaImp.modelData)
+                            QQC2.ToolTip.text: "Cada pasaje con su lugar en este libro, para ir a él o ficharlo"
+                            QQC2.ToolTip.visible: hovered
+                        }
+                        QQC2.ToolButton {
+                            icon.name: "edit-delete"
+                            onClicked: studio.cuaderno.quitar(tarjetaImp.modelData.id)
+                            Accessible.name: "Quitar lo importado"
+                            QQC2.ToolTip.text: "Quitar lo importado del diario"
+                            QQC2.ToolTip.visible: hovered
+                        }
+                    }
+                    QQC2.Label {
+                        text: tarjetaImp.modelData.fecha + " · " + tarjetaImp.modelData.resumen
+                        opacity: 0.7
+                        font: Kirigami.Theme.smallFont
+                        wrapMode: Text.Wrap
+                        Layout.fillWidth: true
+                    }
+                }
             }
         }
 
@@ -479,4 +550,71 @@ QQC2.ScrollView {
             }
         }
     }
+
+    // 2026-11-22: «Importar…» del cuaderno: se pega lo copiado (o el CSV de las tarjetas), se dice qué es y se importa
+    Kirigami.Dialog {
+        id: ventanaImportar
+        parent: QQC2.Overlay.overlay
+        title: "Importar del cuaderno de Gemini Notebook"
+        showCloseButton: false
+        preferredWidth: Kirigami.Units.gridUnit * 30
+        padding: Kirigami.Units.largeSpacing
+        function abrir() {
+            pegado.text = ""
+            titulo.text = ""
+            tipo.currentIndex = 0
+            open()
+            pegado.forceActiveFocus()
+            pegado.paste()
+            if (pegado.text.indexOf("<entrada>") >= 0) pegado.text = ""          // era el prompt: que pegue lo que volvió
+        }
+        function importar() {
+            const id = studio.cuaderno.importar(pegado.text, studio.cuaderno.tipos[tipo.currentIndex].clave, titulo.text)
+            if (id === "") return
+            close()
+            const imp = studio.cuaderno.importaciones.find(x => x.id === id)
+            if (imp) ventanaCuaderno.abrir(imp)
+        }
+        ColumnLayout {
+            spacing: Kirigami.Units.smallSpacing
+            RowLayout {
+                Layout.fillWidth: true
+                QQC2.ComboBox {
+                    id: tipo
+                    model: studio.cuaderno.tipos
+                    textRole: "titulo"
+                    Accessible.name: "Qué se importa"
+                }
+                QQC2.TextField {
+                    id: titulo
+                    Layout.fillWidth: true
+                    placeholderText: "Título (opcional): la pregunta, la guía…"
+                    Accessible.name: "Título de lo importado"
+                }
+            }
+            QQC2.ScrollView {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Kirigami.Units.gridUnit * 12
+                QQC2.TextArea {
+                    id: pegado
+                    wrapMode: TextEdit.Wrap
+                    placeholderText: "Pegue aquí lo que copió del cuaderno (Ctrl+V)"
+                    Accessible.name: "Lo que devolvió el cuaderno"
+                }
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                font: Kirigami.Theme.smallFont
+                color: Kirigami.Theme.disabledTextColor
+                text: "Copiar del cuaderno no lleva el texto de sus citas, solo sus números: se ubican los pasajes entre «…» (los pide el prompt «Para un cuaderno») o los que dejan las extensiones que abren cada cita. Queda en el diario como de la IA y por cotejar."
+            }
+        }
+        customFooterActions: [
+            Kirigami.Action { text: "Cancelar"; onTriggered: ventanaImportar.close() },
+            Kirigami.Action { text: "Importar"; icon.name: "document-import"; enabled: pegado.text.trim() !== ""; onTriggered: ventanaImportar.importar() }
+        ]
+    }
+
+    VentanaCuaderno { id: ventanaCuaderno }
 }

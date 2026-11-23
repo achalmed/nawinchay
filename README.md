@@ -120,6 +120,16 @@ de aplicaciones como «Ñawinchay» y en «Abrir con» de los PDF, EPUB y Markdo
   que siga oscuro y citar el original; Ñawinchay reconoce un texto en inglés y lo avisa). Con un pasaje seleccionado, el
   botón **Guía** de la barra (o Anotar › Guía, Ctrl+Alt+E para explicar) copia de una vez explicar, palabras, otra lengua
   o párrafo a párrafo.
+- **Con un cuaderno de Gemini Notebook** (antes NotebookLM; en la pestaña **Guía**): usted sube el PDF del libro a su
+  cuaderno; con **«Para un cuaderno de Gemini Notebook»** marcado, «Copiar el prompt» no lleva el texto de la unidad (el
+  cuaderno ya lo tiene) y pide el pasaje literal de cada afirmación entre «…». **«Importar…»** trae lo que devolvió el
+  cuaderno (una respuesta, una nota, una guía de estudio o un informe, o las tarjetas en CSV): cada pasaje se busca en el
+  mismo PDF y queda con su página («p. 45», «aproximado», «la IA dijo p. 47», «no está en este libro»); «Revisar» los
+  muestra con **«Ir»** (lo deja seleccionado en su hoja, para glosarlo) y **«Fichar…»** (la ficha de paráfrasis con el
+  literal del PDF y la afirmación de la IA, marcada `origen: llm`, `herramienta: Gemini Notebook`). Copiar del cuaderno
+  no lleva el texto de sus citas, solo sus números: se ubican los pasajes entre «…» y los que dejan las extensiones que
+  abren cada cita. Lo importado queda en el diario del libro como de la IA y por cotejar; las tarjetas, para practicar
+  aquí, no entran al repaso de sus fichas.
 - **Definir** (Ctrl+Alt+D): la palabra en los diccionarios StarDict de KOReader (`~/.config/koreader/data/dict`; hoy
   vacía: los que copie ahí sirven en los dos); sin ellos, el DLE de la RAE o Wikipedia en el navegador.
 

@@ -988,6 +988,43 @@ class Lector(QObject):
         elif texto:
             self.aviso.emit(f"«{texto}» no aparece en el libro.", "pista")
 
+    def partes_de_texto(self) -> list[tuple[int, str, str]]:
+        """El libro abierto por partes para ubicar un pasaje (lo que vuelve de un cuaderno de Gemini Notebook): [(hoja, «p. 47»
+        o «hoja 3», texto)] del PDF o [(capítulo, título, texto)] del EPUB y del Markdown."""
+        if self._pdf:
+            con = self._pdf.tiene_etiquetas()
+            return [(h, f"p. {self._pdf.etiqueta(h)}" if con else f"hoja {h}", self._pdf.texto(h)) for h in range(1, self._pdf.hojas + 1)]
+        if self._epub:
+            return [(c.indice, c.titulo or f"cap. {c.indice}", self._mapa_de(c.indice).texto) for c in self._epub.capitulos]
+        return []
+
+    @Slot(int, str, result=bool)
+    def irAPasaje(self, posicion: int, texto: str) -> bool:
+        """Va a un pasaje en su hoja (PDF) o capítulo (EPUB) y lo deja seleccionado, para glosarlo o ficharlo en el acto; si
+        el texto no se deja seleccionar tal cual, al menos va a su lugar. Devuelve si quedó seleccionado."""
+        texto = " ".join((texto or "").split())
+        if not posicion or not (self._pdf or self._epub):
+            return False
+        if self._pdf:
+            self.irAHoja(int(posicion))
+            s = self._pdf.buscar(int(posicion), texto) if texto else None
+            if not s:
+                self.irA.emit(int(posicion), 0.0)
+                return False
+            self._sel = {"texto": self._pdf.texto(int(posicion))[s["inicio"]:s["fin"]], "rects": s["rects"], "inicio": s["inicio"],
+                         "fin": s["fin"], "hoja": int(posicion)}
+            self.irA.emit(int(posicion), float(s["rects"][0][2]) if s["rects"] else 0.0)
+        else:
+            self.irACapitulo(int(posicion))
+            r = self._mapa_de(int(posicion)).buscar(texto) if texto else None
+            if not r:
+                return False
+            self.seleccionarFlujo(r[0], r[1])
+            self.irA.emit(self._capitulo, r[0] / max(1, len(self._mapa.texto)))
+            self.marcarFlujo.emit(r[0], r[1])
+        self.seleccionCambiada.emit()
+        return True
+
     @Slot(int)
     def irAHallazgo(self, k: int) -> None:
         if not self._hallazgos:

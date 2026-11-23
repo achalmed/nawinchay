@@ -10,7 +10,7 @@ flujo que la técnica alimenta (glosas, pasadas, obra, repaso). Nada de esto esc
 
 from __future__ import annotations
 
-from gui_comun.qt import Property, QObject, Signal, Slot
+from gui_comun.qt import Property, QObject, QSettings, Signal, Slot
 from PySide6.QtGui import QGuiApplication
 
 from nawinchay_app import fichado
@@ -39,6 +39,7 @@ class Guia(QObject):
         self._estructura = None
         self._ultima_fuente = ""
         self._con_etiquetas: bool | None = None
+        self._cuaderno = str(QSettings().value("guia/cuaderno", "false")).lower() == "true"
         lector.cambiado.connect(self._libro_cambiado)
         self.cambiado.connect(self.tareasCambiadas)
         lector.posicionCambiada.connect(self.tareasCambiadas)
@@ -115,6 +116,19 @@ class Guia(QObject):
     def indiceUnidad(self):
         claves = [u["clave"] for u in self.unidades]
         return claves.index(self._unidad) if self._unidad in claves else 0
+
+    @Property(bool, notify=cambiado)
+    def paraCuaderno(self) -> bool:
+        """¿El prompt va al chat de un cuaderno de Gemini Notebook que ya tiene el PDF de la obra (2026-11-22)? Entonces no
+        lleva el texto de la unidad y pide el pasaje literal de cada afirmación, para ubicarla al importar."""
+        return self._cuaderno
+
+    @Slot(bool)
+    def fijarParaCuaderno(self, si: bool) -> None:
+        if bool(si) != self._cuaderno:
+            self._cuaderno = bool(si)
+            QSettings().setValue("guia/cuaderno", "true" if si else "false")
+            self.cambiado.emit()
 
     @Property(str, notify=cambiado)
     def propio(self):
@@ -260,8 +274,9 @@ class Guia(QObject):
         entrada = gu.paquete(tecnica_clave=self._tecnica, perfil_clave=self.perfil, obra=self._obra(), unidad=unidad, texto=texto,
                              glosas=glosas, escrito_por_quien_lee=self.propio, pasada=pasada,
                              sesiones_previas=self._sesiones.lista if self._sesiones else [], idioma=idioma,
-                             consultadas=self._sesiones.consultadas if self._sesiones else [])
-        r = gu.prompt(self._tecnica, self.perfil, entrada)
+                             consultadas=self._sesiones.consultadas if self._sesiones else [],
+                             destino="cuaderno" if self._cuaderno else "chat")
+        r = gu.prompt(self._tecnica, self.perfil, entrada, destino="cuaderno" if self._cuaderno else "chat")
         r["unidad"], r["idioma"] = unidad, idioma
         return r
 
@@ -278,6 +293,10 @@ class Guia(QObject):
         sin_repo = "" if r["fuente"] else " (sin el repo de prompts: va la versión breve)"
         if r["idioma"] not in ("", "español") and self._tecnica not in ("otra_lengua", "vocabulario"):
             falta += f" El texto está en {r['idioma'] if r['idioma'] != 'otra' else 'otra lengua'}: «Leer en inglés u otra lengua» lo acompaña mejor."
+        if self._cuaderno:
+            self.aviso.emit(f"Prompt para el cuaderno copiado: «{t['titulo']}» sobre {r['unidad']['nombre']}{sin_repo}. Péguelo en el "
+                            f"chat del cuaderno que tiene el PDF y traiga la respuesta con «Importar del cuaderno».{falta}", "pista")
+            return
         self.aviso.emit(f"Prompt copiado: «{t['titulo']}» sobre {r['unidad']['nombre']}{sin_repo}. Péguelo en la IA.{falta}", "pista")
 
     @Slot(str)

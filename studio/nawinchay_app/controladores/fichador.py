@@ -161,7 +161,7 @@ class Fichador(QObject):
         salida = {"tipo": d["tipo"], "calibre_id": d["calibre_id"], "pagina": d["pagina"], "categoria": d["categoria"],
                   "uso": d.get("uso", ""), "tema": d.get("tema", ""), "secciones": {k: v for k, v in secciones.items() if v}}
         if d.get("ia"):
-            salida["origen"] = fichado.origen_ia()
+            salida["origen"] = fichado.origen_ia(herramienta=d.get("herramienta", ""))
         return salida
 
     def _correr(self, nombre: str, fn, al_terminar) -> None:
@@ -253,6 +253,20 @@ class Fichador(QObject):
                                       d.get("uso", ""), escrito)
         QGuiApplication.clipboard().setText(r["prompt"])
         self.aviso.emit("Prompt de paráfrasis copiado: péguelo en la IA y traiga su respuesta con «Pegar lo de la IA».", "pista")
+
+    def preparar_desde_ia(self, propuesta: str, herramienta: str) -> bool:
+        """Una ficha de paráfrasis del pasaje seleccionado con la afirmación que propuso la IA (lo importado de un cuaderno de
+        Gemini Notebook): el literal es el del PDF, la paráfrasis la de la IA, y la ficha queda con su origen (C3.3)."""
+        if not self.lector.haySeleccion:
+            return False
+        self.preparar("parafrasis")
+        if not self._datos:
+            return False
+        self._datos = dict(self._datos, parafrasis=" ".join((propuesta or "").split()), ia=True, herramienta=herramienta)
+        self.cambiado.emit()
+        self.aviso.emit(f"La afirmación la propuso {herramienta}: el literal ya es el del PDF; revise la paráfrasis con la página "
+                        "antes de guardar (la ficha queda marcada como de la IA).", "aviso")
+        return True
 
     @Slot()
     def pegarDeLaIa(self) -> None:

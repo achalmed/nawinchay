@@ -148,6 +148,7 @@ def prompt_parafrasis(literal: str, referencia: str, lugar: str, uso: str = "", 
     return {"prompt": f"{cuerpo}\n\n<entrada>\n{contexto}\n</entrada>\n", "fuente": fuente}
 
 
-def origen_ia(fecha: str = "") -> dict:
+def origen_ia(fecha: str = "", herramienta: str = "") -> dict:
+    """El bloque `origen` de una ficha que propuso la IA (C3.3); `herramienta`: «Gemini Notebook» si vino de un cuaderno."""
     from datetime import date
-    return {"autor": "llm", "herramienta": HERRAMIENTA_IA, "fecha": fecha or date.today().isoformat()}
+    return {"autor": "llm", "herramienta": herramienta or HERRAMIENTA_IA, "fecha": fecha or date.today().isoformat()}

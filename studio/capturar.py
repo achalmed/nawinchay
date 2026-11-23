@@ -125,6 +125,20 @@ nawinchay:
 """
 
 
+# lo que devolvería un cuaderno de Gemini Notebook (para --cuaderno): texto propio sobre el libro de muestra, con un pasaje
+# exacto, uno en otra página de la que dice, uno aproximado y uno inventado
+CUADERNO_MUESTRA = """## La inversión en capital humano
+
+El capital humano se define por lo que rinde después: «Se llama inversión en capital humano a todo gasto que eleva la
+capacidad productiva futura de una persona» (p. 45). El crédito para financiarlo escasea [1, 2].
+
+- Estudiar cuesta también lo que se deja de ganar: «El costo de estudiar incluye los ingresos que se dejan de percibir
+  durante la formación» (p. 47)
+- No se puede empeñar como una máquina: «el capital humano no se vende ni se hipoteca como una maquina, y el credito para financiarlo es muy escaso»
+- Se compra en bolsa: «el capital humano se compra en la bolsa de valores como cualquier acción»
+"""
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Captura de Ñawinchay sobre los libros de muestra")
     parser.add_argument("salida")
@@ -145,6 +159,7 @@ def main() -> int:
     parser.add_argument("--menu", action="store_true", help="abre el menú del primer resaltado de la hoja (PDF)")
     parser.add_argument("--respuesta", action="store_true", help="la Guía con una respuesta de muestra de la IA y su ventana de lectura")
     parser.add_argument("--vista-ia", default="tarjetas", help="con --respuesta: tarjetas · texto · panel (la ventana cerrada: el plan en el panel)")
+    parser.add_argument("--cuaderno", action="store_true", help="la Guía con lo importado de un cuaderno de Gemini Notebook y su ventana")
     parser.add_argument("--ancho", type=int, default=1440)
     parser.add_argument("--alto", type=int, default=900)
     args = parser.parse_args()
@@ -336,6 +351,12 @@ def main() -> int:
                 QMetaObject.invokeMethod(v, "leer", Q_ARG("QVariant", piezas["guia"].sesiones[0]))
                 if args.vista_ia == "texto":
                     QTimer.singleShot(300, lambda: v.setProperty("vista", "texto"))
+        if args.cuaderno and lector.abierto:
+            piezas["espacio"].fijarPanel("guia")
+            id_ = piezas["cuaderno"].importar(CUADERNO_MUESTRA, "respuesta", "¿Qué es invertir en capital humano?")
+            imp = next(i for i in piezas["cuaderno"].importaciones if i["id"] == id_)
+            from PySide6.QtCore import Q_ARG
+            QMetaObject.invokeMethod(raiz.findChild(QObject, "ventanaCuaderno"), "abrir", Q_ARG("QVariant", imp))
         app.capturar(args.salida, espera_ms=2500)
 
     QTimer.singleShot(600, listo)

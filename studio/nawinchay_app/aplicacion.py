@@ -25,6 +25,7 @@ from nawinchay_app.controladores.diccionario import Definidor
 from nawinchay_app.controladores.estadisticas import Estadisticas
 from nawinchay_app.controladores.estudio import Estudio
 from nawinchay_app.controladores.fichador import Fichador
+from nawinchay_app.controladores.cuaderno import Cuaderno
 from nawinchay_app.controladores.guia import Guia
 from nawinchay_app.controladores.lector import Lector
 
@@ -134,6 +135,7 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
     estudio = Estudio(lector)
     estadisticas = Estadisticas(lector)
     guia = Guia(lector, estudio)
+    cuaderno = Cuaderno(lector, fichador)
     definidor = Definidor(lector)
     acciones = Acciones()
     acciones.estandar(NOMBRE, paneles=False)
@@ -323,6 +325,7 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
     fichador.aviso.connect(espacio.aviso)
     estudio.aviso.connect(espacio.aviso)
     guia.aviso.connect(espacio.aviso)
+    cuaderno.aviso.connect(espacio.aviso)
     definidor.consultada.connect(guia.registrarConsulta)
     guia.irAPanel.connect(lambda n: (espacio.fijarPanel(n), espacio.pedir.emit("panel", {})))
     biblioteca.recargar()
@@ -330,7 +333,7 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
     resumen()
 
     piezas = dict(consola=consola, tareas=tareas, espacio=espacio, biblioteca=biblioteca, lector=lector, fichador=fichador,
-                  estudio=estudio, guia=guia, estadisticas=estadisticas, definidor=definidor, acciones=acciones)
+                  estudio=estudio, guia=guia, cuaderno=cuaderno, estadisticas=estadisticas, definidor=definidor, acciones=acciones)
     for nombre, objeto in piezas.items():
         app.exponer(nombre, objeto)
     app.exponer("descripcionStudio", DESCRIPCION)
