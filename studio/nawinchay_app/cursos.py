@@ -147,11 +147,15 @@ def contexto(calibre_id: int | None, ruta: str | None = None) -> list[str]:
     if ev is not None and de_obra(calibre_id) is None:
         curso, modulo, e = ev
         d = curso["datos"]
-        lineas = [f"Curso tomado: {d.get('titulo')} — {d.get('institucion')}" + (f", {d['docente']}" if d.get("docente") else ""),
+        ct = entorno.curso_tomado()
+        lineas = [f"Curso tomado: {d.get('titulo')} — {d.get('institucion')}" + (f", {d['docente']}" if d.get("docente") else "")
+                  + f" · {ct.NOMBRE_MODALIDAD.get(d.get('modalidad'), d.get('modalidad') or '')}",
                   f"Evaluación del curso: {e.get('titulo') or e['id']} ({e.get('tipo')})"
                   + (f", del módulo {modulo['id']}, {modulo['titulo']}" if modulo else (f", sesión {e['modulo'][1:]}" if e.get("modulo") else ""))]
         lineas.append("Clave del curso: " + ("la solución está aparte, en el expediente de docencia; quien lee la pegará después de "
                                              "responder sin mirar" if e.get("solucion") else "el curso no trae solución registrada"))
+        lineas.append("El material del módulo no viene en este paquete: para «volver a», di el módulo y el tema; la página la "
+                      "ubica quien lee.")
         lineas.append("El material es del curso: se estudia y se practica; no se publica ni se copia a un banco propio.")
         return lineas
     par = de_obra(calibre_id)

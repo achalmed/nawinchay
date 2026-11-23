@@ -6,6 +6,9 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Fixed
 
+- 2026-11-24 · Lo que dejó probar los prompts con una IA sin contexto (fase 6): el paquete de una evaluación dice la
+  modalidad del curso y avisa que el material del módulo no viene, para que la IA indique el módulo y el tema en vez de
+  escribir «pendiente» en cada fila.
 - 2026-11-24 · Al fichar un pasaje de un módulo de un curso que se toma, ese curso va primero y queda propuesto como
   destino («el curso de esta obra»), salvo que el último destino elegido ya use el libro.
 - 2026-11-24 · Lo que salió de estudiar un curso como un estudiante (prueba en vivo con Econometría I de CAF y el curso

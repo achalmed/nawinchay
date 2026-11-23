@@ -104,6 +104,7 @@ def test_las_practicas_del_curso_salen_de_docencia_bajo_su_modulo(aislado, libro
     lineas = cursos.contexto(None, enunciado)
     assert "Evaluación del curso: Ejercicios sesion 01 (practica), del módulo m01, Capital humano" in lineas
     assert any(x.startswith("Clave del curso: la solución está aparte") for x in lineas)
+    assert lineas[0].endswith("· En línea") and any("di el módulo y el tema" in x for x in lineas)   # la prueba con una IA (fase 6)
 
 
 def test_al_fichar_un_modulo_el_curso_va_primero_y_queda_propuesto(aislado, libros, monkeypatch, app):
