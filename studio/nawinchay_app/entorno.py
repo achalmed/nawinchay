@@ -10,6 +10,7 @@ usuario). Las pruebas fijan `LECTURA_DB`, `NAWINCHAY_DATOS` y `SCRIPTS_BIBLIOTEC
 from __future__ import annotations
 
 import importlib
+import importlib.util
 import os
 import sys
 from functools import lru_cache
@@ -62,6 +63,36 @@ def lectura_base():
     consulta = importlib.import_module("lectura_base.lib.consulta")
     biblioteca = importlib.import_module("lectura_base.lib.biblioteca")
     return base, consulta, biblioteca
+
+
+@lru_cache(maxsize=1)
+def ia_externa():
+    """`core/py-common/ia_externa.py`: lo común de «copiar el prompt / pegar lo de la IA» (hallar el repo de prompts,
+    cargar su traductor, leer un prompt sin salir del repo, el aviso C12.3 y la forma de `origen`), cargado por su ruta;
+    None si este repo vive fuera del espacio de trabajo (2026-11-23)."""
+    env = core_env()
+    if env is None:
+        return None
+    ruta = Path(env.__file__).resolve().parent / "py-common" / "ia_externa.py"
+    if not ruta.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location("core_ia_externa", ruta)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+def origen_llm(herramienta: str, verificacion: str | None = "pendiente") -> dict:
+    """El bloque `origen` de lo que propone una IA (C3.3), en la forma única de `core` ({autor, herramienta, fecha,
+    verificacion}); sin `core`, la misma forma armada aquí."""
+    ia = ia_externa()
+    if ia is not None:
+        return ia.origen(herramienta, verificacion=verificacion)
+    from datetime import date
+    salida = {"autor": "llm", "herramienta": herramienta, "fecha": date.today().isoformat()}
+    if verificacion is not None:
+        salida["verificacion"] = verificacion
+    return salida
 
 
 def datos_dir() -> Path:

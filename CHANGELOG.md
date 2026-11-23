@@ -4,6 +4,12 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- 2026-11-23 · El ciclo con la IA usa el módulo común de `core` (`core/py-common/ia_externa.py`): el repo de prompts, la
+  traducción y una sola forma del bloque `origen` en la sesión, la ficha y lo importado del cuaderno. Al copiar un prompt
+  que declara datos sensibles (estudiantes, despacho, personales), la Guía y Fichar lo avisan (control C12.3).
+
 ### Added
 
 - 2026-11-22 · Probado en la ventana con el cuaderno real (22 de 22 pasajes ubicados y seleccionables): cada pasaje

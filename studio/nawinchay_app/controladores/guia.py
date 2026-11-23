@@ -316,6 +316,8 @@ class Guia(QObject):
             self.fijarParaCuaderno(True)
             r = self.texto_prompt()
         QGuiApplication.clipboard().setText(r["instrucciones"])
+        if r.get("aviso"):                               # C12.3: el prompt puede llevar datos sensibles
+            self.aviso.emit(r["aviso"], "aviso")
         if self._sesiones:
             self._sesiones.datos["cuaderno_instrucciones"] = dict(self._clave_instrucciones(), fecha=gu.ahora())
             self._sesiones.diario.guardar()
@@ -335,6 +337,8 @@ class Guia(QObject):
         r = self.texto_prompt()
         self._ultima_fuente = r["fuente"]
         QGuiApplication.clipboard().setText(r["prompt"])
+        if r.get("aviso"):                               # C12.3: el prompt puede llevar datos sensibles
+            self.aviso.emit(r["aviso"], "aviso")
         t = gu.tecnica(self._tecnica)
         falta = "" if self.propio.strip() or self._tecnica in ("sesion", "fichar") else " Escriba antes lo suyo: la IA se lo pedirá primero."
         sin_repo = "" if r["fuente"] else " (sin el repo de prompts: va la versión breve)"

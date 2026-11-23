@@ -296,3 +296,27 @@ def test_la_guia_copia_instrucciones_y_pregunta_para_un_cuaderno(app, libros, tm
     g.fijarParaCuaderno(False)
     lector._diario.pendiente = False
     lector.cerrar()
+
+
+def test_el_aviso_de_datos_sensibles_al_copiar(tmp_path, monkeypatch):
+    """C12.3 (2026-11-23): al copiar un prompt que declara `datos_sensibles`, Ñawinchay lo avisa, con el traductor del
+    repo de prompts cargado por el módulo común de `core` (`core/py-common/ia_externa.py`)."""
+    import shutil
+    from pathlib import Path
+
+    from nawinchay_app import entorno
+    traductor = Path(__file__).resolve().parents[2] / "prompts" / "scripts" / "para_ia_externa.py"
+    if entorno.ia_externa() is None or not traductor.is_file():
+        pytest.skip("sin core/py-common/ia_externa.py o sin el repo de prompts hermano")
+    r = tmp_path / "prompts"
+    (r / "scripts").mkdir(parents=True)
+    shutil.copy(traductor, r / "scripts" / "para_ia_externa.py")
+    sensible = r / "p.md"
+    sensible.write_text("---\ntipo: prompt\ndatos_sensibles: [estudiantes]\n---\n# P\n\nHaz algo.\n", encoding="utf-8")
+    comun = r / "q.md"
+    comun.write_text("---\ntipo: prompt\ndatos_sensibles: ninguno\n---\n# Q\n\nHaz algo.\n", encoding="utf-8")
+    monkeypatch.setenv("PROMPTS_DIR", str(r))
+    assert "estudiantes" in gu.aviso_de(sensible)
+    assert gu.aviso_de(comun) == ""
+    o = entorno.origen_llm("Gemini Notebook")
+    assert set(o) == {"autor", "herramienta", "fecha", "verificacion"} and o["autor"] == "llm"

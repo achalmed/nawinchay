@@ -259,6 +259,9 @@ class Fichador(QObject):
         r = fichado.prompt_parafrasis(d["literal"], f"{d.get('obra') or ''} ({d.get('clave') or 'sin clave'})", d["pagina"],
                                       d.get("uso", ""), escrito)
         QGuiApplication.clipboard().setText(r["prompt"])
+        if r.get("aviso"):                               # C12.3: el prompt puede llevar datos sensibles
+            self.aviso.emit(r["aviso"], "aviso")
+            return
         self.aviso.emit("Prompt de paráfrasis copiado: péguelo en la IA y traiga su respuesta con «Pegar lo de la IA».", "pista")
 
     def preparar_desde_ia(self, propuesta: str, herramienta: str, pagina_ia: str = "") -> bool:

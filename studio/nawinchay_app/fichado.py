@@ -113,11 +113,11 @@ def cita_latex(clave: str, pagina: str = "") -> str:
 
 # ------------------------------------------------------------------------------------------------------- la IA (C3.3)
 def _repo_prompts() -> Path | None:
-    if os.environ.get("PROMPTS_DIR"):
-        return Path(os.environ["PROMPTS_DIR"])
-    env = entorno.core_env()
-    ruta = getattr(env, "PROMPTS_DIR", None) if env else None
-    return Path(ruta) if ruta else None
+    """El repo de prompts, por el módulo común de `core` (2026-11-23); sin él, `PROMPTS_DIR` del entorno."""
+    ia = entorno.ia_externa()
+    if ia is not None:
+        return ia.repo_prompts()
+    return Path(os.environ["PROMPTS_DIR"]) if os.environ.get("PROMPTS_DIR") else None
 
 
 def prompt_parafrasis(literal: str, referencia: str, lugar: str, uso: str = "", escrito: str = "") -> dict:
@@ -130,25 +130,29 @@ def prompt_parafrasis(literal: str, referencia: str, lugar: str, uso: str = "", 
     contexto = "\n".join(lineas + ["Pasaje literal:", " ".join(literal.split())])
     repo = _repo_prompts()
     archivo = repo / PASO_PARAFRASIS if repo else None
-    cuerpo, fuente = "", ""
+    cuerpo, fuente, aviso = "", "", ""
     if archivo and archivo.is_file():
         texto = archivo.read_text(encoding="utf-8")
         fuente = PASO_PARAFRASIS
-        try:                                     # la limpieza única de los prompts para una IA que no ve nada nuestro
-            sys.path.insert(0, str(repo / "scripts"))
-            import para_ia_externa  # noqa: E402
-
-            cuerpo = para_ia_externa.para_ia_externa(texto, repo, anexos=False)
-        except Exception:                        # sin el limpiador, el prompt sin su frontmatter
+        ia = entorno.ia_externa()
+        try:                                     # la limpieza única de los prompts, por el módulo común de core
+            cuerpo = ia.para_ia(texto, repo, anexos=False) if ia is not None else ""
+            aviso = (ia.aviso_sensible(texto) or "") if ia is not None else ""
+        except Exception:
+            cuerpo = ""
+        if not cuerpo:                           # sin el limpiador, el prompt sin su frontmatter
             cuerpo = re.sub(r"\A---\n.*?\n---\n?", "", texto, flags=re.S).strip()
     if not cuerpo:
         cuerpo = ("Parafrasea el pasaje de la entrada para una ficha de paráfrasis: en español, en tercera persona y en "
                   "presente; 120 palabras o menos; con tus palabras y tu estructura, fiel al original, sin agregar ni valorar; "
                   "sin la cita (el sistema le agrega la referencia APA). Responde solo con el párrafo.")
-    return {"prompt": f"{cuerpo}\n\n<entrada>\n{contexto}\n</entrada>\n", "fuente": fuente}
+    return {"prompt": f"{cuerpo}\n\n<entrada>\n{contexto}\n</entrada>\n", "fuente": fuente, "aviso": aviso}
 
 
 def origen_ia(fecha: str = "", herramienta: str = "") -> dict:
-    """El bloque `origen` de una ficha que propuso la IA (C3.3); `herramienta`: «Gemini Notebook» si vino de un cuaderno."""
-    from datetime import date
-    return {"autor": "llm", "herramienta": herramienta or HERRAMIENTA_IA, "fecha": fecha or date.today().isoformat()}
+    """El bloque `origen` de una ficha que propuso la IA (C3.3), en la forma única de `core` y sin `verificacion` (la
+    ficha la lleva aparte); `herramienta`: «Gemini Notebook» si vino de un cuaderno."""
+    o = entorno.origen_llm(herramienta or HERRAMIENTA_IA, verificacion=None)
+    if fecha:
+        o["fecha"] = fecha[:10]
+    return o

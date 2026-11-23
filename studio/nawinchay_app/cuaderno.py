@@ -377,6 +377,12 @@ def ahora() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
+def _origen() -> dict:
+    """El bloque `origen` de lo importado (C3.3), en la forma única de `core`: {autor: llm, herramienta, fecha, verificacion}."""
+    from nawinchay_app import entorno
+    return entorno.origen_llm(HERRAMIENTA)
+
+
 class Importaciones:
     """Lo importado de los cuadernos para un libro, en su diario (`diario.estudio["cuaderno"]["importaciones"]`)."""
 
@@ -398,7 +404,7 @@ class Importaciones:
                "titulo": " ".join((titulo or "").split())[:120] or NOMBRE_TIPO[tipo], "lugar": lugar,
                "cuerpo": leido.get("cuerpo", ""), "pasajes": ubicados if ubicados is not None else leido.get("pasajes", []),
                "sin_pasaje": int(leido.get("sin_pasaje") or 0), "tarjetas": leido.get("tarjetas") or [],
-               "origen": {"autor": "llm", "herramienta": HERRAMIENTA, "verificacion": "pendiente", "fecha": ahora()[:10]}}
+               "origen": _origen()}
         if leido.get("estructura"):
             imp["estructura"] = leido["estructura"]
         lista.append(imp)

@@ -25,7 +25,6 @@ import shutil
 
 import os
 import re
-import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -383,29 +382,38 @@ def paquete(*, tecnica_clave: str, perfil_clave: str, obra: dict, unidad: dict, 
 
 
 def _repo_prompts() -> Path | None:
-    if os.environ.get("PROMPTS_DIR"):
-        return Path(os.environ["PROMPTS_DIR"])
-    env = entorno.core_env()
-    ruta = getattr(env, "PROMPTS_DIR", None) if env else None
-    return Path(ruta) if ruta else None
+    """El repo de prompts, por el módulo común de `core` (2026-11-23); sin él, `PROMPTS_DIR` del entorno."""
+    ia = entorno.ia_externa()
+    if ia is not None:
+        return ia.repo_prompts()
+    return Path(os.environ["PROMPTS_DIR"]) if os.environ.get("PROMPTS_DIR") else None
 
 
 def _limpio(archivo: Path, repo: Path, destino: str = "chat", nota: bool = True) -> str:
+    """El prompt traducido para una IA externa por el traductor del repo (por el módulo común de `core`); sin él, el
+    cuerpo sin su frontmatter."""
     texto = archivo.read_text(encoding="utf-8")
-    try:                                          # la limpieza única de los prompts para una IA que no ve nada nuestro
-        if str(repo / "scripts") not in sys.path:
-            sys.path.insert(0, str(repo / "scripts"))
-        import para_ia_externa  # noqa: E402
+    ia = entorno.ia_externa()
+    try:
+        if ia is not None:
+            extra = {} if destino == "chat" else {"nota": nota}
+            return ia.para_ia(texto, repo, destino=destino, anexos=False, **extra)
+    except Exception:                             # un traductor roto no impide copiar: el prompt sin su frontmatter
+        pass
+    return re.sub(r"\A---\n.*?\n---\n?", "", texto, flags=re.S).strip()
 
-        if destino != "chat":                     # el destino «cuaderno» (prompts, 2026-11-22); uno anterior no lo tiene
-            for extra in ({"nota": nota}, {}):
-                try:
-                    return para_ia_externa.para_ia_externa(texto, repo, anexos=False, destino=destino, **extra).strip()
-                except TypeError:
-                    continue
-        return para_ia_externa.para_ia_externa(texto, repo, anexos=False).strip()
-    except Exception:                             # sin el limpiador, el prompt sin su frontmatter
-        return re.sub(r"\A---\n.*?\n---\n?", "", texto, flags=re.S).strip()
+
+def aviso_de(*archivos: Path) -> str:
+    """El aviso C12.3 de los prompts que se copian (su `datos_sensibles`), o "" si ninguno lo pide."""
+    ia = entorno.ia_externa()
+    if ia is None:
+        return ""
+    for a in archivos:
+        if a and a.is_file():
+            aviso = ia.aviso_sensible(a.read_text(encoding="utf-8"))
+            if aviso:
+                return aviso
+    return ""
 
 
 def prompt(tecnica_clave: str, perfil_clave: str, entrada: str) -> dict:
@@ -429,7 +437,8 @@ def prompt(tecnica_clave: str, perfil_clave: str, entrada: str) -> dict:
     from nawinchay_app.mapa import CIERRE             # 2026-11-19: lo estructurado al final, para leerlo y para el mapa
     partes.append(CIERRE)
     partes.append(f"\n\n<entrada>\n{entrada}\n</entrada>\n")
-    return {"prompt": "".join(partes), "fuente": fuente, "perfil": fuente_perfil}
+    aviso = aviso_de(*(repo / f for f in (fuente, fuente_perfil) if f)) if repo else ""
+    return {"prompt": "".join(partes), "fuente": fuente, "perfil": fuente_perfil, "aviso": aviso}
 
 
 # ------------------------------------------------------------------------------------------------- un cuaderno
@@ -507,8 +516,9 @@ def para_cuaderno(tecnica_clave: str, perfil_clave: str, entrada: str) -> dict:
         cuerpo = FALLA_CUADERNO + FALLA_PROMPT.format(titulo=t["titulo"])
     instrucciones, recorte_i = encajar(cuerpo, pf["titulo"], perfil_txt)
     pregunta, recorte_p = pregunta_para_cuaderno(t["titulo"], entrada)
+    aviso = aviso_de(*(repo / f for f in (fuente, fuente_perfil) if f)) if repo else ""
     return {"instrucciones": instrucciones, "pregunta": pregunta, "recortado": {"instrucciones": recorte_i, "pregunta": recorte_p},
-            "fuente": fuente, "perfil": fuente_perfil}
+            "fuente": fuente, "perfil": fuente_perfil, "aviso": aviso}
 
 
 # ------------------------------------------------------------------------------------------------------- sesiones
@@ -578,8 +588,7 @@ class Sesiones:
         if estructura:
             s["estructura"] = estructura          # lo que la IA devolvió en su bloque (mapa.separar); lo lee Biblioteca Studio
         if respuesta.strip():
-            s["origen_respuesta"] = {"autor": "llm", "herramienta": "Un chat de IA externo, con el prompt de la lectura guiada de Ñawinchay",
-                                     "verificacion": "pendiente"}
+            s["origen_respuesta"] = entorno.origen_llm("Un chat de IA externo, con el prompt de la lectura guiada de Ñawinchay")
         self.datos["sesiones"].append(s)
         del self.datos["sesiones"][:-MAX_SESIONES]
         self.datos["borrador"].pop(tecnica_clave, None)
