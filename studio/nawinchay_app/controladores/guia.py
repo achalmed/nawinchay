@@ -94,7 +94,7 @@ class Guia(QObject):
             return ""
         if self._sesiones.perfil is None:
             lb = self.lector._libro
-            if lb is not None and cursos.de_obra(lb.calibre_id) is not None:     # un módulo de un curso que se toma
+            if lb is not None and cursos.es_del_curso(lb.calibre_id, self.lector.ruta):   # un módulo o una evaluación de un curso
                 return "curso"
             return gu.sugerir_perfil(lb.titulo if lb else "", self.lector.formato, self.lector.hojas)
         return self._sesiones.perfil
@@ -281,7 +281,7 @@ class Guia(QObject):
                              sesiones_previas=self._sesiones.lista if self._sesiones else [], idioma=idioma,
                              consultadas=self._sesiones.consultadas if self._sesiones else [],
                              destino="cuaderno" if self._cuaderno else "chat",
-                             curso=cursos.contexto(self._obra()["calibre_id"]))
+                             curso=cursos.contexto(self._obra()["calibre_id"], self.lector.ruta))
         if self._cuaderno:                           # dos piezas: las instrucciones del chat y la pregunta (2026-11-22)
             r = gu.para_cuaderno(self._tecnica, self.perfil, entrada)
             r["prompt"] = r["pregunta"]

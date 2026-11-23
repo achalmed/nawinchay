@@ -496,8 +496,16 @@ class Datos:
             if r.get("estado") == "abandonado":
                 continue
             texto = r["titulo"] + (f" · {r['institucion']}" if r.get("institucion") and len(r["institucion"]) <= 12 else "")
-            salida.append({"clave": f"curso:{c['id']}", "texto": texto, "n": r["modulos"], "grupo": "Cursos que tomo",
-                           "detalle": f"{r.get('nombreModalidad', '')} · {r['terminados']} de {r['modulos']} módulos"})
+            n_ev = r.get("evaluaciones", 0) + r.get("sueltas", 0)
+            detalle = [r.get("nombreModalidad", "")]
+            if r["modulos"]:
+                detalle.append(f"{r['terminados']} de {r['modulos']} módulos")
+            if n_ev:
+                detalle.append(f"{n_ev} evaluaciones")
+            if r.get("bases"):
+                detalle.append(f"{r.get('basesPresentes', 0)} de {r['bases']} bases en el acervo")
+            salida.append({"clave": f"curso:{c['id']}", "texto": texto, "n": r["modulos"] or n_ev, "grupo": "Cursos que tomo",
+                           "detalle": " · ".join(x for x in detalle if x)})
         series: dict[str, int] = {}
         for l in self.cat.values():
             if l["serie"]:
@@ -528,6 +536,24 @@ class Datos:
                 f["modulo"] = m["id"]
                 f["detalle"] = f"{m['id']} · " + f["detalle"] if f.get("detalle") else m["id"]
                 filas.append(f)
+            filas += self._filas_de_evaluaciones(m.get("evaluaciones") or [], m["id"])
+        filas += self._filas_de_evaluaciones(curso.get("sueltas") or [], "")
+        return filas
+
+    def _filas_de_evaluaciones(self, evaluaciones: list[dict], modulo: str) -> list[dict]:
+        """El enunciado de cada evaluación (de la sección de evaluaciones de docencia), como un archivo: se abre para
+        estudiar con él (técnica 15); la solución queda en su expediente."""
+        filas = []
+        for e in evaluaciones:
+            if not e.get("enunciado"):
+                continue
+            f = self.fila(None, {"ruta": e["enunciado"], "titulo": e.get("titulo") or e["id"], "formato": "pdf"})
+            f["modulo"] = modulo or e.get("modulo") or ""
+            f["evaluacion"] = e["id"]
+            nombres = {"practica": "práctica", "cuestionario": "cuestionario", "examen": "examen", "tarea": "tarea"}
+            f["detalle"] = " · ".join(x for x in (f["modulo"], nombres.get(e.get("tipo"), e.get("tipo") or ""),
+                                                   "con solución" if e.get("solucion") else "sin solución") if x)
+            filas.append(f)
         return filas
 
     def markdown(self) -> list[dict]:

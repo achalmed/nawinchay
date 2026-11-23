@@ -73,3 +73,27 @@ def test_la_guia_abre_las_bases_del_modulo_en_datafw(aislado, libros, monkeypatc
     assert cg.Guia.basesDelModulo.fget(falso) == 1
     cg.Guia.abrirBasesEnDatafw(falso)
     assert lanzados and lanzados[0][-4:] == ["--curso", "caf_13", "--modulo", "m01"]
+
+
+def test_las_practicas_del_curso_salen_de_docencia_bajo_su_modulo(aislado, libros):
+    """Las evaluaciones viven en la sección de evaluaciones de docencia: su ficha guarda la serie del curso, y aquí salen
+    bajo su módulo como un archivo que se abre para estudiar con él; abierto, la Guía sabe de qué curso es."""
+    _registrar(aislado / "notas", libros["pdf"])
+    yml = aislado / "notas" / "40-cursos-y-formacion" / "caf_13" / "curso-tomado.yml"
+    yml.write_text(yml.read_text(encoding="utf-8") + "coleccion: {serie: CAF 13 - Econometria I}\n", encoding="utf-8")
+    exp = aislado / "docencia" / "contenido" / "cursos" / "econometria-i" / "04-evaluaciones" / "practicas" / "2022_pr_01"
+    exp.mkdir(parents=True)
+    (exp / "2022_pr_01_fuente_enunciado.pdf").write_bytes(libros["pdf"].read_bytes())
+    (exp / "2022_pr_01.md").write_text(
+        "---\nserie: CAF 13 - Econometria I\nserie_indice:\n- 1.1\nfuentes:\n- archivo: 2022_pr_01_fuente_enunciado.pdf\n"
+        "  rol: enunciado\n  titulo_calibre: Ejercicios sesion 01\n- archivo: 2022_pr_01_fuente_solucion.pdf\n  rol: solucion\n---\n",
+        encoding="utf-8")
+    lista = cursos.cargar()
+    filas = estantes.Datos(cursos=lista).filas("curso:caf_13")
+    assert [(f["modulo"], f.get("evaluacion", "")) for f in filas] == [("m00", ""), ("m01", ""), ("m01", "2022_pr_01")]
+    assert filas[2]["detalle"] == "m01 · práctica · con solución"
+    enunciado = str(exp / "2022_pr_01_fuente_enunciado.pdf")
+    assert cursos.es_del_curso(None, enunciado) and not cursos.es_del_curso(None, str(libros["pdf"]))
+    lineas = cursos.contexto(None, enunciado)
+    assert "Evaluación del curso: Ejercicios sesion 01 (practica), del módulo m01, Capital humano" in lineas
+    assert any(x.startswith("Clave del curso: la solución está aparte") for x in lineas)

@@ -6,6 +6,10 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Added
 
+- 2026-11-23 · En «Cursos que tomo», bajo cada módulo, el enunciado de su práctica o su examen (de la sección de
+  evaluaciones de docencia, que core encuentra por la serie del curso), con «con solución» si el expediente la trae;
+  un curso sin módulos en Calibre muestra sus evaluaciones. Abierta una de ellas, la Guía la reconoce (perfil 27) y
+  dice que la clave del curso está aparte. El estante cuenta las evaluaciones y cuántas bases están en el acervo.
 - 2026-11-23 · **Estudiar un curso que se toma, de cualquier modalidad** (plan «aprender y enseñar», fase 2): el
   estante «Cursos que tomo» (cada `curso-tomado.yml` de `notas/40-cursos-y-formacion/`, por `core`), con sus módulos en
   el orden del curso y su avance de la base de lectura (los de un curso presencial, los documentos de sus sesiones);
