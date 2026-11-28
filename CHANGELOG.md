@@ -16,6 +16,12 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   hubiera descartado en medio (el eje de años de un gráfico salía dentro del pasaje). Ahora va por tramos seguidos.
 - 2026-11-28 · **El enfoque de línea empieza arriba y avanza al leer**: se mueve con ↑ y ↓, con los dos botones o
   poniéndolo de un clic donde se quiera; al llegar al borde corre la hoja. Con ← y → se pasa de hoja.
+- 2026-11-28 · **El enfoque se quedaba arriba mientras la voz seguía leyendo abajo** (lo vio el autor en la hoja 15 de
+  su Mankiw): la voz movía **solo la vista** para dejar su frase dentro de la banda, y eso falla en cuanto no queda
+  desplazamiento —el final de un capítulo, o cualquiera más corto que la ventana—. Ahora, mientras la voz habla, es la
+  banda la que va a la frase que suena, con la vista centrada en ella, y crece si la frase es más alta que las líneas
+  elegidas, para no dejar bajo el velo parte de lo que se está diciendo. Lo comprueba `tests/pilotar_banda.py --voz`,
+  que pilota la ventana con un motor de voz falso.
 - 2026-11-28 · **Las flechas del enfoque no hacían nada hasta que se hacía clic en el texto**: `Keys.onPressed` solo
   salta en quien tiene el foco activo, y en el lector nadie lo pedía. Ahora la vista nace con el foco y, al encender el
   enfoque, el teclado se lo queda el texto. Lo comprueba una prueba que pilota la ventana con teclas de verdad

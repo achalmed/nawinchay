@@ -191,8 +191,8 @@ def main() -> int:
     parser.add_argument("--texto", action="store_true", help="un PDF leído como texto que fluye (§2.15), no como hoja")
     parser.add_argument("--voz", action="store_true", help="la voz leyendo (con un motor de muestra, que no suena): el pasaje resaltado y los controles")
     parser.add_argument("--enfoque", type=int, default=0, help="el enfoque de línea: 1, 3 o 5 líneas (0, apagado)")
-    parser.add_argument("--banda", type=int, default=0, help="con --enfoque: baja la banda N renglones (como pulsar ↓), para que se "
-                        "vean los dos velos")
+    parser.add_argument("--banda", type=int, default=0, help="con --enfoque y sin --voz: baja la banda N renglones (como pulsar ↓), "
+                        "para que se vean los dos velos")
     parser.add_argument("--fondo", default="", help="papel · tema · sepia (el fondo de un libro de flujo)")
     parser.add_argument("--zoom", default="", help="ancho · hoja · un factor (1.25): el zoom del PDF")
     parser.add_argument("--doble", action="store_true", help="dos hojas lado a lado (PDF)")
@@ -388,12 +388,13 @@ def main() -> int:
             piezas["fichador"].preparar("textual")
             piezas["fichador"].fijar("uso", "Definir la decisión de estudiar en el marco teórico")
             piezas["fichador"].simular()
-        if args.banda and args.enfoque and lector.abierto:
-            # La banda unos renglones más abajo: así la figura muestra los dos velos, el de arriba y el de abajo.
-            # Se hace **tarde**, no aquí mismo: hasta que la ventana no se dibuja, el lector mide 0×0 y no se distingue
-            # del que el QML instancia para el otro formato, así que se movería la banda del que no se ve. Y se apaga
-            # antes la animación de la banda, porque sin pantalla las animaciones no avanzan y saldría a medio camino.
-            def mover_banda():
+        if args.enfoque and lector.abierto:
+            # Todo lo de la banda se hace **tarde**, no aquí mismo: hasta que la ventana no se dibuja, el lector mide
+            # 0×0 y no se distingue del que el QML instancia para el otro formato, así que se movería la banda del que
+            # no se ve. Primero se apaga su animación, porque sin pantalla las animaciones no avanzan y la banda
+            # saldría a medio camino; después, con `--banda`, baja unos renglones (así la figura muestra los dos
+            # velos) y, con `--voz`, se trae la frase que suena, que cuando arrancó medía sobre una ventana sin poner.
+            def poner_banda():
                 flujos = [h for h in raiz.findChildren(QObject) if h.metaObject().className().startswith("LectorFlujo")]
                 flujo = max(flujos, key=lambda f: f.property("height") or 0, default=None)
                 if flujo is None or (flujo.property("height") or 0) < 10:
@@ -403,11 +404,13 @@ def main() -> int:
                 for b in flujo.findChildren(QObject):
                     if b.metaObject().className().startswith("QQuickBehavior"):
                         b.setProperty("enabled", False)
-                for _ in range(args.banda):
+                for _ in range(args.banda or 0):
                     QMetaObject.invokeMethod(flujo, "pasarBanda", Q_ARG("QVariant", 1))
+                if args.voz:
+                    QMetaObject.invokeMethod(flujo, "traerLaVoz")
             temporizadores.append(QTimer())                 # con una referencia viva: si no, se lo lleva el recolector
             temporizadores[-1].setSingleShot(True)
-            temporizadores[-1].timeout.connect(mover_banda)
+            temporizadores[-1].timeout.connect(poner_banda)
             temporizadores[-1].start(1200)
         if args.buscar and lector.abierto:
             lector.buscarEnLibro(args.buscar)

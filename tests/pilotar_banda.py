@@ -1,16 +1,20 @@
 #!/usr/bin/python3
-"""tests/pilotar_banda.py — pilota la ventana de verdad con teclas de verdad y comprueba el enfoque de línea
-(decisiones §2.14): la banda empieza arriba, ↑↓ la mueven, al llegar al borde corre la hoja, ←→ pasan de hoja y, sin
-enfoque, las flechas vuelven a ser las del texto. No es un módulo de pytest: lo lanza `test_inmersivo.py` en un proceso
-aparte con /usr/bin/python3 (el Qt con Kirigami), como las demás pruebas de ventana, sobre los LIBROS DE MUESTRA.
+"""tests/pilotar_banda.py — pilota la ventana de verdad y comprueba el enfoque de línea (decisiones §2.14) con teclas
+de verdad y con la voz andando. Dos escenarios:
 
-    /usr/bin/python3 tests/pilotar_banda.py <libro> [--texto]
+    /usr/bin/python3 tests/pilotar_banda.py <libro> [--texto]          las flechas: la banda empieza arriba, ↑↓ la
+        mueven, al llegar al borde corre la hoja, ←→ pasan de hoja y, sin enfoque, son las flechas del texto.
+    /usr/bin/python3 tests/pilotar_banda.py <libro> --voz              la voz: la banda va a la frase que suena, no la
+        tapa nunca y se queda en el centro de la vista mientras haya dónde desplazarse.
 
-Imprime una línea `clave=valor` por comprobación y `RESULTADO ok` o `RESULTADO fallo: …`.
+No es un módulo de pytest: lo lanza `test_inmersivo.py` en un proceso aparte con /usr/bin/python3 (el Qt con Kirigami),
+como las demás pruebas de ventana, sobre los LIBROS DE MUESTRA. Imprime una línea `clave=valor` por comprobación y
+`RESULTADO ok` o `RESULTADO fallo: …`.
 
-Dos trampas que cuestan una tarde: `Keys.onPressed` solo salta en quien tiene el **foco activo**, así que sin dárselo a
-nadie las flechas no llegan a ninguna parte; y una ventana sin pantalla no se dispone hasta que algo la dibuja, así que
-sin `grabWindow()` el Flickable mide 0×0 y toda comprobación pasa sin comprobar nada.
+Tres trampas que cuestan una tarde: `Keys.onPressed` solo salta en quien tiene el **foco activo**, así que sin dárselo a
+nadie las flechas no llegan a ninguna parte; una ventana sin pantalla no se dispone hasta que algo la dibuja, así que
+sin `grabWindow()` el Flickable mide 0×0 y toda comprobación pasa sin comprobar nada; y las animaciones tampoco avanzan
+solas, así que para leer dónde está pintada la banda hay que apagar antes su `Behavior`.
 """
 
 import sys
@@ -21,11 +25,11 @@ sys.path.insert(0, str(STUDIO))
 
 from nawinchay_app import aplicacion                                       # noqa: E402
 from gui_comun.nucleo import Aplicacion                                    # noqa: E402
-from gui_comun.qt import QMetaObject, QObject, QTimer                      # noqa: E402
+from gui_comun.qt import QMetaObject, QObject, QTimer, Signal              # noqa: E402
 from PySide6.QtCore import Q_ARG, QEvent, Qt                              # noqa: E402
 from PySide6.QtGui import QGuiApplication, QKeyEvent                      # noqa: E402
 
-ANCHO, ALTO = 1440, 900
+ANCHO, ALTO, ALTO_VOZ = 1440, 900, 420
 faltas: list[str] = []
 
 
@@ -34,19 +38,53 @@ def exigir(condicion: bool, queja: str) -> None:
         faltas.append(queja)
 
 
+class MotorFalso(QObject):
+    """La voz sin motor y sin ruido: apunta lo que «dice» y la prueba la hace avanzar emitiendo `terminado`, que es lo
+    que emite el motor de verdad cuando una frase acaba sola."""
+
+    terminado = Signal()
+
+    def __init__(self):
+        super().__init__()
+        self.dicho = []
+        self.motivo = ""
+
+    @property
+    def disponible(self):
+        return True
+
+    def voces(self):
+        return ["Spanish (Spain)"]
+
+    def fijar_voz(self, nombre):
+        pass
+
+    def fijar_velocidad(self, v):
+        pass
+
+    def decir(self, texto):
+        self.dicho.append(texto)
+
+    def callar(self):
+        pass
+
+
 def main() -> int:
     libro = sys.argv[1]
     texto_corrido = "--texto" in sys.argv[2:]
+    con_voz = "--voz" in sys.argv[2:]
 
+    motor = MotorFalso() if con_voz else None
     app = Aplicacion(aplicacion.APP_ID, aplicacion.NOMBRE, version=aplicacion.APP_VERSION, nombre_ajustes=aplicacion.APP_NAME)
-    piezas = aplicacion.construir(app)
-    lector, biblioteca = piezas["lector"], piezas["biblioteca"]
+    piezas = aplicacion.construir(app, motor_voz=motor)
+    lector, biblioteca, voz = piezas["lector"], piezas["biblioteca"], piezas["voz"]
     if not app.cargar(aplicacion.QML_DIR / "Main.qml"):
         print("RESULTADO fallo: el QML no cargó")
         return 1
     raiz = app.motor.rootObjects()[0]
     raiz.setProperty("width", ANCHO)
-    raiz.setProperty("height", ALTO)
+    # con la voz, una ventana **más baja que el capítulo**: así hay dónde desplazarse y se ve si la banda se centra
+    raiz.setProperty("height", ALTO_VOZ if con_voz else ALTO)
     raiz.setProperty("visible", True)
 
     def bombear(veces: int = 30) -> None:
@@ -64,6 +102,73 @@ def main() -> int:
                    QKeyEvent(QEvent.Type.KeyRelease, key, Qt.KeyboardModifier.NoModifier)):
             QGuiApplication.sendEvent(raiz, ev)
         bombear()
+
+    def sitio_del_tramo(flujo, edit, columna):
+        """Dónde se ve la frase que suena, en coordenadas de la vista. Se mide **aquí**, con el cursor del TextEdit, y
+        no se le pregunta al QML: preguntárselo sería repetir su propia cuenta y no comprobaría nada."""
+        ini, fin = voz.tramoInicio, voz.tramoFin
+        if ini < 0 or fin <= ini:
+            return None
+        edit.setProperty("cursorPosition", ini)
+        primera = edit.property("cursorRectangle")
+        edit.setProperty("cursorPosition", fin - 1)
+        ultima = edit.property("cursorRectangle")
+        desvio = (columna.property("y") or 0) + (edit.property("y") or 0) - flujo.property("contentY")
+        return primera.y() + desvio, ultima.y() + ultima.height() + desvio
+
+    def banda_pintada(flujo, velos):
+        """La banda tal como se ve: lo que dejan libre los dos velos. El de arriba está siempre en `contentY`; el de
+        abajo, más allá, porque la banda nunca mide cero."""
+        cy = flujo.property("contentY")
+        encima = min(velos, key=lambda r: r.property("y") or 0)
+        debajo = max(velos, key=lambda r: r.property("y") or 0)
+        return (encima.property("height") or 0), (debajo.property("y") or 0) - cy
+
+    def revisar_la_voz(flujo, edit, alto) -> None:
+        """La banda va a la frase que suena: no la tapa nunca, se queda en el centro mientras haya dónde desplazarse y
+        baja con la voz cuando ya no lo hay (que es donde el autor la vio quedarse arriba, en su macroeconomía)."""
+        velos = [r for r in flujo.findChildren(QObject)
+                 if r.metaObject().className().startswith("QQuickRectangle") and (r.property("z") or 0) == 5]
+        exigir(len(velos) == 2, f"no hallé los dos velos del enfoque (hallé {len(velos)})")
+        if len(velos) != 2:
+            return
+        for b in flujo.findChildren(QObject):      # sin pantalla las animaciones no avanzan: la banda saldría a medias
+            if b.metaObject().className().startswith("QQuickBehavior"):
+                b.setProperty("enabled", False)
+        columna = edit.parent()
+        while lector.unidad > 1:            # desde el principio del libro: así hay capítulos que encadenar
+            lector.paso(-1)
+        bombear(40)
+        voz.leerDesde(0)
+        bombear(40)
+        exigir(voz.activa, "la voz no arrancó")
+        frases = centradas = al_final = 0
+        for i in range(10):
+            sitio = sitio_del_tramo(flujo, edit, columna)
+            if sitio is None:
+                break
+            frases += 1
+            arr, aba = sitio
+            b1, b2 = banda_pintada(flujo, velos)
+            centro = (alto - (b2 - b1)) / 2
+            cy = flujo.property("contentY")
+            # el tope se recalcula en cada vuelta: cada capítulo tiene su largo, y la voz los encadena
+            tope = max(0.0, (flujo.property("contentHeight") or 0) - alto)
+            print(f"frase_{i}=[{arr:.0f},{aba:.0f}] banda=[{b1:.0f},{b2:.0f}] contentY={cy:.0f}/{tope:.0f} centro={centro:.0f}")
+            exigir(arr >= b1 - 1 and aba <= b2 + 1,
+                   f"la frase {i} suena debajo del velo: [{arr:.0f},{aba:.0f}] fuera de la banda [{b1:.0f},{b2:.0f}]")
+            if 1 < cy < tope - 1:                  # con sitio para desplazarse, la banda se queda en el centro
+                centradas += 1
+                exigir(abs(b1 - centro) < 2, f"la frase {i} no dejó la banda en el centro ({b1:.0f} ≠ {centro:.0f})")
+            elif tope > 0 and cy >= tope - 1 and b1 > centro + 1:
+                al_final += 1                      # al final del capítulo ya no hay desplazamiento: baja la banda
+            motor.terminado.emit()
+            bombear(40)
+        print(f"frases={frases} centradas={centradas} al_final={al_final}")
+        exigir(frases >= 6, f"la voz no avanzó lo bastante ({frases} frases)")
+        exigir(centradas >= 1, "ninguna frase cayó con sitio para centrar: la prueba no comprobó el centro")
+        exigir(al_final >= 1, "al acabarse el desplazamiento la banda no bajó a la frase: se queda arriba y la voz "
+                              "sigue leyendo debajo del velo")
 
     def correr() -> None:
         try:
@@ -83,6 +188,9 @@ def main() -> int:
             alto, contenido = flujo.property("height"), flujo.property("contentHeight")
             print(f"vista={alto:.0f}x{flujo.property('width'):.0f} contenido={contenido:.0f}")
             exigir(alto > 100, f"la ventana no se dispuso (la vista mide {alto})")
+            if con_voz:
+                revisar_la_voz(flujo, edit, alto)
+                return
 
             # el teclado sin pedir un clic, y la banda arriba
             print(f"foco_del_texto={edit.property('activeFocus')}")

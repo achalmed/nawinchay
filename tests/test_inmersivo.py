@@ -351,7 +351,7 @@ def test_una_seleccion_no_se_traga_lo_descartado_en_medio(app, libros):
             assert s["texto"] == t.texto, (hoja, s["texto"], t.texto)
 
 
-# --------------------------------------------- la banda del enfoque con teclas de verdad, en la ventana de verdad
+# ------------------------------------- la banda del enfoque, en la ventana de verdad: con teclas y con la voz
 
 @pytest.mark.skipif(not os.path.exists(PYTHON_SISTEMA), reason="sin el Python del sistema")
 @pytest.mark.parametrize("libro,texto", [("epub", False), ("pdf", True)])
@@ -362,7 +362,23 @@ def test_las_flechas_mueven_la_banda_sin_un_solo_clic(libros, libro, texto):
 
     El fallo que esto fija: `Keys.onPressed` solo salta en quien tiene el foco activo y nadie lo pedía, así que las
     flechas no hacían nada hasta que se hacía clic en el texto."""
-    orden = [PYTHON_SISTEMA, str(Path(__file__).parent / "pilotar_banda.py"), str(libros[libro])] + (["--texto"] if texto else [])
+    _pilotar(libros[libro], ["--texto"] if texto else [])
+
+
+@pytest.mark.skipif(not os.path.exists(PYTHON_SISTEMA), reason="sin el Python del sistema")
+def test_la_banda_del_enfoque_va_a_la_frase_que_suena(libros):
+    """Con la voz andando (un motor falso, sin ruido), la banda deja de ser de quien lee y va a la frase: no la tapa
+    nunca y se queda en el centro de la vista mientras haya dónde desplazarse.
+
+    El fallo que esto fija: `traerLaVoz` movía **solo la vista** y dejaba la banda quieta, de modo que en cuanto no
+    quedaba desplazamiento —el final de un capítulo, o cualquier capítulo más corto que la ventana— la banda se
+    quedaba arriba y la voz seguía leyendo debajo del velo (el autor lo vio en la hoja 15 de su macroeconomía)."""
+    _pilotar(libros["epub"], ["--voz"])
+
+
+def _pilotar(libro, extra):
+    """La ventana de verdad en otro proceso, con /usr/bin/python3, el Qt que trae Kirigami."""
+    orden = [PYTHON_SISTEMA, str(Path(__file__).parent / "pilotar_banda.py"), str(libro)] + extra
     r = subprocess.run(orden, env=dict(os.environ, QT_QPA_PLATFORM="offscreen", QT_QPA_PLATFORMTHEME="",
                                        GUI_COMUN_SIN_NOTIFICACIONES="1"), capture_output=True, text=True, timeout=300)
     resultado = next((l for l in r.stdout.splitlines() if l.startswith("RESULTADO")), "RESULTADO sin respuesta")

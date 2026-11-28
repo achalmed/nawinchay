@@ -75,10 +75,13 @@ tests/run.sh                                                    # motores, diari
   de línea no llegaban a ninguna parte hasta que se hacía clic en el texto. La vista nace con `focus: true` y al
   **encender** el enfoque el texto se lleva el teclado; se mira el valor de `enfoqueLineas`, no `ajustesCambiados`, que
   salta también al cambiar la letra (si no, «Aa» perdería el foco mientras se usa). Lo fija
-  `tests/pilotar_banda.py`, que pilota la ventana con teclas de verdad.
+  `tests/pilotar_banda.py`, que pilota la ventana con teclas de verdad (y, con `--voz`, con la voz andando).
 - **Una ventana sin pantalla no se dispone hasta que algo la dibuja**: con solo `processEvents()` el Flickable mide
   0×0 y cualquier comprobación de geometría pasa sin comprobar nada. `grabWindow()` fuerza el dibujado síncrono; y para
-  que el QML navegue al lector hay que emitir `biblioteca.abrirRuta`, no llamar a `lector.abrir`.
+  que el QML navegue al lector hay que emitir `biblioteca.abrirRuta`, no llamar a `lector.abrir`. Las animaciones
+  tampoco avanzan solas, así que antes de mirar (o de capturar) dónde quedó pintada la banda hay que apagar su
+  `Behavior`; y la disposición del texto llega **después** del `textChanged`, por eso la frase de la voz se vuelve a
+  traer en `onContentHeightChanged`, que es lo que cambia cuando ya está dispuesto.
 - El plugin del motor no viene con `libqt6texttospeech6`: hacen falta `qt6-speech-speechd-plugin` **y**
   `python3-pyside6.qttexttospeech`, o `availableEngines()` sale vacío (la ventana lo dice y sigue andando).
 - Las capturas mueren con SIGSEGV si `QT_QPA_PLATFORMTHEME` trae cualquier valor (pasa también con `--libro ninguno`):

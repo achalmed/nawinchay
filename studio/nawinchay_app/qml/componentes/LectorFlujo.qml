@@ -5,9 +5,9 @@
 // sobre un resaltado abre su menú (MenuGlosa).
 //
 // Lo del Lector inmersivo (decisiones §2.14): la frase que se lee en voz alta la tiñe `pintarVoz` sobre ese mismo
-// QTextDocument y la vista la trae a la banda de lectura; mientras la voz arrastra la vista, el vigía del reloj no mira
-// (`desplazandoVoz`), porque ese desplazamiento no lo hizo quien lee. El enfoque de línea son dos velos sobre la vista
-// (su color lo da Python) con una banda que sigue a la voz si habla y al ratón si calla.
+// QTextDocument; mientras la voz arrastra la vista, el vigía del reloj no mira (`desplazandoVoz`), porque ese
+// desplazamiento no lo hizo quien lee. El enfoque de línea son dos velos sobre la vista (su color lo da Python) con una
+// banda que, si la voz habla, va a la frase que suena y la vista la deja en el centro; si calla, la mueven las flechas.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
@@ -41,24 +41,35 @@ Flickable {
         lector.pintarVoz(texto.textDocument, raiz.voz.tramoInicio, raiz.voz.tramoFin)
         raiz.traerLaVoz()
     }
-    function yDelTramo(posicion) {
-        if (posicion < 0) return -1
-        const r = texto.positionToRectangle(posicion)
-        return columna.y + texto.y + r.y                      // en coordenadas del contenido
+    // Dónde cae el pasaje que suena, en coordenadas del contenido (arriba y abajo), o nada si la voz calla. Se mide de
+    // la primera a la última posición del tramo, no solo de la primera: una frase ocupa varios renglones.
+    function tramoEnContenido() {
+        const i = raiz.voz.tramoInicio, f = raiz.voz.tramoFin
+        if (i < 0 || f <= i) return null
+        const desvio = columna.y + texto.y
+        const primera = texto.positionToRectangle(i), ultima = texto.positionToRectangle(f - 1)
+        return { "arriba": desvio + primera.y, "abajo": desvio + ultima.y + ultima.height }
     }
     function traerLaVoz() {
-        const y = raiz.yDelTramo(raiz.voz.tramoInicio)
-        if (y < 0) return
-        const alto = texto.positionToRectangle(raiz.voz.tramoInicio).height
-        if (raiz.lector.enfoqueLineas > 0) {           // con el enfoque puesto, la frase va dentro de la banda
+        const tramo = raiz.tramoEnContenido()
+        if (tramo === null) { raiz.altoVoz = 0; return }
+        if (raiz.lector.enfoqueLineas > 0) {
+            // Con el enfoque puesto, **la banda va a la frase** y la vista la deja en el centro. Mover solo la vista no
+            // bastaba: al principio y al final de un capítulo (y en todo capítulo más corto que la ventana) ya no hay
+            // adónde desplazarse, y la banda se quedaba arriba mientras la voz seguía bajando, debajo del velo.
+            raiz.altoVoz = tramo.abajo - tramo.arriba         // la banda nunca tapa lo que se está diciendo
+            const centro = Math.max(0, (raiz.height - banda.alto) / 2)
+            const tope = Math.max(0, raiz.contentHeight - raiz.height)
             raiz.desplazandoVoz = true
-            raiz.contentY = Math.max(0, Math.min(raiz.contentHeight - raiz.height, y - raiz.bandaArriba))
+            raiz.contentY = Math.max(0, Math.min(tope, tramo.arriba - centro))
+            raiz.bandaManual = Math.max(0, Math.min(raiz.height - banda.alto, tramo.arriba - raiz.contentY))
             Qt.callLater(() => { raiz.desplazandoVoz = false })
             return
         }
-        if (y >= raiz.contentY + raiz.height * 0.15 && y + alto <= raiz.contentY + raiz.height * 0.85) return
+        raiz.altoVoz = 0
+        if (tramo.arriba >= raiz.contentY + raiz.height * 0.15 && tramo.abajo <= raiz.contentY + raiz.height * 0.85) return
         raiz.desplazandoVoz = true
-        raiz.contentY = Math.max(0, Math.min(raiz.contentHeight - raiz.height, y - raiz.height / 3))
+        raiz.contentY = Math.max(0, Math.min(raiz.contentHeight - raiz.height, tramo.arriba - raiz.height / 3))
         Qt.callLater(() => { raiz.desplazandoVoz = false })
     }
 
@@ -101,11 +112,14 @@ Flickable {
     QtObject {
         id: banda
         readonly property int lineas: raiz.lector.enfoqueLineas
-        readonly property real alto: medidas.height * Math.max(1, lineas) * raiz.lector.interlineado
+        // Las líneas que pidió quien lee, o la frase que suena si es más alta: una banda de tres líneas sobre una frase
+        // de cuatro dejaría bajo el velo parte de lo que se está diciendo.
+        readonly property real alto: Math.min(raiz.height,
+            Math.max(medidas.height * Math.max(1, lineas) * raiz.lector.interlineado, raiz.altoVoz))
         // La banda **empieza arriba** y baja a medida que se lee; no persigue al ratón (esa posición no descuenta el
         // desplazamiento y en un libro largo la clavaba al fondo). Se mueve con las flechas ↑↓, con los dos botones o
-        // poniéndola de un clic donde se quiera; al llegar al borde es la hoja la que corre. Si la voz habla, es la
-        // vista la que se mueve para dejar la frase dentro (`traerLaVoz`).
+        // poniéndola de un clic donde se quiera; al llegar al borde es la hoja la que corre. Si la voz habla, la lleva
+        // ella a la frase que suena (`traerLaVoz`).
         readonly property real arriba: Math.max(0, Math.min(raiz.height - alto, raiz.bandaManual))
     }
     // se anima el desplazamiento de la banda, no la posición del velo: así la banda se desliza y el velo no se queda
@@ -114,6 +128,8 @@ Flickable {
     Behavior on bandaArriba { NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic } }
     // dónde está la banda dentro de la vista; empieza arriba del todo y baja al leer
     property real bandaManual: 0
+    // el alto de la frase que suena, 0 si la voz calla: lo mide `traerLaVoz` y lo usa la banda para no taparla
+    property real altoVoz: 0
     // Una banda más abajo (o más arriba). Mientras quepa en la vista baja la banda; cuando toca el borde, es la hoja
     // la que corre y la banda se queda pegada a ese borde: así se lee de corrido sin perder de vista dónde se va.
     function pasarBanda(delta) {
@@ -216,6 +232,10 @@ Flickable {
             selectedTextColor: Kirigami.Theme.highlightedTextColor
             font.pointSize: lector.tamanoLetra
             onTextChanged: Qt.callLater(raiz.pintar)
+            // El capítulo siguiente que encadena la voz (y la letra que se cambia mientras habla) rehacen la
+            // disposición: hasta que no está hecha, `positionToRectangle` responde por la anterior y la banda caería
+            // donde estaba la frase antes. `contentHeight` cambia **cuando ya está dispuesto**, así que se trae ahí.
+            onContentHeightChanged: if (raiz.voz.activa) Qt.callLater(raiz.traerLaVoz)
             onSelectedTextChanged: elegido.restart()
             Keys.onPressed: (ev) => { ev.accepted = raiz.flecha(ev) }
             Accessible.name: lector.enTexto ? "Texto de la " + lector.lugar : "Texto del capítulo " + lector.tituloCapitulo
