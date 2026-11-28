@@ -311,3 +311,34 @@ def test_la_voz_encadena_las_hojas_del_pdf(app, libros):
         motor.acabar()
     assert lector.unidad > 3 and v.hablando
     lector.cerrar()
+
+
+def test_el_encabezado_que_lleva_su_propia_pagina_no_se_lee(app, libros, monkeypatch):
+    """El caso que encontró el autor en una macroeconomía de 864 hojas: el encabezado alterna entre pares e impares
+    («14 / Macroeconomía», «Prólogo / 15») y cambia con cada capítulo, así que contar repeticiones no lo pillaba —y
+    menos mirando solo las primeras hojas, que en un libro largo son portada, créditos e índice—. La señal buena es
+    que **un encabezado lleva el número impreso de su propia página** y un separador."""
+    from nawinchay_app import motor_pdf
+
+    pdf = motor_pdf.Pdf(libros["pdf"])
+    monkeypatch.setattr(pdf, "_corrernos", lambda: set())      # sin la red de los repetidos: solo la señal fuerte
+    monkeypatch.setattr(pdf, "etiqueta", lambda h: {3: "45"}.get(h, ""))
+    assert pdf._es_corriente(3, "45 / Macroeconomía")
+    assert pdf._es_corriente(3, "Prólogo / 45")
+    assert pdf._es_corriente(3, "AMERICAN EDUCATOR | FALL 2013 45")
+    assert not pdf._es_corriente(3, "La inversión en capital humano")
+    assert not pdf._es_corriente(3, "Se llama inversión en capital humano a todo gasto que eleva la capacidad")
+    assert not pdf._es_corriente(3, "45 por ciento de la renta")     # sin separador, no es encabezado
+
+
+def test_una_seleccion_no_se_traga_lo_descartado_en_medio(app, libros):
+    """Entre dos caracteres vecinos del texto corrido puede haber mucho descartado en el crudo. La selección va por
+    tramos seguidos, así que el texto guardado es el que se leyó (salió con el eje de un gráfico de Mankiw)."""
+    from nawinchay_app import motor_pdf, voz
+
+    pdf = motor_pdf.Pdf(libros["pdf"])
+    for hoja in range(1, pdf.hojas + 1):
+        texto, _m = pdf.fluida(hoja)
+        for t in voz.trocear(texto):
+            s = pdf.seleccion_fluida(hoja, t.inicio, t.fin)
+            assert s["texto"] == t.texto, (hoja, s["texto"], t.texto)

@@ -6,6 +6,17 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Fixed
 
+- 2026-11-28 · **El encabezado del libro se colaba pegado al texto** (lo vio el autor en una macroeconomía de 864
+  hojas: «14 / Macroeconomía los efectos de la deuda pública»). Se detectaban solo los encabezados que se repiten
+  **tal cual**, mirando las 30 primeras hojas; en un libro largo esas son portada, créditos e índice, y además el
+  encabezado alterna entre pares e impares y cambia con cada capítulo. Ahora la señal principal es que **un encabezado
+  lleva el número impreso de su propia página** y un separador, y la red de los repetidos muestrea hojas repartidas por
+  todo el libro. Comprobado en tres PDF: 1 631 frases, ninguna mal anclada.
+- 2026-11-28 · Una selección sobre el texto corrido iba del primer carácter al último, así que se tragaba lo que se
+  hubiera descartado en medio (el eje de años de un gráfico salía dentro del pasaje). Ahora va por tramos seguidos.
+- 2026-11-28 · **El enfoque de línea empieza arriba y avanza al leer**: se mueve con ↑ y ↓, con los dos botones o
+  poniéndolo de un clic donde se quiera; al llegar al borde corre la hoja. Con ← y → se pasa de hoja.
+
 - 2026-11-28 · **El enfoque de línea se quedaba al fondo de la vista** (lo encontró el autor leyendo una macroeconomía
   de 864 hojas en modo texto): la banda seguía al ratón, y esa posición no descuenta el desplazamiento, así que al bajar
   por un libro largo el valor crecía y el recorte la clavaba abajo. La banda ya no sigue al ratón: se queda quieta y el

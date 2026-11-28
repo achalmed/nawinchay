@@ -85,7 +85,7 @@ Flickable {
         function onRevisionChanged() { Qt.callLater(raiz.pintar) }
         function onAjustesCambiados() { Qt.callLater(raiz.pintar) }          // el interlineado se aplica sobre el documento
         function onMarcarFlujo(i, f) { Qt.callLater(() => texto.select(i, f)) }
-        function onUnidadCambiada() { Qt.callLater(raiz.pintar) }
+        function onUnidadCambiada() { raiz.bandaManual = 0; Qt.callLater(raiz.pintar) }
         function onIrA(n, f) {
             if (lector.formato === "pdf") return
             Qt.callLater(() => { raiz.contentY = Math.max(0, f * texto.height - raiz.height / 3) })
@@ -102,18 +102,34 @@ Flickable {
         id: banda
         readonly property int lineas: raiz.lector.enfoqueLineas
         readonly property real alto: medidas.height * Math.max(1, lineas) * raiz.lector.interlineado
-        // La banda se queda quieta y el texto pasa por ella (como el Lector inmersivo): no sigue al ratón, que además
-        // da una posición sin descontar el desplazamiento y en un libro largo la clavaba al fondo. Si la voz habla, es
-        // la vista la que se mueve para dejar la frase dentro de la banda (`traerLaVoz`), no la banda la que persigue.
-        readonly property real arriba: Math.max(0, Math.min(raiz.height - alto, raiz.height * 0.38))
+        // La banda **empieza arriba** y baja a medida que se lee; no persigue al ratón (esa posición no descuenta el
+        // desplazamiento y en un libro largo la clavaba al fondo). Se mueve con las flechas ↑↓, con los dos botones o
+        // poniéndola de un clic donde se quiera; al llegar al borde es la hoja la que corre. Si la voz habla, es la
+        // vista la que se mueve para dejar la frase dentro (`traerLaVoz`).
+        readonly property real arriba: Math.max(0, Math.min(raiz.height - alto, raiz.bandaManual))
     }
     // se anima el desplazamiento de la banda, no la posición del velo: así la banda se desliza y el velo no se queda
     // atrás cuando se desplaza la hoja (el velo va pegado a `contentY`)
     property real bandaArriba: banda.arriba
     Behavior on bandaArriba { NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic } }
-    // las dos flechas del enfoque: el texto pasa por la banda de una en una (la banda no se mueve)
+    // dónde está la banda dentro de la vista; empieza arriba del todo y baja al leer
+    property real bandaManual: 0
+    // Una banda más abajo (o más arriba). Mientras quepa en la vista baja la banda; cuando toca el borde, es la hoja
+    // la que corre y la banda se queda pegada a ese borde: así se lee de corrido sin perder de vista dónde se va.
     function pasarBanda(delta) {
-        raiz.contentY = Math.max(0, Math.min(raiz.contentHeight - raiz.height, raiz.contentY + delta * banda.alto))
+        const paso = banda.alto
+        const siguiente = raiz.bandaManual + delta * paso
+        if (siguiente >= 0 && siguiente + paso <= raiz.height) {
+            raiz.bandaManual = siguiente
+            return
+        }
+        const tope = Math.max(0, raiz.contentHeight - raiz.height)
+        raiz.contentY = Math.max(0, Math.min(tope, raiz.contentY + delta * paso))
+        raiz.bandaManual = delta > 0 ? Math.max(0, raiz.height - paso) : 0
+    }
+    // poner la banda de un clic donde se quiera leer (en coordenadas de la vista)
+    function ponerBandaEn(yContenido) {
+        raiz.bandaManual = Math.max(0, Math.min(raiz.height - banda.alto, yContenido - raiz.contentY - banda.alto / 2))
     }
     Repeater {
         model: raiz.lector.enfoqueLineas > 0 ? [{ "signo": -1, "icono": "go-up" }, { "signo": 1, "icono": "go-down" }] : []
@@ -184,6 +200,13 @@ Flickable {
             font.pointSize: lector.tamanoLetra
             onTextChanged: Qt.callLater(raiz.pintar)
             onSelectedTextChanged: elegido.restart()
+            Keys.onPressed: (ev) => {
+                if (lector.enfoqueLineas <= 0) return          // sin enfoque, las flechas son las del texto de siempre
+                if (ev.key === Qt.Key_Down)       { raiz.pasarBanda(1);  ev.accepted = true }
+                else if (ev.key === Qt.Key_Up)    { raiz.pasarBanda(-1); ev.accepted = true }
+                else if (ev.key === Qt.Key_Right) { lector.paso(1);      ev.accepted = true }
+                else if (ev.key === Qt.Key_Left)  { lector.paso(-1);     ev.accepted = true }
+            }
             Accessible.name: lector.enTexto ? "Texto de la " + lector.lugar : "Texto del capítulo " + lector.tituloCapitulo
             Timer {
                 id: elegido
@@ -203,7 +226,9 @@ Flickable {
                 onSingleTapped: (punto) => {
                     if (texto.selectedText.length > 0) return
                     const clave = lector.glosaEn(texto.positionAt(punto.position.x, punto.position.y))
-                    if (clave !== "") menuGlosa.abrirPara(clave)
+                    if (clave !== "") { menuGlosa.abrirPara(clave); return }
+                    // sin resaltado debajo: con el enfoque puesto, el clic lleva la banda a ese renglón
+                    if (lector.enfoqueLineas > 0) raiz.ponerBandaEn(columna.y + texto.y + punto.position.y)
                 }
             }
         }

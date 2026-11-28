@@ -26,6 +26,9 @@ def _es_folio(renglon: str) -> bool:
     return bool(r) and len(r) <= 12 and bool(re.fullmatch(r"[ivxlcdmIVXLCDM\d\s.\-–—]+", r)) and any(c.isalnum() for c in r)
 
 
+SEPARA_CORRIENTE = re.compile(r"[/|·—–]")       # «14 / Macroeconomía», «Prólogo / 15», «AMERICAN EDUCATOR | FALL 2013 13»
+
+
 def _sin_cifras(renglon: str) -> str:
     """El renglón sin cifras ni espacios: así «AMERICAN EDUCATOR | FALL 2013 13» y el de la hoja siguiente se ven
     iguales, que es como se reconoce un encabezado o un pie que corre por todo el documento."""
@@ -144,7 +147,6 @@ class Pdf:
         if hoja in self._fluidas:
             return self._fluidas[hoja]
         crudo = self.texto(hoja)
-        correr = self._corrernos()
         salida: list[str] = []
         mapa: list[int] = []
         n = len(crudo)
@@ -153,11 +155,11 @@ class Pdf:
         omitir: list[tuple[int, int]] = []
         corte = crudo.find("\n")
         primero = crudo[:corte if corte >= 0 else n]
-        if primero.strip() and (_sin_cifras(primero) in correr or _es_folio(primero)):
+        if self._es_corriente(hoja, primero):
             omitir.append((0, len(primero)))
         ultimo_i = crudo.rstrip().rfind("\n") + 1
         ultimo = crudo[ultimo_i:].strip()
-        if ultimo_i > 0 and ultimo and (_sin_cifras(ultimo) in correr or _es_folio(ultimo)):
+        if ultimo_i > 0 and self._es_corriente(hoja, ultimo):
             omitir.append((ultimo_i, n))
         i = omitir[0][1] if omitir and omitir[0][0] == 0 else 0
         sangria = True
@@ -175,7 +177,7 @@ class Pdf:
                     j += 1
                 corte = crudo.find("\n", j)
                 renglon = crudo[j:corte if corte > 0 else n].strip()
-                if renglon and _sin_cifras(renglon) in correr:    # un encabezado o un pie: ni se lee ni se dice
+                if renglon and self._es_corriente(hoja, renglon):   # un encabezado o un pie: ni se lee ni se dice
                     i = j + len(crudo[j:corte if corte > 0 else n])
                     sangria = True
                     continue
@@ -207,9 +209,26 @@ class Pdf:
         return (mapa[inicio], mapa[min(fin, len(mapa)) - 1] + 1)
 
     def seleccion_fluida(self, hoja: int, inicio: int, fin: int) -> dict:
-        """Una selección hecha sobre el texto corrido, con sus rectángulos en la hoja: lo que ancla una glosa."""
-        a, b = self.rango_crudo(hoja, inicio, fin)
-        return self._tramo(hoja, a, b) if a >= 0 else {"texto": "", "rects": [], "inicio": -1, "fin": -1}
+        """Una selección hecha sobre el texto corrido, con sus rectángulos en la hoja: lo que ancla una glosa.
+
+        Va **por tramos seguidos**, no del primer carácter al último. Entre dos caracteres vecinos del texto corrido
+        puede haber mucho descartado en el crudo (un encabezado en medio, las etiquetas del eje de un gráfico), y un
+        solo tramo de punta a punta se tragaría todo eso: se vio en un gráfico de Mankiw, donde el pasaje salía con
+        veinte años pegados. El texto que se guarda es el que se leyó, y los rectángulos, los de cada tramo."""
+        texto_fluido, mapa = self.fluida(hoja)
+        if not mapa or inicio < 0 or fin <= inicio:
+            return {"texto": "", "rects": [], "inicio": -1, "fin": -1}
+        fin = min(fin, len(mapa))
+        rects: list[list[float]] = []
+        a = mapa[inicio]
+        previo = a
+        for i in range(inicio + 1, fin):
+            if mapa[i] != previo + 1:                   # se rompió la continuidad: se cierra el tramo y empieza otro
+                rects += self.seleccion_por_indice(hoja, a, previo + 1 - a)["rects"]
+                a = mapa[i]
+            previo = mapa[i]
+        rects += self.seleccion_por_indice(hoja, a, previo + 1 - a)["rects"]
+        return {"texto": texto_fluido[inicio:fin], "rects": rects, "inicio": mapa[inicio], "fin": previo + 1}
 
     def tramo_fluido(self, hoja: int, inicio_crudo: int, fin_crudo: int) -> tuple[int, int]:
         """El camino de vuelta: un tramo del texto crudo, en posiciones del texto fluido (para pintar una glosa que se
@@ -218,19 +237,41 @@ class Pdf:
         dentro = [i for i, crudo in enumerate(mapa) if inicio_crudo <= crudo < fin_crudo]
         return (dentro[0], dentro[-1] + 1) if dentro else (-1, -1)
 
+    def _es_corriente(self, hoja: int, renglon: str) -> bool:
+        """¿Este renglón es encabezado, pie o folio, y por tanto no se lee ni se dice?
+
+        Tres señales, de la más fiable a la menos. La primera es la que salva los libros largos: **un encabezado lleva
+        el número impreso de su propia página** y un separador («14 / Macroeconomía», «Prólogo / 15»). Con eso basta y
+        no hace falta que se repita, que es lo que fallaba antes: en un libro de 864 hojas el encabezado alterna entre
+        pares e impares y cambia con cada capítulo, así que contar repeticiones no lo pillaba."""
+        r = renglon.strip()
+        if not r or len(r) > 70:
+            return False
+        if _es_folio(r):
+            return True
+        etiqueta = self.etiqueta(hoja)
+        if etiqueta and SEPARA_CORRIENTE.search(r) and re.search(rf"(?<!\d){re.escape(etiqueta)}(?!\d)", r):
+            return True
+        return _sin_cifras(r) in self._corrernos()
+
     def _corrernos(self) -> set[str]:
-        """Los encabezados y pies que se repiten: el primer y el último renglón de cada hoja que salen en al menos un
-        tercio de las hojas (comparados sin cifras, que cambian con el número de página). Se miran hasta 30 hojas."""
+        """Los encabezados y pies que se repiten tal cual (sin sus cifras): la red por si el libro no numera su
+        encabezado. Se muestrean hojas **repartidas por todo el libro**, no las primeras: en uno largo las primeras son
+        portada, créditos e índice, y no se parecen en nada al cuerpo."""
         if self._correr is None:
             from collections import Counter
 
             cuenta: Counter[str] = Counter()
-            hojas = min(self.hojas, 30)
-            for h in range(1, hojas + 1):
+            paso = max(1, self.hojas // 60)
+            miradas = 0
+            for h in range(1, self.hojas + 1, paso):
                 renglones = [r.strip() for r in self.texto(h).replace("\r", "").split("\n") if r.strip()]
+                if not renglones:
+                    continue                                  # una hoja en blanco no cuenta para el umbral
+                miradas += 1
                 for r in renglones[:1] + renglones[-1:]:
                     cuenta[_sin_cifras(r)] += 1
-            minimo = max(2, hojas // 3)
+            minimo = max(2, miradas // 5)
             self._correr = {k for k, v in cuenta.items() if v >= minimo and len(k) >= 4}
         return self._correr
 

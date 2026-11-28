@@ -383,8 +383,8 @@ sincronizado, y gramática (sílabas y partes del discurso en colores). Auditado
 el diccionario, la Guía «leer en otra lengua», y el lector de flujo **es** el aislamiento del contenido. Faltaban tres
 piezas, y son las que entran: la voz, el enfoque de línea y los dos ajustes que faltaban del «Aa».
 
-**Se resalta la frase, no la palabra, porque el motor no da la palabra.** Es la decisión que manda sobre todo lo demás y
-se tomó midiendo, no leyendo documentación. En esta máquina el único motor es `speechd` sobre espeak-ng, y:
+**Se resalta la frase, no la palabra, porque el motor no da la palabra.** Manda sobre todo lo demás y se tomó
+midiendo. El único motor de esta máquina es `speechd` sobre espeak-ng:
 
 | medido | resultado |
 |---|---|
@@ -394,24 +394,22 @@ se tomó midiendo, no leyendo documentación. En esta máquina el único motor e
 | `stop()`, `rate` | bien (−0,75 → 6,3 s · +1,0 → 1,6 s en la misma frase) |
 | encadenar `say()` frase a frase | **hueco de ~0,00 s**: no se oye el corte |
 
-Las dos últimas filas son las que hacen barato el plan B. Como encadenar no se oye, decir frase a frase suena igual que
-decir el capítulo de corrido; y como la pausa de speechd no sirve, la pausa se hace aquí (`Reproduccion.pausar`: se calla
-el motor y se recuerda el tramo; al seguir, la frase se repite entera, que es lo que uno quiere tras una interrupción).
-El troceado, que era obligado, resuelve también la pausa rota y da gratis «frase anterior» y «frase siguiente».
+Las dos últimas filas abaratan el plan B: encadenar no se oye, así que decir frase a frase suena igual que de corrido;
+y como la pausa de speechd no sirve, la hace `Reproduccion.pausar` (calla el motor, recuerda el tramo y al seguir
+repite la frase entera). El troceado, que era obligado, resuelve también la pausa rota y da «frase anterior» y
+«siguiente».
 
-**Dos textos por tramo, y por eso el resaltado cae en su sitio.** espeak lee el español llano y los números bien («87 %»
-→ «ochenta y siete por ciento»; «1,96» → «uno coma noventa y seis»), pero destroza lo que abunda en un libro académico:
-«art. 14» → «artkatorce», «pp. 45-47» → «pepe cuarenta y cinco», «β₁» → «(el) vita (es)», soltando los marcadores
-literales. Arreglarlo exige cambiar el texto, y cambiarlo **en el sitio** correría todas las posiciones y rompería el
-anclaje. De ahí que `voz.Tramo` lleve `texto` (el del libro, cuyas posiciones son las del `QTextDocument`) y `dicho` (con
-las abreviaturas, las voladitas y las griegas en palabras). La misma tabla de abreviaturas evita además los cortes falsos:
-el punto de «art.» o de «p. ej.» no termina la frase.
+**Dos textos por tramo, y por eso el resaltado cae en su sitio.** espeak lee bien el español llano y los números
+(«87 %» → «ochenta y siete por ciento»), pero destroza lo académico: «art. 14» → «artkatorce», «pp. 45-47» → «pepe
+cuarenta y cinco», «β₁» → «(el) vita (es)» soltando los marcadores. Arreglarlo exige cambiar el texto, y cambiarlo
+**en el sitio** correría las posiciones y rompería el anclaje. De ahí que `voz.Tramo` lleve `texto` (el del libro,
+cuyas posiciones son las del `QTextDocument`) y `dicho` (abreviaturas, voladitas y griegas en palabras). La misma
+tabla evita los cortes falsos: el punto de «art.» o «p. ej.» no termina la frase.
 
-**El resaltado no es infraestructura nueva.** Lo pinta `Lector.pintarVoz` sobre el mismo `QTextDocument` que las glosas,
-con el mecanismo que ya existía (cambiar el formato en su lugar, sin recargar el texto ni perder el desplazamiento). Toca
-solo los dos tramos —el que se va y el que llega—, no el capítulo entero, porque `pintarFlujo` lo recorre todo y hacerlo
-cada dos segundos se notaría; y al despintar devuelve el color de la glosa que tapaba, así que un resaltado propio
-reaparece intacto cuando la voz pasa de largo. Pintarlo destapó dos defectos reales, uno de ellos viejo:
+**El resaltado no es infraestructura nueva.** Lo pinta `Lector.pintarVoz` sobre el mismo `QTextDocument` que las
+glosas, con el mecanismo que ya existía. Toca solo los dos tramos —el que se va y el que llega—, no el capítulo
+entero, porque hacerlo cada dos segundos se notaría; y al despintar devuelve el color de la glosa que tapaba. Pintarlo
+destapó dos defectos, uno viejo:
 
 - **`_quitar_fondos` se caía** (SIGSEGV): escribía en el documento mientras recorría sus fragmentos, y eso invalida el
   recorrido. No saltaba porque las glosas dejan pocos fragmentos; el pasaje de la voz, que parte en cualquier posición,
@@ -419,10 +417,10 @@ reaparece intacto cuando la voz pasa de largo. Pintarlo destapó dos defectos re
 - **`clearBackground()` fusionado no despinta nada**: `mergeCharFormat` solo aplica lo que el formato trae puesto, y
   `clearBackground` justamente lo quita. Se despinta con un pincel `NoBrush`.
 
-**Escuchar es leer.** Mientras la voz habla, el reloj de la lectura cuenta y el avance sigue a la frase que suena, que es
-más exacto que la estimación del desplazamiento; y con la ventana en segundo plano el reloj **no** se detiene, porque un
-libro en voz alta se escucha sin mirarlo (`Lector.fijarEscuchando`). El vigía del `Flickable` deja de mirar mientras la
-voz arrastra la vista (`desplazandoVoz`), como ya hacía el PDF con su hoja anclada: ese vaivén no lo hizo quien lee.
+**Escuchar es leer.** Mientras la voz habla, el reloj cuenta y el avance sigue a la frase que suena (más exacto que
+la estimación del desplazamiento); con la ventana detrás el reloj **no** se detiene, porque un libro en voz alta se
+escucha sin mirarlo (`Lector.fijarEscuchando`). El vigía del `Flickable` deja de mirar mientras la voz arrastra la
+vista (`desplazandoVoz`), como ya hacía el PDF con su hoja anclada.
 
 **La voz es de los libros de flujo.** Una hoja de PDF no es texto que fluya; volverla texto («aislar el contenido») es la
 pieza más valiosa que queda y toca el anclaje por rectángulo y página, así que va en su propia fase (estado.md).
@@ -436,41 +434,37 @@ dato que da Python: en QML no se escriben colores. El de la voz es **gris pizarr
 son cinco tonos saturados (azul, verde, amarillo, morado, rojo), no queda ninguno libre, y lo que distingue a la voz es
 estar apagada —que es justo lo que dice que es una marca de paso y no un resaltado propio—.
 
-**Lo que no entra, y por qué.** Las partes del discurso en colores piden un etiquetador entrenado (spaCy
-`es_core_news_sm`): dependencia pesada para lo que menos sirve en lectura académica. El diccionario de imágenes necesita
-un banco licenciado. La traducción ya la cubre la Guía. Las sílabas son baratas (`pyphen` + `hyphen-es`) pero sirven a
-quien decodifica palabras, no a quien lee econometría: queda propuesta en estado.md y se hace si el autor la pide.
+**Lo que no entra, y por qué.** Las partes del discurso piden un etiquetador entrenado (spaCy `es_core_news_sm`):
+dependencia pesada para lo que menos sirve aquí. El diccionario de imágenes necesita un banco licenciado. La
+traducción ya la cubre la Guía. Las sílabas son baratas (`pyphen`) pero sirven a quien decodifica palabras, no a quien
+lee econometría: queda propuesta en estado.md.
 
 Pruebas: `tests/test_voz.py` (troceado y reproducción, con un motor falso) y `tests/test_inmersivo.py` (pintado, enfoque,
 espaciado y reloj). Capturas: `docs/figuras/nawinchay-voz-{claro,oscuro}.png` y `-enfoque-{claro,oscuro}.png`.
 
 ### §2.15 La hoja del PDF leída como texto, sin convertirla (2026-11-28)
 
-El Lector inmersivo (§2.14) dejó fuera el PDF, que es casi toda la biblioteca del autor. Él propuso convertir los PDF
-a EPUB con Calibre y **borrar el PDF** para no duplicar. Se evaluó con su propio PDF (Dunlosky, *Strengthening the
-Student Toolbox*, `calibre_id` 11124, a dos columnas), sobre una copia, y la conversión se descartó con datos:
+El Lector inmersivo (§2.14) dejó fuera el PDF, que es casi toda la biblioteca del autor. Él propuso convertirlos a
+EPUB con Calibre y **borrar el PDF**. Se evaluó sobre una copia de su propio PDF (Dunlosky, `calibre_id` 11124, a dos
+columnas) y se descartó con datos:
 
-- **Los dos motores de Calibre intercalan las columnas**, renglón a renglón. Leído con el motor de Ñawinchay, el
-  resultado es: «ing both the right learning strategies and background knowledge *gies that teachers could coach
-  students to use without sacrificing* is important…». No es un ajuste que falte: el PDF no guarda columnas, guarda
-  texto en coordenadas, y el convertidor lo recorre por posición vertical. Un paper a dos columnas es el caso normal
-  aquí, no el raro.
+- **Los dos motores de Calibre intercalan las columnas**, renglón a renglón: «ing both the right learning strategies
+  and background knowledge *gies that teachers could coach students to use without sacrificing* is important…». No es
+  un ajuste que falte: el PDF no guarda columnas, guarda texto en coordenadas. Y un paper a dos columnas es el caso
+  normal aquí, no el raro.
 - **Borrar el PDF destruye lo que sostiene el método.** Las fichas citan la página impresa (`\parencite[p.~45]`) y un
-  EPUB no tiene páginas; KOReader empareja por `#ko_md5` y convertir cambia el archivo, así que las glosas de los
-  cuatro lectores quedan huérfanas; las del PDF viven por rectángulo y página y no habría adónde llevarlas; Zotero
-  enlaza el adjunto por su ruta. Además lo prohíben las reglas: Ñawinchay nunca escribe en Calibre ni en el libro, y
-  toda escritura en `metadata.db` pasa por la puerta única de biblioteca-studio. Si alguna vez se quiere el EPUB, va
-  **como otro formato del mismo libro** (la norma ya dice que «las variantes OCR son formatos, no libros»), nunca en
-  lugar del PDF.
+  EPUB no tiene páginas; KOReader empareja por `#ko_md5` y convertir cambia el archivo; las glosas del PDF viven por
+  rectángulo y página y no habría adónde llevarlas; Zotero enlaza el adjunto por su ruta. Además lo prohíben las
+  reglas del repo. Si alguna vez se quiere el EPUB, va **como otro formato del mismo libro** («las variantes OCR son
+  formatos, no libros»), nunca en lugar del PDF.
 
-**Lo que se hace en su lugar: leer la misma hoja de otra manera.** Un conmutador «Hoja · Texto» (Ctrl+T) muestra la
-hoja como texto que fluye, y entonces valen «Aa», la voz y el enfoque de línea, que son del lector de flujo. No se
-convierte, no se copia y no se toca el archivo.
+**En su lugar, la misma hoja se lee de otra manera.** Un conmutador «Hoja · Texto» (Ctrl+T) la muestra como texto que
+fluye, y entonces valen «Aa», la voz y el enfoque de línea. No se convierte, no se copia y no se toca el archivo.
 
-**Por qué salió barato: las tres piezas ya estaban.** `Pdf.texto` ya envolvía `getAllText`; `Pdf.seleccion_por_indice`
-ya traducía índices del texto a rectángulos (`getSelectionAtIndex`); y `_normalizar_con_mapa` ya era el patrón del repo
-para «texto transformado + mapa a las posiciones originales». `Pdf.fluida` solo añade el mapa que faltaba: devuelve el
-texto corrido y, para cada carácter, su índice en el texto crudo. Con eso el anclaje es de ida y vuelta:
+**Salió barato porque las tres piezas ya estaban**: `Pdf.texto` envolvía `getAllText`, `Pdf.seleccion_por_indice`
+traducía índices a rectángulos (`getSelectionAtIndex`) y `_normalizar_con_mapa` ya era el patrón de «texto
+transformado + mapa a las posiciones originales». `Pdf.fluida` solo añade el mapa que faltaba, y con él el anclaje va
+de ida y vuelta:
 
 - **Ida**: se selecciona sobre el texto → `rango_crudo` → `seleccion_por_indice` → los rectángulos de siempre. Una
   glosa hecha leyendo el texto se guarda **exactamente igual** que una hecha arrastrando sobre la hoja, con su hoja y
@@ -478,15 +472,23 @@ texto corrido y, para cada carácter, su índice en el texto crudo. Con eso el a
 - **Vuelta**: una glosa guardada se ubica por su texto (`Pdf.buscar`) y `tramo_fluido` la lleva a posiciones del texto
   corrido. Lo anotado en una vista se ve en la otra.
 
-Medido sobre los dos PDF: **372 frases en las 10 hojas del Dunlosky y 16 en las 5 de la muestra, ninguna mal anclada**.
+Medido sobre tres PDF, uno de ellos de los que el autor lee: **1 631 frases, ninguna mal anclada**. Las dos que
+fallaban estaban en gráficos y enseñaron algo: una selección no puede ir del primer carácter al último, porque entre
+dos vecinos del texto corrido puede haber mucho descartado en el crudo (el eje de años de un gráfico salía dentro del
+pasaje). Va por **tramos seguidos**.
 Extraer el libro entero cuesta 0,06 s.
 
 **Lo que hubo que arreglar para que se leyera de corrido**, y que es la diferencia entre «hay texto» y «se puede
 escuchar»: un PDF no guarda párrafos, guarda renglones, así que `getAllText` corta línea en cada renglón **visual** y
 la voz se habría parado en cada uno (90 trozos en una hoja, contra 36 reales). `fluida` une el renglón que no cierra
-frase, repara las palabras partidas (el guion de corte de QtPdf es U+FFFE) y quita los encabezados, pies y folios que
-se repiten —se reconocen comparando el primer y el último renglón de cada hoja **sin sus cifras**, que son las que
-cambian—. De paso, `_normalizar_con_mapa` ahora salta U+FFFE, así que `buscar` encuentra un pasaje aunque una palabra
+frase, repara las palabras partidas (el guion de corte de QtPdf es U+FFFE) y quita los encabezados, pies y folios.
+
+Reconocer el encabezado costó dos intentos; el segundo lo enseñó el autor con su Mankiw de 864 hojas, donde salía
+«14 / Macroeconomía los efectos de la deuda pública». Contar repeticiones del primer y último renglón sin sus cifras,
+mirando las 30 primeras hojas, falla en un libro largo: esas hojas son portada, créditos e índice, y el encabezado
+alterna entre pares e impares y cambia por capítulo, así que ninguna variante llega al umbral. La señal buena no
+necesita repetirse: **un encabezado lleva el número impreso de su propia página** y un separador. El conteo queda de
+red, muestreando hojas de todo el libro. De paso, `_normalizar_con_mapa` ahora salta U+FFFE, así que `buscar` encuentra un pasaje aunque una palabra
 esté partida: eso valía ya para las glosas que llegan de otros lectores.
 
 La voz dejó de saber de formatos: pide `textoCapitulo` y encadena `unidad` con `unidades`, que son el capítulo de un
@@ -495,8 +497,7 @@ libro de flujo o la hoja de un PDF. Por eso, al acabar la hoja, sigue sola en la
 En modo texto el `TextEdit` va en texto llano, no en HTML: así sus posiciones son **exactamente** las de `fluida`, sin
 un paso de HTML que pudiera correrlas.
 
-Lo que esto **no** arregla: un PDF escaneado sin capa de texto no tiene nada que leer (necesita `ocrmypdf -l spa`
-antes, como ya hacen los del Congreso); las fórmulas, las tablas y las notas al pie salen como el texto que el PDF
-guarda, que no es su estructura.
+Lo que **no** arregla: un PDF escaneado no tiene nada que leer (necesita `ocrmypdf -l spa` antes); las fórmulas, las
+tablas y las notas al pie salen como el texto que el PDF guarda, que no es su estructura.
 
 Pruebas: `tests/test_inmersivo.py`. Capturas: `docs/figuras/nawinchay-pdf-texto-{claro,oscuro}.png`.
