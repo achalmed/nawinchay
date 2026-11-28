@@ -84,8 +84,14 @@ tests/run.sh                                                    # motores, diari
   traer en `onContentHeightChanged`, que es lo que cambia cuando ya está dispuesto.
 - **Dentro de un `Flickable` conviven dos sistemas de coordenadas**: lo que cuelga del `contentItem` (lo normal, como
   los dos velos del enfoque) va en el contenido y necesita `raiz.contentY +` para quedarse quieto en la vista; lo que
-  lleva `parent: raiz` (el fondo, los botones ↑↓ de la banda) va **en la vista**, y sumarle `contentY` lo echa fuera de
-  la pantalla en cuanto se baja por la hoja. No se ve en las capturas, que siempre salen con la hoja arriba.
+  lleva `parent: raiz` (el fondo, el contenedor de los botones ↑↓ de la banda) va **en la vista**, y sumarle `contentY`
+  lo echa fuera de la pantalla al bajar por la hoja. No se ve en las capturas, que salen con la hoja arriba. Si son
+  varios, se reparenta **un solo contenedor**, no cada delegado de un `Repeater`: uno a uno dejan de ser hermanos y Qt
+  avisa `stackAfter … must be a sibling`.
+- **Quien entra al bucle de eventos por su cuenta cierra la ventana él mismo**: `ejecutar()` llama a `cerrar()`, que
+  destruye ventana y motor antes de que Python libere lo expuesto; sin eso cada ligadura viva grita (300 `TypeError:
+  … of null`, que no se arreglan con guardas en el QML). Y no se baja por el árbol entero buscando un Item: hay Items
+  de Kirigami que ni responden a `metaObject` y envolverlos acaba en violación de segmento; se va por `objectName`.
 - El plugin del motor no viene con `libqt6texttospeech6`: hacen falta `qt6-speech-speechd-plugin` **y**
   `python3-pyside6.qttexttospeech`, o `availableEngines()` sale vacío (la ventana lo dice y sigue andando).
 - Las capturas mueren con SIGSEGV si `QT_QPA_PLATFORMTHEME` trae cualquier valor (pasa también con `--libro ninguno`):

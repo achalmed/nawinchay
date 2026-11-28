@@ -118,9 +118,14 @@ def main() -> int:
 
     def botones_de_la_banda(flujo):
         """Los dos botones ↑↓, en coordenadas de la **vista** (por su sitio en pantalla, no por su `y`: así se ve
-        dónde se pintan de verdad). Cuelgan del Flickable, no del contenido, y no salen en `findChildren`."""
-        return sorted((b.mapToItem(flujo, 0, 0).y(), b.property("height")) for b in flujo.childItems()
-                      if b.metaObject().className().startswith("RoundButton"))
+        dónde se pintan de verdad). Hay que bajar por el árbol de Items: cuelgan de un contenedor propio dentro del
+        Flickable, y los delegados de un Repeater no salen en `findChildren`. Se baja solo por ese contenedor: el
+        árbol entero trae Items de Kirigami que ni siquiera responden a `metaObject`."""
+        caja = next((c for c in flujo.childItems() if c.property("objectName") == "botonesBanda"), None)
+        if caja is None:
+            return []
+        return sorted((b.mapToItem(flujo, 0, 0).y(), b.property("height")) for b in caja.childItems()
+                      if b.metaObject().className().startswith("RoundButton"))   # el Repeater también es un Item
 
     def banda_pintada(flujo, velos):
         """La banda tal como se ve: lo que dejan libre los dos velos. El de arriba está siempre en `contentY`; el de
@@ -315,6 +320,7 @@ def main() -> int:
 
     QTimer.singleShot(900, correr)
     app.app.exec()
+    app.cerrar()          # la ventana y el motor antes que lo expuesto; si no, cada ligadura viva grita al salir
     return 1 if faltas else 0
 
 

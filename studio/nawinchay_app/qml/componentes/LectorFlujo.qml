@@ -179,24 +179,29 @@ Flickable {
     Keys.onPressed: (ev) => { ev.accepted = raiz.flecha(ev) }
     property int enfoqueVivo: lector.enfoqueLineas
     onEnfoqueVivoChanged: if (enfoqueVivo > 0) texto.forceActiveFocus()
-    Repeater {
-        model: raiz.lector.enfoqueLineas > 0 ? [{ "signo": -1, "icono": "go-up" }, { "signo": 1, "icono": "go-down" }] : []
-        delegate: QQC2.RoundButton {
-            required property var modelData
-            parent: raiz
-            // Cuelgan del Flickable (`parent: raiz`), así que sus coordenadas son **las de la vista**: sumarles
-            // `contentY`, como hacen los velos —que sí van en el contenido—, los mandaba fuera de la pantalla en
-            // cuanto se bajaba por la hoja, y desaparecían. Se apartan del carril de la barra de desplazamiento.
-            x: raiz.width - width - Kirigami.Units.gridUnit * 2
-            y: modelData.signo < 0 ? raiz.bandaArriba - height - Kirigami.Units.smallSpacing
-                                   : raiz.bandaArriba + banda.alto + Kirigami.Units.smallSpacing
-            z: 6
-            icon.name: modelData.icono
-            onClicked: raiz.pasarBanda(modelData.signo)
-            Accessible.name: modelData.signo < 0 ? "Banda anterior" : "Banda siguiente"
-            QQC2.ToolTip.text: Accessible.name
-            QQC2.ToolTip.visible: hovered
-            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+    // Los botones de la banda cuelgan de este contenedor, que va con la **vista**: el Flickable mete a sus hijos en
+    // `contentItem`, que se mueve con el texto, y a esos hay que sumarles `contentY` —como a los velos— para que se
+    // queden quietos en la pantalla; sin eso se iban fuera de la vista en cuanto se bajaba por la hoja. Reparentar un
+    // solo Item, y no cada delegado, deja además que el Repeater ordene delegados que de verdad son hermanos.
+    Item {
+        objectName: "botonesBanda"      // por aquí los halla el piloto de las pruebas
+        parent: raiz
+        anchors.fill: parent
+        z: 6
+        Repeater {
+            model: raiz.lector.enfoqueLineas > 0 ? [{ "signo": -1, "icono": "go-up" }, { "signo": 1, "icono": "go-down" }] : []
+            delegate: QQC2.RoundButton {
+                required property var modelData
+                x: raiz.width - width - Kirigami.Units.gridUnit * 2   // apartados del carril de la barra
+                y: modelData.signo < 0 ? raiz.bandaArriba - height - Kirigami.Units.smallSpacing
+                                       : raiz.bandaArriba + banda.alto + Kirigami.Units.smallSpacing
+                icon.name: modelData.icono
+                onClicked: raiz.pasarBanda(modelData.signo)
+                Accessible.name: modelData.signo < 0 ? "Banda anterior" : "Banda siguiente"
+                QQC2.ToolTip.text: Accessible.name
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+            }
         }
     }
     Rectangle {
