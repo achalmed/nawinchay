@@ -49,7 +49,6 @@ Nada.
 
 ## Por hacer
 
-- 2026-11-28 · dueño: **el autor** · **instalar el motor de voz**: `sudo apt install qt6-speech-speechd-plugin python3-pyside6.qttexttospeech` (el plugin no viene con `libqt6texttospeech6`, que ya está). Sin él la voz no sale en la ventana, que lo dice y sigue andando. La sesión no pudo (sudo pide clave) pero lo probó entero desempacando los .deb en un borrador.
 - 2026-11-28 · dueño: **el autor** · **juzgar si espeak-ng sirve para escuchar un libro**; si no, probar `piper` como módulo de salida de speech-dispatcher, sin tocar este código. Lo medible ya está en decisiones §2.14 y lo peor (las abreviaturas) lo arregla `voz.decible`; el timbre no se arregla desde aquí. Para oírlo: `spd-say -l es -r -20 "Se llama inversión en capital humano a todo gasto."`
 - 2026-11-28 · dueño: **el autor** · usar la voz y el enfoque de línea con un libro suyo y anotar aquí lo que no convenza (se probaron sin pantalla, sobre la muestra y con el motor real): si la frase es la unidad cómoda, si `voz.MAXIMO` parte demasiado y si el velo tapa demasiado en claro.
 - 2026-11-28 · dueño: director · **aislar el contenido de un PDF** para que «Aa», la voz y el enfoque valgan también ahí: la pieza que queda del Lector inmersivo y la más valiosa. `QPdfDocument.getAllText` da el texto de la hoja; lo caro es el anclaje, porque las glosas del PDF viven por rectángulo y página. Su propia fase.
