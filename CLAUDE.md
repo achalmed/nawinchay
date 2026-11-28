@@ -71,6 +71,14 @@ tests/run.sh                                                    # motores, diari
 - **Escribir en un `QTextDocument` mientras se recorren sus fragmentos lo tumba** (SIGSEGV): `_quitar_fondos` apunta
   primero y despinta después. Y `mergeCharFormat` solo aplica lo que el formato **trae puesto**, así que un
   `clearBackground()` fusionado no despinta nada: se despinta con un pincel `NoBrush`.
+- **`Keys.onPressed` solo salta en quien tiene el foco activo**, y en el lector nadie lo pedía: las flechas del enfoque
+  de línea no llegaban a ninguna parte hasta que se hacía clic en el texto. La vista nace con `focus: true` y al
+  **encender** el enfoque el texto se lleva el teclado; se mira el valor de `enfoqueLineas`, no `ajustesCambiados`, que
+  salta también al cambiar la letra (si no, «Aa» perdería el foco mientras se usa). Lo fija
+  `tests/pilotar_banda.py`, que pilota la ventana con teclas de verdad.
+- **Una ventana sin pantalla no se dispone hasta que algo la dibuja**: con solo `processEvents()` el Flickable mide
+  0×0 y cualquier comprobación de geometría pasa sin comprobar nada. `grabWindow()` fuerza el dibujado síncrono; y para
+  que el QML navegue al lector hay que emitir `biblioteca.abrirRuta`, no llamar a `lector.abrir`.
 - El plugin del motor no viene con `libqt6texttospeech6`: hacen falta `qt6-speech-speechd-plugin` **y**
   `python3-pyside6.qttexttospeech`, o `availableEngines()` sale vacío (la ventana lo dice y sigue andando).
 - Las capturas mueren con SIGSEGV si `QT_QPA_PLATFORMTHEME` trae cualquier valor (pasa también con `--libro ninguno`):

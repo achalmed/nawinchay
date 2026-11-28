@@ -16,6 +16,10 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   hubiera descartado en medio (el eje de años de un gráfico salía dentro del pasaje). Ahora va por tramos seguidos.
 - 2026-11-28 · **El enfoque de línea empieza arriba y avanza al leer**: se mueve con ↑ y ↓, con los dos botones o
   poniéndolo de un clic donde se quiera; al llegar al borde corre la hoja. Con ← y → se pasa de hoja.
+- 2026-11-28 · **Las flechas del enfoque no hacían nada hasta que se hacía clic en el texto**: `Keys.onPressed` solo
+  salta en quien tiene el foco activo, y en el lector nadie lo pedía. Ahora la vista nace con el foco y, al encender el
+  enfoque, el teclado se lo queda el texto. Lo comprueba una prueba que pilota la ventana con teclas de verdad
+  (`tests/pilotar_banda.py`), y `capturar.py --banda N` baja la banda para que la figura muestre los dos velos.
 
 - 2026-11-28 · **El enfoque de línea se quedaba al fondo de la vista** (lo encontró el autor leyendo una macroeconomía
   de 864 hojas en modo texto): la banda seguía al ratón, y esa posición no descuenta el desplazamiento, así que al bajar

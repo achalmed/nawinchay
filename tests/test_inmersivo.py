@@ -7,9 +7,16 @@ no el capítulo entero, porque `pintarFlujo` lo recorre todo y hacerlo cada fras
 color de la glosa que el pasaje tapaba, así que un resaltado propio reaparece intacto cuando la voz pasa de largo.
 """
 
+import os
+import subprocess
+from pathlib import Path
+
+import pytest
 from gui_comun.qt import QObject
 
 from nawinchay_app.controladores import lector as cl
+
+PYTHON_SISTEMA = "/usr/bin/python3"
 
 
 class DocumentoFalso(QObject):
@@ -342,3 +349,21 @@ def test_una_seleccion_no_se_traga_lo_descartado_en_medio(app, libros):
         for t in voz.trocear(texto):
             s = pdf.seleccion_fluida(hoja, t.inicio, t.fin)
             assert s["texto"] == t.texto, (hoja, s["texto"], t.texto)
+
+
+# --------------------------------------------- la banda del enfoque con teclas de verdad, en la ventana de verdad
+
+@pytest.mark.skipif(not os.path.exists(PYTHON_SISTEMA), reason="sin el Python del sistema")
+@pytest.mark.parametrize("libro,texto", [("epub", False), ("pdf", True)])
+def test_las_flechas_mueven_la_banda_sin_un_solo_clic(libros, libro, texto):
+    """Lo que no se puede comprobar sin la ventana puesta: con el enfoque encendido, ↑↓ mueven la banda, al llegar al
+    borde corre la hoja, ←→ pasan de hoja y sin enfoque las flechas vuelven a ser las del texto. Se pilota la ventana
+    de verdad en otro proceso (`pilotar_banda.py`) con /usr/bin/python3, el Qt que trae Kirigami.
+
+    El fallo que esto fija: `Keys.onPressed` solo salta en quien tiene el foco activo y nadie lo pedía, así que las
+    flechas no hacían nada hasta que se hacía clic en el texto."""
+    orden = [PYTHON_SISTEMA, str(Path(__file__).parent / "pilotar_banda.py"), str(libros[libro])] + (["--texto"] if texto else [])
+    r = subprocess.run(orden, env=dict(os.environ, QT_QPA_PLATFORM="offscreen", QT_QPA_PLATFORMTHEME="",
+                                       GUI_COMUN_SIN_NOTIFICACIONES="1"), capture_output=True, text=True, timeout=300)
+    resultado = next((l for l in r.stdout.splitlines() if l.startswith("RESULTADO")), "RESULTADO sin respuesta")
+    assert resultado == "RESULTADO ok", resultado + "\n" + r.stdout + r.stderr

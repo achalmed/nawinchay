@@ -131,6 +131,23 @@ Flickable {
     function ponerBandaEn(yContenido) {
         raiz.bandaManual = Math.max(0, Math.min(raiz.height - banda.alto, yContenido - raiz.contentY - banda.alto / 2))
     }
+    // Las flechas con el enfoque puesto: ↑↓ mueven la banda, ←→ pasan de hoja. Vive una sola vez aquí y la llaman los
+    // dos manejadores, porque el teclado llega a la vista o al texto según dónde se haya hecho clic.
+    function flecha(ev) {
+        if (lector.enfoqueLineas <= 0) return false          // sin enfoque, las flechas son las de siempre
+        if (ev.key === Qt.Key_Down)       { raiz.pasarBanda(1);  return true }
+        else if (ev.key === Qt.Key_Up)    { raiz.pasarBanda(-1); return true }
+        else if (ev.key === Qt.Key_Right) { lector.paso(1);      return true }
+        else if (ev.key === Qt.Key_Left)  { lector.paso(-1);     return true }
+        return false
+    }
+    // El teclado sin pedir un clic: la vista nace con el foco, y al encender el enfoque se lo lleva el texto (que es
+    // quien lo tiene en cuanto se selecciona un pasaje). Se mira el **valor** del enfoque, no `ajustesCambiados`, que
+    // salta también al cambiar la letra: si no, «Aa» perdería el foco mientras se usa.
+    focus: true
+    Keys.onPressed: (ev) => { ev.accepted = raiz.flecha(ev) }
+    property int enfoqueVivo: lector.enfoqueLineas
+    onEnfoqueVivoChanged: if (enfoqueVivo > 0) texto.forceActiveFocus()
     Repeater {
         model: raiz.lector.enfoqueLineas > 0 ? [{ "signo": -1, "icono": "go-up" }, { "signo": 1, "icono": "go-down" }] : []
         delegate: QQC2.RoundButton {
@@ -200,13 +217,7 @@ Flickable {
             font.pointSize: lector.tamanoLetra
             onTextChanged: Qt.callLater(raiz.pintar)
             onSelectedTextChanged: elegido.restart()
-            Keys.onPressed: (ev) => {
-                if (lector.enfoqueLineas <= 0) return          // sin enfoque, las flechas son las del texto de siempre
-                if (ev.key === Qt.Key_Down)       { raiz.pasarBanda(1);  ev.accepted = true }
-                else if (ev.key === Qt.Key_Up)    { raiz.pasarBanda(-1); ev.accepted = true }
-                else if (ev.key === Qt.Key_Right) { lector.paso(1);      ev.accepted = true }
-                else if (ev.key === Qt.Key_Left)  { lector.paso(-1);     ev.accepted = true }
-            }
+            Keys.onPressed: (ev) => { ev.accepted = raiz.flecha(ev) }
             Accessible.name: lector.enTexto ? "Texto de la " + lector.lugar : "Texto del capítulo " + lector.tituloCapitulo
             Timer {
                 id: elegido
