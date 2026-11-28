@@ -399,6 +399,11 @@ y como la pausa de speechd no sirve, la hace `Reproduccion.pausar` (calla el mot
 repite la frase entera). El troceado, que era obligado, resuelve también la pausa rota y da «frase anterior» y
 «siguiente».
 
+Lo que sí engaña de speechd es que **avisa tarde**: el `Ready` del `stop` con que `decir` corta una frase en curso
+llega cuando ya suena la siguiente, y tomarlo por «acabó sola» avanzaba de frase, cortaba otra vez y así sin fin
+(2026-11-28). `MotorQt` ya no mira un indicador que se baja a mano sino el camino recorrido: un `Ready` cuenta solo si
+hubo `Speaking` por medio. Nadie reiniciaba al motor hablando hasta que la banda del enfoque movió la lectura.
+
 **Dos textos por tramo, y por eso el resaltado cae en su sitio.** espeak lee bien el español llano y los números
 («87 %» → «ochenta y siete por ciento»), pero destroza lo académico: «art. 14» → «artkatorce», «pp. 45-47» → «pepe
 cuarenta y cinco», «β₁» → «(el) vita (es)» soltando los marcadores. Arreglarlo exige cambiar el texto, y cambiarlo

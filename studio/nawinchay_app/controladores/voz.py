@@ -38,7 +38,8 @@ class MotorQt(QObject):
         super().__init__(parent)
         self._tts = None
         self._listo = None
-        self._cortando = False
+        self._sonando = None
+        self._hablo = False          # ¿sonó algo desde el último `decir`? Solo entonces un Ready es «acabó sola»
         self.motivo = ""
         try:
             from PySide6.QtTextToSpeech import QTextToSpeech
@@ -51,6 +52,7 @@ class MotorQt(QObject):
             return
         self._tts = QTextToSpeech(motores[0], self)
         self._listo = QTextToSpeech.State.Ready
+        self._sonando = QTextToSpeech.State.Speaking
         for nombre in IDIOMAS:                                 # el español que haya; si no, el que venga de fábrica
             calza = [l for l in self._tts.availableLocales() if l.name() == nombre]
             if calza:
@@ -63,7 +65,18 @@ class MotorQt(QObject):
         self._tts.stateChanged.connect(self._al_cambiar)
 
     def _al_cambiar(self, estado) -> None:
-        if estado == self._listo and not self._cortando:
+        """Un `Ready` solo es «acabó sola» si antes hubo locución de verdad.
+
+        speechd avisa **tarde**: el `stop` implícito de un `decir` que corta una frase en curso llega como `Ready`
+        cuando ya se está diciendo la siguiente. Un indicador que se baja a mano justo después del `stop` no lo
+        atrapa, y ese `Ready` tardío se tomaba por el fin de la frase: se avanzaba a la siguiente, el `decir`
+        cortaba otra vez y el corte fabricaba el siguiente aviso. Cada frase sonaba un instante y la voz se iba
+        sola libro adelante (el autor: «empezó a hablar como disco rayado y a leer todo sin parar»). Por eso no se
+        mira un indicador sino el camino recorrido: sin `Speaking` por medio no hubo frase que terminar."""
+        if estado == self._sonando:
+            self._hablo = True
+        elif estado == self._listo and self._hablo:
+            self._hablo = False
             self.terminado.emit()
 
     @property
@@ -88,17 +101,15 @@ class MotorQt(QObject):
     def decir(self, texto: str) -> None:
         if not self._tts:
             return
-        self._cortando = True                                  # el `stop` implícito de `say` no es «acabó sola»
+        self._hablo = False            # lo que suene desde aquí es esta frase, no la que acabamos de cortar
         self._tts.stop()
-        self._cortando = False
         self._tts.say(texto)
 
     def callar(self) -> None:
         if not self._tts:
             return
-        self._cortando = True
+        self._hablo = False
         self._tts.stop()
-        self._cortando = False
 
 
 class Voz(QObject):

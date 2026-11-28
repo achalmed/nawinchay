@@ -6,6 +6,11 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Fixed
 
+- 2026-11-28 · **La voz tartamudeaba y se iba sola libro adelante** al mover el enfoque mientras leía (lo vio el autor
+  en la hoja 334 de su macroeconomía: «empezó a hablar como disco rayado y a leer todo sin parar»). Al reiniciar la
+  lectura se corta la frase en curso, pero speechd avisa del corte **tarde**, cuando ya suena la nueva: ese aviso se
+  tomaba por «la frase acabó sola», se pasaba a la siguiente, el reinicio volvía a cortar y cada corte fabricaba el
+  aviso siguiente. Ahora una frase solo cuenta como terminada si llegó a sonar.
 - 2026-11-28 · **El encabezado del libro se colaba pegado al texto** (lo vio el autor en una macroeconomía de 864
   hojas: «14 / Macroeconomía los efectos de la deuda pública»). Se detectaban solo los encabezados que se repiten
   **tal cual**, mirando las 30 primeras hojas; en un libro largo esas son portada, créditos e índice, y además el

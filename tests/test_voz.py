@@ -10,7 +10,7 @@ sea del pasaje. `test_la_pausa_rehabla_la_frase` fija justamente eso.
 from gui_comun.qt import QObject, Signal
 
 from nawinchay_app import voz as nv
-from nawinchay_app.controladores.voz import Voz
+from nawinchay_app.controladores.voz import MotorQt, Voz
 
 ACADEMICO = ("Se llama inversión en capital humano a todo gasto que eleva la capacidad productiva futura de una persona. "
              "Véase el art. 14 de la Ley 26889 y p. ej. las pp. 45-47. "
@@ -351,3 +351,61 @@ def test_un_pdf_no_se_lee_en_voz_alta(app):
     lec.formato = "pdf"
     v = Voz(lec, motor=MotorFalso())
     assert v.disponible and not v.utilizable
+
+
+class TtsFalso:
+    """El `QTextToSpeech` de dentro de `MotorQt`: apunta lo que se le pide y no toca ni el daemon ni los altavoces."""
+
+    def __init__(self):
+        self.ordenes: list = []
+
+    def stop(self):
+        self.ordenes.append("stop")
+
+    def say(self, texto):
+        self.ordenes.append(("decir", texto))
+
+
+def motor_sin_motor():
+    """Un `MotorQt` con el `QTextToSpeech` sustituido: así la prueba corre aunque no esté el plugin instalado. Los
+    estados son dos marcas cualesquiera, porque el código solo los compara."""
+    m = MotorQt.__new__(MotorQt)
+    QObject.__init__(m)
+    m._tts, m._listo, m._sonando, m._hablo = TtsFalso(), "LISTO", "SONANDO", False
+    return m
+
+
+def test_el_ready_tardio_de_un_corte_no_es_el_fin_de_la_frase():
+    """El defecto que esto fija (lo vio el autor en la hoja 334 de su macroeconomía, moviendo el enfoque mientras
+    escuchaba): `decir` corta la frase en curso con un `stop`, pero speechd avisa **tarde** y su `Ready` llegaba
+    cuando ya sonaba la nueva. Se tomaba por «acabó sola», se avanzaba de frase, el `decir` volvía a cortar y el
+    corte fabricaba el siguiente aviso: la voz tartamudeaba y se iba sola libro adelante."""
+    m = motor_sin_motor()
+    fines = []
+    m.terminado.connect(lambda: fines.append(1))
+
+    m.decir("Primera.")                    # una frase normal, de principio a fin
+    m._al_cambiar("SONANDO")
+    m._al_cambiar("LISTO")
+    assert fines == [1]
+
+    m._al_cambiar("SONANDO")               # suena la segunda y la cortamos por la mitad
+    m.decir("Tercera, que entra pisando.")
+    m._al_cambiar("LISTO")                 # ← el Ready del corte, que llega tarde
+    assert fines == [1], "el Ready del corte pasó por fin de frase: la voz se encadena sola"
+
+    m._al_cambiar("SONANDO")               # y la que entró acaba como cualquier otra
+    m._al_cambiar("LISTO")
+    assert fines == [1, 1]
+
+
+def test_callar_no_deja_un_fin_de_frase_pendiente():
+    """La pausa y el `detener` también cortan; su `Ready` tardío tampoco cuenta."""
+    m = motor_sin_motor()
+    fines = []
+    m.terminado.connect(lambda: fines.append(1))
+    m.decir("Una que se corta.")
+    m._al_cambiar("SONANDO")
+    m.callar()
+    m._al_cambiar("LISTO")
+    assert fines == []
