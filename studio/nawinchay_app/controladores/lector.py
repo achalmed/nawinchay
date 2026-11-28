@@ -22,8 +22,21 @@ ESPERA_VOLCADO_MS = 15000
 MAX_HALLAZGOS = 300
 # lo que elige quien lee en «Aa» (maqueta): las fuentes que se ofrecen si están instaladas y el fondo de la hoja de un libro
 # de flujo. Los colores del papel y del sepia son del documento (como el blanco del PDF), no de la ventana: vienen como dato.
-FUENTES_LECTURA = ("Literata", "Source Serif 4", "Noto Serif", "DejaVu Serif", "Liberation Serif", "Inter", "Noto Sans")
+# Al final, las de legibilidad (dislexia y baja visión): se ofrecen solo las instaladas, así que listar una que no está
+# no molesta y aparece sola el día que se instale (`sudo apt install fonts-opendyslexic fonts-atkinson-hyperlegible`).
+# Andika es de SIL, hecha para alfabetización, y ya está en esta máquina.
+FUENTES_LECTURA = ("Literata", "Source Serif 4", "Noto Serif", "DejaVu Serif", "Liberation Serif", "Inter", "Noto Sans",
+                   "Andika", "Atkinson Hyperlegible", "Atkinson Hyperlegible Next", "OpenDyslexic", "Lexend", "Comic Neue")
 FONDOS = (("papel", "Papel", "#ffffff", "#1d1d1b"), ("tema", "Tema", "", ""), ("sepia", "Sepia", "#f4ecd8", "#5b4636"))
+# El pasaje que suena en voz alta. Las cinco intenciones (`anotaciones.INTENCIONES`) son cinco **tonos saturados** (azul,
+# verde, amarillo, morado, rojo), así que la voz va de gris pizarra: lo que la distingue no es el tono —ya no quedan
+# libres— sino que está apagada, y eso es justo lo que dice que es una marca de paso y no un resaltado propio. Como el
+# color del papel, es un dato del documento que QML recibe.
+COLOR_VOZ = "#64748b"
+# El velo del enfoque de línea (Lector inmersivo): oscurece lo que no se está leyendo. Del documento, no del tema.
+COLOR_VELO = "#0e0e12"
+ENFOQUES = ((0, "Sin enfoque"), (1, "Una línea"), (3, "Tres líneas"), (5, "Cinco líneas"))
+ESPACIADOS = (0.0, 0.05, 0.1, 0.2, 0.3)        # em: lo que suma «Espaciado» a letras y palabras
 
 
 class Lector(QObject):
@@ -39,6 +52,7 @@ class Lector(QObject):
     busquedaCambiada = Signal()
     vistaCambiada = Signal()         # el zoom del PDF, una o dos hojas, los anchos y lo visible de los paneles
     ubicacionCambiada = Signal()     # dónde se está en el índice (hoja o capítulo)
+    vozCambiada = Signal()           # la voz empezó o dejó de leer (el reloj y el enfoque de línea la siguen)
     aviso = Signal(str, str)
 
     def __init__(self, parent=None):
@@ -75,6 +89,12 @@ class Lector(QObject):
         self._hallazgo = -1
         self._tamano = float(self._ajustes.value("lectura/tamano", 13) or 13)
         self._columna = int(self._ajustes.value("lectura/columna", 38) or 38)
+        # el Lector inmersivo: el espaciado de letras y de palabras (en em) y el enfoque de línea (0, 1, 3 o 5 líneas)
+        self._esp_letras = float(self._ajustes.value("lectura/espaciadoLetras", 0.0) or 0.0)
+        self._esp_palabras = float(self._ajustes.value("lectura/espaciadoPalabras", 0.0) or 0.0)
+        self._enfoque = int(self._ajustes.value("lectura/enfoqueLineas", 0) or 0)
+        self._escuchando = False                   # la voz está leyendo: el reloj cuenta aunque la ventana no esté al frente
+        self._voz_rango: tuple[int, int] | None = None     # el pasaje que suena, ya pintado (para despintarlo)
         self._volcar_auto = str(self._ajustes.value("lectura/volcarSolo", "true")).lower() != "false"
         self._zoom = float(self._ajustes.value("vista/zoom", 0) or 0)            # 0 al ancho · -1 la hoja entera · >0 factor
         self._doble = str(self._ajustes.value("vista/doble", "false")).lower() == "true"
@@ -196,6 +216,23 @@ class Lector(QObject):
     @Property(str, notify=capituloCambiado)
     def htmlCapitulo(self):
         return self._epub.capitulo(self._capitulo).html if self._epub else ""
+
+    @Property(str, notify=capituloCambiado)
+    def textoCapitulo(self):
+        """El capítulo en texto llano. Sus posiciones son las del `QTextDocument` del TextEdit (el `Mapa` sale del mismo
+        HTML), así que la voz trocea sobre esto y lo que resalta cae en su sitio sin buscar nada."""
+        return self._mapa.texto if self._mapa else ""
+
+    @Property(int, notify=posicionCambiada)
+    def posicionCapitulo(self):
+        """Dónde se está leyendo, en posiciones del capítulo (para «leer desde aquí» sin selección)."""
+        if not self._mapa:
+            return 0
+        return int(self._fraccion_cap * len(self._mapa.texto))
+
+    @Property(int, notify=seleccionCambiada)
+    def inicioSeleccionFlujo(self):
+        return int(self._sel.get("inicio") or 0) if self._sel else 0
 
     @Property(float, notify=posicionCambiada)
     def fraccion(self):
@@ -456,13 +493,33 @@ class Lector(QObject):
 
     @Slot(bool)
     def fijarVentanaActiva(self, activa: bool) -> None:
-        """Con la ventana en segundo plano el reloj de la lectura se detiene; al volver, el tiempo fuera no cuenta."""
+        """Con la ventana en segundo plano el reloj de la lectura se detiene; al volver, el tiempo fuera no cuenta.
+        **Salvo escuchando**: un libro en voz alta se sigue leyendo con la ventana detrás, así que el reloj no se para."""
         activa = bool(activa)
         if activa == getattr(self, "_activa", True):
             return
         self._activa = activa
-        if self._diario:
+        if self._diario and not self._escuchando:
             (self._diario.reanudar if activa else self._diario.pausar)()
+
+    @Property(bool, notify=vozCambiada)
+    def escuchando(self):
+        return self._escuchando
+
+    @Slot(bool)
+    def fijarEscuchando(self, valor: bool) -> None:
+        """La voz dice que está leyendo (o que dejó de leer). Escuchar cuenta como leer: mientras suena, el reloj corre
+        aunque la ventana no esté al frente; al callarse, si la ventana quedó atrás, el reloj se detiene."""
+        valor = bool(valor)
+        if valor == self._escuchando:
+            return
+        self._escuchando = valor
+        if self._diario:
+            if valor:
+                self._diario.reanudar()
+            elif not getattr(self, "_activa", True):
+                self._diario.pausar()
+        self.vozCambiada.emit()
 
     def _avanzar(self) -> None:
         if not self._diario:
@@ -696,11 +753,12 @@ class Lector(QObject):
         desplazamiento se conserva). Lo ajeno se ubica por su texto."""
         if not self._mapa or documento_quick is None:
             return
-        from PySide6.QtGui import QColor, QTextBlockFormat, QTextCharFormat, QTextCursor
+        from PySide6.QtGui import QColor, QFont, QTextBlockFormat, QTextCharFormat, QTextCursor
 
         doc = documento_quick.textDocument()
         doc.setUndoRedoEnabled(False)
         _quitar_fondos(doc)
+        rango_voz, self._voz_rango = self._voz_rango, None     # se despintó todo; al final se devuelve el de la voz
         for g in self._glosas:
             r = self._rango(g)
             if not r:
@@ -717,6 +775,13 @@ class Lector(QObject):
         # no cambian las posiciones del texto; QML no fija fuentes (regla de la familia de los studios)
         letra = QTextCharFormat()
         letra.setFontFamilies([self._fuente or doc.defaultFont().family()])
+        # el espaciado del Lector inmersivo: en porcentaje de la letra (100 % = sin separación añadida) y en píxeles para
+        # las palabras, que es lo que Qt admite; al ser formato del documento, no corre las posiciones del texto
+        if self._esp_letras:
+            letra.setFontLetterSpacingType(QFont.SpacingType.PercentageSpacing)
+            letra.setFontLetterSpacing(100.0 + self._esp_letras * 100.0)
+        if self._esp_palabras:
+            letra.setFontWordSpacing(self._esp_palabras * self._tamano)
         todo = QTextCursor(doc)
         todo.select(QTextCursor.SelectionType.Document)
         todo.mergeCharFormat(letra)
@@ -725,6 +790,62 @@ class Lector(QObject):
         c = QTextCursor(doc)
         c.select(QTextCursor.SelectionType.Document)
         c.mergeBlockFormat(bloque)
+        if rango_voz:                                          # la voz seguía hablando: su pasaje vuelve a su color
+            self.pintarVoz(documento_quick, rango_voz[0], rango_voz[1])
+
+    @Slot(QObject, int, int)
+    def pintarVoz(self, documento_quick, inicio: int, fin: int) -> None:
+        """Pinta el pasaje que suena en voz alta sobre el mismo `QTextDocument` que las glosas, y despinta el anterior.
+
+        Toca solo los dos tramos (el que se va y el que llega), no el capítulo entero: `pintarFlujo` recorre todo el
+        documento y hacerlo cada frase (cada dos segundos) se notaría. Al despintar se devuelven los colores de las
+        glosas que ese tramo tapaba, así que un resaltado propio reaparece intacto cuando la voz pasa de largo."""
+        if documento_quick is None:
+            return
+        from PySide6.QtCore import Qt
+        from PySide6.QtGui import QBrush, QColor, QTextCharFormat, QTextCursor
+
+        doc = documento_quick.textDocument()
+        if doc is None:
+            return
+        tope = max(0, doc.characterCount() - 1)
+        nuevo = (max(0, int(inicio)), min(int(fin), tope)) if 0 <= inicio < fin else None
+        for rango in (self._voz_rango, nuevo):               # primero el que se va, después el que llega
+            if rango is None:
+                continue
+            a, b = max(0, rango[0]), min(rango[1], tope)
+            if b <= a:
+                continue
+            # un pincel vacío, **no** `clearBackground()`: `mergeCharFormat` solo aplica lo que el formato trae puesto, y
+            # `clearBackground` justamente lo quita, así que fusionarlo no haría nada (lo fijó `test_inmersivo.py`)
+            limpio = QTextCharFormat()
+            limpio.setBackground(QBrush(Qt.BrushStyle.NoBrush))
+            c = QTextCursor(doc)
+            c.setPosition(a)
+            c.setPosition(b, QTextCursor.MoveMode.KeepAnchor)
+            c.mergeCharFormat(limpio)
+            for g in self._glosas:                           # lo que la glosa tapaba vuelve a su color
+                r = self._rango(g)
+                if not r or r[1] <= a or r[0] >= b:
+                    continue
+                color = QColor(g["color"] or an.COLOR.get(g["intencion"], "#ffd400"))
+                color.setAlpha(110 if g["propia"] else 70)
+                f = QTextCharFormat()
+                f.setBackground(color)
+                c = QTextCursor(doc)
+                c.setPosition(max(a, r[0]))
+                c.setPosition(min(b, r[1]), QTextCursor.MoveMode.KeepAnchor)
+                c.mergeCharFormat(f)
+        if nuevo is not None and nuevo[1] > nuevo[0]:
+            voz = QColor(COLOR_VOZ)
+            voz.setAlpha(90)                                 # translúcido: debajo se sigue viendo la glosa
+            f = QTextCharFormat()
+            f.setBackground(voz)
+            c = QTextCursor(doc)
+            c.setPosition(nuevo[0])
+            c.setPosition(nuevo[1], QTextCursor.MoveMode.KeepAnchor)
+            c.mergeCharFormat(f)
+        self._voz_rango = nuevo
 
     @Slot(int, result=str)
     def glosaEn(self, posicion: int) -> str:
@@ -1131,6 +1252,53 @@ class Lector(QObject):
             self._ajustes.setValue("lectura/fondo", clave)
             self.ajustesCambiados.emit()
 
+    # ------------------------------------------------------- el Lector inmersivo: espaciado, enfoque y color de la voz
+    @Property(float, notify=ajustesCambiados)
+    def espaciadoLetras(self):
+        return self._esp_letras
+
+    @Property(float, notify=ajustesCambiados)
+    def espaciadoPalabras(self):
+        return self._esp_palabras
+
+    @Slot(float)
+    def fijarEspaciadoLetras(self, v: float) -> None:
+        self._esp_letras = round(max(0.0, min(max(ESPACIADOS), float(v))), 3)
+        self._ajustes.setValue("lectura/espaciadoLetras", self._esp_letras)
+        self.ajustesCambiados.emit()
+
+    @Slot(float)
+    def fijarEspaciadoPalabras(self, v: float) -> None:
+        self._esp_palabras = round(max(0.0, min(max(ESPACIADOS), float(v))), 3)
+        self._ajustes.setValue("lectura/espaciadoPalabras", self._esp_palabras)
+        self.ajustesCambiados.emit()
+
+    @Property(int, notify=ajustesCambiados)
+    def enfoqueLineas(self):
+        """Cuántas líneas deja ver el enfoque de línea: 0 (apagado), 1, 3 o 5, como el Lector inmersivo."""
+        return self._enfoque
+
+    @Property("QVariantList", constant=True)
+    def enfoques(self):
+        return [{"lineas": n, "texto": t} for n, t in ENFOQUES]
+
+    @Slot(int)
+    def fijarEnfoqueLineas(self, n: int) -> None:
+        if int(n) in [k for k, _t in ENFOQUES]:
+            self._enfoque = int(n)
+            self._ajustes.setValue("lectura/enfoqueLineas", self._enfoque)
+            self.ajustesCambiados.emit()
+
+    @Property(str, constant=True)
+    def colorVoz(self):
+        """El color del pasaje que suena (dato del documento: QML no inventa colores)."""
+        return COLOR_VOZ
+
+    @Property(str, constant=True)
+    def colorVelo(self):
+        """El color con que el enfoque de línea tapa lo que no se está leyendo."""
+        return COLOR_VELO
+
     # -------------------------------------------------------------------------------------------------- ajustes
     @Property(float, notify=vistaCambiada)
     def zoom(self):
@@ -1253,10 +1421,15 @@ def _fragmento(xpointer) -> int | None:
 
 def _quitar_fondos(doc) -> None:
     """Quita los fondos (las glosas pintadas antes) fragmento por fragmento, sin tocar el resto del formato (negritas,
-    anclas de los nodos)."""
+    anclas de los nodos).
+
+    **Dos pasadas, y no es por gusto**: escribir en el documento mientras se recorren sus fragmentos invalida el
+    recorrido y Qt se cae (se vio al pintar el pasaje de la voz, que parte los fragmentos en cualquier posición y deja
+    muchos pequeños: `tests/test_inmersivo.py`). Primero se apunta qué despintar y después se despinta."""
     from PySide6.QtCore import Qt
     from PySide6.QtGui import QTextCursor
 
+    porDespintar = []
     bloque = doc.begin()
     while bloque.isValid():
         it = bloque.begin()
@@ -1265,12 +1438,14 @@ def _quitar_fondos(doc) -> None:
             if fr.isValid() and fr.charFormat().background().style() != Qt.BrushStyle.NoBrush:
                 formato = fr.charFormat()
                 formato.clearBackground()
-                c = QTextCursor(doc)
-                c.setPosition(fr.position())
-                c.setPosition(fr.position() + fr.length(), QTextCursor.MoveMode.KeepAnchor)
-                c.setCharFormat(formato)
+                porDespintar.append((fr.position(), fr.length(), formato))
             it += 1
         bloque = bloque.next()
+    for posicion, largo, formato in porDespintar:
+        c = QTextCursor(doc)
+        c.setPosition(posicion)
+        c.setPosition(posicion + largo, QTextCursor.MoveMode.KeepAnchor)
+        c.setCharFormat(formato)
 
 
 def _cache_imagenes() -> Path:

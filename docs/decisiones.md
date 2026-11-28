@@ -273,8 +273,8 @@ o los mueve, y quedaban en «Leyendo ahora», atenuados y sin forma de quitarlos
 Con sus capturas, el autor encontró tres cosas más.
 
 - **Arrastrar la barra de desplazamiento cambiaba el ancho del margen.** El borde del `SplitView` de qqc2-desktop-style
-  recoge el ratón 6 px a cada lado de su raya y 12 px si ya está bajo el cursor (`containmentMask` de
-  `org/kde/desktop/SplitView.qml`); la barra de la hoja, pegada al borde y fina con el tema del autor, quedaba dentro de esa
+  recoge el ratón 6 px a cada lado de su raya y 12 px si ya está bajo el cursor (el `containmentMask` del `SplitView`
+  de `org.kde.desktop`); la barra de la hoja, pegada al borde y fina con el tema del autor, quedaba dentro de esa
   franja al llegar desde el margen. La barra del PDF y la del EPUB se apartan 14 px del borde (fuera de la franja); el borde
   conserva su aspecto (el autor no quería otro). Prueba: `tests/test_barra.py` (falla con HEAD: el margen pasaba de 780 a
   760 px y el libro no se movía).
@@ -373,3 +373,70 @@ la Guía con «Para un cuaderno» copió instrucciones idénticas a las guardada
 
 Prueba: `tests/test_cuaderno.py`; captura: `docs/figuras/nawinchay-cuaderno-real.png`.
 
+
+### §2.14 El Lector inmersivo: leer en voz alta, enfoque de línea y espaciado (2026-11-28)
+
+El autor leyó en LinkedIn sobre su «Immersive Reader» y lo quiso aquí. Es el Lector inmersivo de Microsoft, que LinkedIn
+incrusta en sus artículos: preferencias de texto, enfoque de línea y traducción, lectura en voz alta con resaltado
+sincronizado, y gramática (sílabas y partes del discurso en colores). Auditado contra Ñawinchay, media casa ya estaba:
+`AjustesLectura.qml` cubría casi entera la primera (fuente, tamaño, interlineado, columna, fondo), `DialogoDefinicion.qml`
+el diccionario, la Guía «leer en otra lengua», y el lector de flujo **es** el aislamiento del contenido. Faltaban tres
+piezas, y son las que entran: la voz, el enfoque de línea y los dos ajustes que faltaban del «Aa».
+
+**Se resalta la frase, no la palabra, porque el motor no da la palabra.** Es la decisión que manda sobre todo lo demás y
+se tomó midiendo, no leyendo documentación. En esta máquina el único motor es `speechd` sobre espeak-ng, y:
+
+| medido | resultado |
+|---|---|
+| `engineCapabilities()` | `Speak\|PauseResume`: **no** declara `WordByWordProgress` |
+| `sayingWord` en una lectura real | **0 emisiones** (la señal existe; el motor no la emite) |
+| `pause()` | **roto**: el estado nunca llega a `Paused` y la locución se corta (3,8 s de un texto de ~9 s) |
+| `stop()`, `rate` | bien (−0,75 → 6,3 s · +1,0 → 1,6 s en la misma frase) |
+| encadenar `say()` frase a frase | **hueco de ~0,00 s**: no se oye el corte |
+
+Las dos últimas filas son las que hacen barato el plan B. Como encadenar no se oye, decir frase a frase suena igual que
+decir el capítulo de corrido; y como la pausa de speechd no sirve, la pausa se hace aquí (`Reproduccion.pausar`: se calla
+el motor y se recuerda el tramo; al seguir, la frase se repite entera, que es lo que uno quiere tras una interrupción).
+El troceado, que era obligado, resuelve también la pausa rota y da gratis «frase anterior» y «frase siguiente».
+
+**Dos textos por tramo, y por eso el resaltado cae en su sitio.** espeak lee el español llano y los números bien («87 %»
+→ «ochenta y siete por ciento»; «1,96» → «uno coma noventa y seis»), pero destroza lo que abunda en un libro académico:
+«art. 14» → «artkatorce», «pp. 45-47» → «pepe cuarenta y cinco», «β₁» → «(el) vita (es)», soltando los marcadores
+literales. Arreglarlo exige cambiar el texto, y cambiarlo **en el sitio** correría todas las posiciones y rompería el
+anclaje. De ahí que `voz.Tramo` lleve `texto` (el del libro, cuyas posiciones son las del `QTextDocument`) y `dicho` (con
+las abreviaturas, las voladitas y las griegas en palabras). La misma tabla de abreviaturas evita además los cortes falsos:
+el punto de «art.» o de «p. ej.» no termina la frase.
+
+**El resaltado no es infraestructura nueva.** Lo pinta `Lector.pintarVoz` sobre el mismo `QTextDocument` que las glosas,
+con el mecanismo que ya existía (cambiar el formato en su lugar, sin recargar el texto ni perder el desplazamiento). Toca
+solo los dos tramos —el que se va y el que llega—, no el capítulo entero, porque `pintarFlujo` lo recorre todo y hacerlo
+cada dos segundos se notaría; y al despintar devuelve el color de la glosa que tapaba, así que un resaltado propio
+reaparece intacto cuando la voz pasa de largo. Pintarlo destapó dos defectos reales, uno de ellos viejo:
+
+- **`_quitar_fondos` se caía** (SIGSEGV): escribía en el documento mientras recorría sus fragmentos, y eso invalida el
+  recorrido. No saltaba porque las glosas dejan pocos fragmentos; el pasaje de la voz, que parte en cualquier posición,
+  deja muchos. Ahora son dos pasadas: primero se apunta qué despintar, después se despinta.
+- **`clearBackground()` fusionado no despinta nada**: `mergeCharFormat` solo aplica lo que el formato trae puesto, y
+  `clearBackground` justamente lo quita. Se despinta con un pincel `NoBrush`.
+
+**Escuchar es leer.** Mientras la voz habla, el reloj de la lectura cuenta y el avance sigue a la frase que suena, que es
+más exacto que la estimación del desplazamiento; y con la ventana en segundo plano el reloj **no** se detiene, porque un
+libro en voz alta se escucha sin mirarlo (`Lector.fijarEscuchando`). El vigía del `Flickable` deja de mirar mientras la
+voz arrastra la vista (`desplazandoVoz`), como ya hacía el PDF con su hoja anclada: ese vaivén no lo hizo quien lee.
+
+**La voz es de los libros de flujo.** Una hoja de PDF no es texto que fluya; volverla texto («aislar el contenido») es la
+pieza más valiosa que queda y toca el anclaje por rectángulo y página, así que va en su propia fase (estado.md).
+
+**El enfoque de línea** son dos velos sobre la vista (no sobre el contenido) con una banda de una, tres o cinco líneas,
+como Microsoft; sigue a la voz mientras habla y al ratón cuando calla. Su color, como el del papel y el de la voz, es un
+dato que da Python: en QML no se escriben colores. El de la voz es **gris pizarra**, y a propósito: las cinco intenciones
+son cinco tonos saturados (azul, verde, amarillo, morado, rojo), no queda ninguno libre, y lo que distingue a la voz es
+estar apagada —que es justo lo que dice que es una marca de paso y no un resaltado propio—.
+
+**Lo que no entra, y por qué.** Las partes del discurso en colores piden un etiquetador entrenado (spaCy
+`es_core_news_sm`): dependencia pesada para lo que menos sirve en lectura académica. El diccionario de imágenes necesita
+un banco licenciado. La traducción ya la cubre la Guía. Las sílabas son baratas (`pyphen` + `hyphen-es`) pero sirven a
+quien decodifica palabras, no a quien lee econometría: queda propuesta en estado.md y se hace si el autor la pide.
+
+Pruebas: `tests/test_voz.py` (troceado y reproducción, con un motor falso) y `tests/test_inmersivo.py` (pintado, enfoque,
+espaciado y reloj). Capturas: `docs/figuras/nawinchay-voz-{claro,oscuro}.png` y `-enfoque-{claro,oscuro}.png`.

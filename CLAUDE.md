@@ -51,3 +51,18 @@ tests/run.sh                                                    # motores, diari
 - La base no es WAL y el ciclo de cada hora de biblioteca-studio puede tenerla ocupada: un volcado fallido deja lo
   pendiente en el diario y se reintenta.
 - zsh no separa palabras: los bucles de capturas, con `bash -c`.
+- **La voz dice frases porque el motor no da palabras** (§2.14): `speechd` (el único de esta máquina, sobre espeak-ng)
+  no declara `WordByWordProgress` y no emite `sayingWord` ni una vez; su `pause()` además **corta** la locución y el
+  estado nunca llega a `Paused`. Por eso `voz.Reproduccion` hace la pausa (callar y recordar el tramo) y se encadena
+  `say()` frase a frase, que no deja hueco audible (~0,00 s medido). Antes de rediseñar nada, remedir con
+  `engineCapabilities()`: si algún día declara la palabra, el pincel ya está puesto.
+- **Un `Tramo` lleva dos textos**: `texto` (el del libro, cuyas posiciones son las del `QTextDocument`: con eso se
+  resalta) y `dicho` (abreviaturas, voladitas y griegas en palabras: con eso se habla). Expandirlas en el sitio correría
+  las posiciones y rompería el anclaje. La misma tabla evita cortar la frase en «art.» o «p. ej.».
+- **Escribir en un `QTextDocument` mientras se recorren sus fragmentos lo tumba** (SIGSEGV): `_quitar_fondos` apunta
+  primero y despinta después. Y `mergeCharFormat` solo aplica lo que el formato **trae puesto**, así que un
+  `clearBackground()` fusionado no despinta nada: se despinta con un pincel `NoBrush`.
+- El plugin del motor no viene con `libqt6texttospeech6`: hacen falta `qt6-speech-speechd-plugin` **y**
+  `python3-pyside6.qttexttospeech`, o `availableEngines()` sale vacío (la ventana lo dice y sigue andando).
+- Las capturas mueren con SIGSEGV si `QT_QPA_PLATFORMTHEME` trae cualquier valor (pasa también con `--libro ninguno`):
+  `export QT_QPA_PLATFORMTHEME=""` antes de `capturar.py`. `capturar.py --voz` usa un motor de muestra que no suena.

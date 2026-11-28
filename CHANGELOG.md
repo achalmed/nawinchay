@@ -6,6 +6,23 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Added
 
+- 2026-11-28 · **El Lector inmersivo** (decisiones §2.14), en tres piezas. **Leer en voz alta** el libro de flujo con el
+  pasaje resaltado mientras suena: menú «Voz», controles en la barra (frase anterior, leer o pausar, frase siguiente,
+  callar), «Leer» en la barra de la selección, F7 y Mayús+F7, la voz y la velocidad en su flotante, y al acabar el
+  capítulo sigue en el siguiente. Se resalta la **frase**, no la palabra, porque `speechd` no declara
+  `WordByWordProgress` ni emite `sayingWord`; y la pausa la hace Ñawinchay, porque la de speechd corta la locución.
+  **Enfoque de línea** de una, tres o cinco líneas, que sigue a la voz mientras habla y al ratón cuando calla.
+  **Espaciado de letras y de palabras** en «Aa», y las fuentes de legibilidad (Andika, Atkinson Hyperlegible,
+  OpenDyslexic, Lexend) ofrecidas si están instaladas.
+
+### Fixed
+
+- 2026-11-28 · `_quitar_fondos` se caía (SIGSEGV) al despintar un documento con muchos fragmentos pequeños: escribía
+  mientras recorría los fragmentos del `QTextDocument`, y eso invalida el recorrido. Ahora apunta primero y despinta
+  después. No saltaba con las glosas, que dejan pocos fragmentos; sí con el pasaje de la voz.
+
+### Added
+
 - 2026-11-24 · La ronda intercalada de la técnica 15: abierta una evaluación de un curso que se toma, el paquete trae lo
   que falló quien lee en las tres evaluaciones anteriores del mismo curso (lo omitido y lo entendido distinto de sus
   sesiones guardadas), para que la IA lo mezcle sin decir de qué módulo es.

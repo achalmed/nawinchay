@@ -1,7 +1,7 @@
 ---
 tipo: estado
 estado: activo
-actualizado: 2026-11-22
+actualizado: 2026-11-28
 ---
 # estado.md — nawinchay
 
@@ -12,6 +12,7 @@ viven en [docs/decisiones.md](docs/decisiones.md).
 
 | fecha | qué | dónde se ve |
 |---|---|---|
+| 2026-11-28 | **El Lector inmersivo** (decisiones §2.14; el autor lo pidió desde un post de LinkedIn): **leer en voz alta** el libro de flujo con el pasaje teñido mientras suena (menú «Voz», controles en la barra, «Leer» en la barra de la selección, F7, voz y velocidad en su flotante, y sigue en el capítulo siguiente); **enfoque de línea** por bandas, que sigue a la voz si habla y al ratón si calla; **espaciado de letras y de palabras** en «Aa» y las fuentes de legibilidad. Se resalta la frase y no la palabra porque se midió que `speechd` no declara `WordByWordProgress` ni emite `sayingWord`, y la pausa la hace Ñawinchay porque la de speechd corta la locución. De paso, un SIGSEGV viejo de `_quitar_fondos`. `tests/run.sh` (151) | `studio/nawinchay_app/voz.py`; `controladores/voz.py`; `tests/test_voz.py`; `tests/test_inmersivo.py`; `docs/figuras/nawinchay-voz-{claro,oscuro}.png`, `-enfoque-{claro,oscuro}.png` |
 | 2026-11-24 | **Prueba en vivo de un estudiante y sus arreglos** (Econometría I de CAF y Análisis de datos con Excel de la UNI): la obra breve entera, la técnica 15 sobre la evaluación entera, el rótulo del perfil, la clave para citar de una evaluación, las bases ausentes fuera del prompt, «Copiar la clave del curso», los archivos de Excel y las sesiones resueltas en el estante | `controladores/guia.py`; `cursos.py`; `estantes.py`; `tests/test_cursos.py` |
 | 2026-11-23 | **Las evaluaciones del curso bajo su módulo** (plan «aprender y enseñar», fase 2): los enunciados de las prácticas y exámenes de docencia en el estante del curso, reconocidos por la Guía al abrirlos; `CLASS_DIR` y `DATAFW_DIR` aislados en las pruebas | `cursos.py`; `estantes.py`; `tests/test_cursos.py` |
 | 2026-11-23 | **Cursos que tomo** (plan «aprender y enseñar», fase 2.1, 2.3 y 2.5): estante con los cursos de `curso-tomado.yml` y sus módulos en orden con su avance; la Guía con la técnica 15 y el perfil 27 (elegido solo en un módulo, con el curso en el paquete); el botón que abre las bases del módulo en Datafw Studio; fichar y repasar con los cursos como destino (`destinos`). `NOTES_DIR` aislado en las pruebas | `studio/nawinchay_app/cursos.py`; `estantes.py`; `guia.py`; `controladores/guia.py`; `tests/test_cursos.py` |
@@ -48,6 +49,11 @@ Nada.
 
 ## Por hacer
 
+- 2026-11-28 · dueño: **el autor** · **instalar el motor de voz**: `sudo apt install qt6-speech-speechd-plugin python3-pyside6.qttexttospeech` (el plugin no viene con `libqt6texttospeech6`, que ya está). Sin él la voz no sale en la ventana, que lo dice y sigue andando. La sesión no pudo (sudo pide clave) pero lo probó entero desempacando los .deb en un borrador.
+- 2026-11-28 · dueño: **el autor** · **juzgar si espeak-ng sirve para escuchar un libro**; si no, probar `piper` como módulo de salida de speech-dispatcher, sin tocar este código. Lo medible ya está en decisiones §2.14 y lo peor (las abreviaturas) lo arregla `voz.decible`; el timbre no se arregla desde aquí. Para oírlo: `spd-say -l es -r -20 "Se llama inversión en capital humano a todo gasto."`
+- 2026-11-28 · dueño: **el autor** · usar la voz y el enfoque de línea con un libro suyo y anotar aquí lo que no convenza (se probaron sin pantalla, sobre la muestra y con el motor real): si la frase es la unidad cómoda, si `voz.MAXIMO` parte demasiado y si el velo tapa demasiado en claro.
+- 2026-11-28 · dueño: director · **aislar el contenido de un PDF** para que «Aa», la voz y el enfoque valgan también ahí: la pieza que queda del Lector inmersivo y la más valiosa. `QPdfDocument.getAllText` da el texto de la hoja; lo caro es el anclaje, porque las glosas del PDF viven por rectángulo y página. Su propia fase.
+- 2026-11-28 · dueño: director · las **sílabas** (`pyphen` + `hyphen-es`), solo si el autor las pide (decisiones §2.14); y revisar por qué `capturar.py` muere con SIGSEGV si `QT_QPA_PLATFORMTHEME` trae cualquier valor (pasa también con `--libro ninguno`, así que no es del Lector inmersivo): esta tanda de capturas salió con esa variable vacía.
 - 2026-11-22 · dueño: **el autor** · usar el cuaderno con un libro suyo en su ventana (la ventana se probó sin pantalla,
   con datos aislados y el cuaderno real) y guardar una ficha de punta a punta. Apagar en el chat del cuaderno las
   herramientas Web y Google Drive (estaban activas).

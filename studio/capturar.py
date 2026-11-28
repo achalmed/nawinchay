@@ -23,6 +23,42 @@ AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 
 
+def _motor_de_muestra():
+    """Un motor de voz para las capturas: dice que está disponible, apunta lo que «dice» y **no suena**. Así la figura
+    muestra la voz andando (el pasaje teñido y la barra en «hablando») en una máquina sin el plugin de speechd, y una
+    captura nunca abre los altavoces. Se le pasa a `aplicacion.construir(motor_voz=…)`."""
+    from gui_comun.qt import QObject, Signal
+
+    class MotorDeMuestra(QObject):
+        terminado = Signal()
+
+        def __init__(self):
+            super().__init__()
+            self.dicho = []
+            self.motivo = ""
+
+        @property
+        def disponible(self):
+            return True
+
+        def voces(self):
+            return ["Spanish (Spain)", "Spanish (Spain)+Andrea", "Spanish (Latin America)"]
+
+        def fijar_voz(self, nombre):
+            pass
+
+        def fijar_velocidad(self, v):
+            pass
+
+        def decir(self, texto):
+            self.dicho.append(texto)
+
+        def callar(self):
+            pass
+
+    return MotorDeMuestra()
+
+
 def preparar_muestra(carpeta: Path) -> dict:
     """Los libros de muestra en carpetas con forma de Calibre (`Autora/Título (9001)/`), y en la base de lectura de
     muestra (LECTURA_DB ya fijada) dos glosas y el progreso de otros lectores. Devuelve las rutas de los libros."""
@@ -152,6 +188,8 @@ def main() -> int:
     parser.add_argument("--panel", default="", help="el panel lateral: glosas · pasadas · obra · repaso · lectura · guia · plan")
     parser.add_argument("--aa", action="store_true", help="abre «Aa» (fuente, tamaño, interlineado, columna y fondo) en un EPUB")
     parser.add_argument("--buscar", default="", help="busca ese texto en el libro abierto (la fila de «Buscar»)")
+    parser.add_argument("--voz", action="store_true", help="la voz leyendo (con un motor de muestra, que no suena): el pasaje resaltado y los controles")
+    parser.add_argument("--enfoque", type=int, default=0, help="el enfoque de línea: 1, 3 o 5 líneas (0, apagado)")
     parser.add_argument("--fondo", default="", help="papel · tema · sepia (el fondo de un libro de flujo)")
     parser.add_argument("--zoom", default="", help="ancho · hoja · un factor (1.25): el zoom del PDF")
     parser.add_argument("--doble", action="store_true", help="dos hojas lado a lado (PDF)")
@@ -204,7 +242,7 @@ def main() -> int:
 
     app = Aplicacion(aplicacion.APP_ID, aplicacion.NOMBRE, version=aplicacion.APP_VERSION, nombre_ajustes=aplicacion.APP_NAME)
     libros = preparar_muestra(Path(os.environ["NAWINCHAY_CAPTURA"]))
-    piezas = aplicacion.construir(app)
+    piezas = aplicacion.construir(app, motor_voz=_motor_de_muestra() if args.voz else None)
     lector, biblioteca = piezas["lector"], piezas["biblioteca"]
     # lo anotado «aquí» en la muestra: una cita y una duda en el PDF, un concepto en el EPUB (y se vuelca)
     lector.abrir(str(libros["pdf"]))
@@ -249,6 +287,7 @@ def main() -> int:
     lector.fijarZoom({"ancho": 0, "hoja": -1, "": 0}[args.zoom] if args.zoom in ("ancho", "hoja", "") else float(args.zoom))
     lector.fijarDobleHoja(args.doble)
     lector.fijarModoIndice("miniaturas" if args.miniaturas else "indice")
+    lector.fijarEnfoqueLineas(args.enfoque if args.enfoque in (0, 1, 3, 5) else 0)
     if not app.cargar(aplicacion.QML_DIR / "Main.qml"):
         return 1
     raiz = app.motor.rootObjects()[0]
@@ -279,6 +318,10 @@ def main() -> int:
                 lector.seleccionarFlujo(i, f + 40)
         if lector.abierto:
             lector.irA.emit(lector.hoja if lector.formato == "pdf" else lector.capitulo, 0.0)
+        if args.voz and lector.abierto and lector.formato != "pdf":
+            # la voz arranca en un pasaje del capítulo: su frase queda teñida y la barra, «hablando»
+            hallado = lector._mapa.buscar("Esa doble condición")
+            piezas["voz"].leerDesde(hallado[0] if hallado else 0)
         if args.panel:
             piezas["espacio"].fijarPanel(args.panel)
             est = piezas["estudio"]

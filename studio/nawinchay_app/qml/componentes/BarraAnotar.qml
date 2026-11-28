@@ -108,6 +108,17 @@ BarraFlotante {
                 QQC2.ToolTip.visible: hovered
                 QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
             }
+            // «Leer desde aquí»: la voz arranca en este pasaje (solo en un libro de flujo y con motor instalado)
+            QQC2.ToolButton {
+                text: "Leer"
+                icon.name: "media-playback-start"
+                visible: studio.voz.utilizable
+                display: raiz.compacta ? QQC2.AbstractButton.IconOnly : QQC2.AbstractButton.TextBesideIcon
+                onClicked: studio.acciones.accion("voz.desde").disparar()
+                QQC2.ToolTip.text: raiz.conAtajo("Leer en voz alta desde este pasaje", "voz.desde")
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+            }
             QQC2.ToolButton {
                 id: botonGuia
                 text: "Guía"

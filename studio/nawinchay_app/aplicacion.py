@@ -28,6 +28,7 @@ from nawinchay_app.controladores.fichador import Fichador
 from nawinchay_app.controladores.cuaderno import Cuaderno
 from nawinchay_app.controladores.guia import Guia
 from nawinchay_app.controladores.lector import Lector
+from nawinchay_app.controladores.voz import Voz
 
 APP_DIR = Path(__file__).resolve().parent
 QML_DIR = APP_DIR / "qml"
@@ -124,8 +125,11 @@ class Espacio(QObject):
             self.resumenCambiado.emit()
 
 
-def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
-    """Crea controladores y acciones y los expone al QML. Devuelve lo creado (para las pruebas y las capturas)."""
+def construir(app: Aplicacion, libro_inicial: str = "", motor_voz=None) -> dict:
+    """Crea controladores y acciones y los expone al QML. Devuelve lo creado (para las pruebas y las capturas).
+
+    `motor_voz` sustituye el motor de la voz: lo usan las capturas, que necesitan la voz «andando» sin motor
+    instalado y sin que suene nada (`capturar.py --voz`)."""
     consola = Consola()
     tareas = Tareas(consola)
     espacio = Espacio()
@@ -137,6 +141,7 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
     guia = Guia(lector, estudio)
     cuaderno = Cuaderno(lector, fichador)
     definidor = Definidor(lector)
+    voz = Voz(lector, motor=motor_voz)
     acciones = Acciones()
     acciones.estandar(NOMBRE, paneles=False)
     pedir = lambda que, **datos: (lambda *_: espacio.pedir.emit(que, datos))       # noqa: E731
@@ -240,6 +245,23 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
                            descripcion="Copia el prompt de esa técnica sobre el pasaje seleccionado; la Guía queda a la vista para pegar la respuesta")
     acciones.registrar("anotar.copiar", "&Copiar el pasaje con su página", "edit-copy", "Ctrl+Shift+C", "Anotar", habilitada=False,
                        al_disparar=pedir("copiar"))
+    # --- Voz (el Lector inmersivo): leer en voz alta el libro de flujo, frase a frase
+    acciones.registrar("voz.alternar", "&Leer en voz alta", "media-playback-start", "F7", "Voz", habilitada=False,
+                       al_disparar=lambda *_: voz.alternar(),
+                       descripcion="Lee el capítulo desde el pasaje seleccionado (o desde donde va), resaltando la frase que suena; "
+                                   "con la voz andando, la pausa")
+    acciones.registrar("voz.desde", "Leer desde &aquí", "media-playback-start", None, "Voz", habilitada=False,
+                       al_disparar=lambda *_: voz.leerSeleccion(),
+                       descripcion="Empieza a leer en voz alta en el pasaje seleccionado")
+    acciones.registrar("voz.detener", "&Callar la voz", "media-playback-stop", "Shift+F7", "Voz", habilitada=False,
+                       al_disparar=lambda *_: voz.detener())
+    acciones.registrar("voz.anterior", "Frase a&nterior", "media-skip-backward", "Ctrl+Shift+PgUp", "Voz", habilitada=False,
+                       al_disparar=lambda *_: voz.saltar(-1))
+    acciones.registrar("voz.siguiente", "Frase si&guiente", "media-skip-forward", "Ctrl+Shift+PgDown", "Voz", habilitada=False,
+                       al_disparar=lambda *_: voz.saltar(1))
+    acciones.registrar("voz.capitulos", "Seguir en el capítulo si&guiente", "media-playlist-repeat", None, "Voz", marcable=True,
+                       marcada=voz.seguirCapitulos, al_disparar=lambda *_: voz.fijarSeguirCapitulos(not voz.seguirCapitulos),
+                       descripcion="Al acabar el capítulo, la voz sigue en el siguiente sin que nadie toque nada")
     # --- Lectura (la base)
     acciones.registrar("base.simular", "&Simular el volcado", "system-run", StandardKey.Refresh, "Lectura", habilitada=False,
                        al_disparar=lambda *_: lector.simularVolcado(),
@@ -265,6 +287,7 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
         ("&Ir", ["ir.siguiente", "ir.anterior", "ir.hoja", "|", "ir.buscar"]),
         ("A&notar", ["anotar.resaltar", "|"] + [f"anotar.{c}" for c, *_r in INTENCIONES] + ["|", "anotar.nota", "anotar.fichar", "anotar.definir", "anotar.copiar", "|"] + [f"guia.{c}" for c in ("explicar", "vocabulario", "otra_lengua", "parrafo")]),
         ("&Lectura", ["base.simular", "base.volcar", "base.releer", "|", "base.auto", "|", "guia.copiar", "guia.pegar"]),
+        ("&Voz", ["voz.alternar", "voz.desde", "voz.detener", "|", "voz.anterior", "voz.siguiente", "|", "voz.capitulos"]),
         ("&Herramientas", ["ventana.paleta"]),
         ("A&justes", ["app.ajustes"]),
         ("Ay&uda", ["app.acerca"]),
@@ -288,6 +311,10 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
         acciones.habilitar("guia.copiar", abierto)
         acciones.habilitar("guia.pegar", abierto)
         acciones.habilitar("base.volcar", abierto and lector.pendiente)
+        for nombre in ("voz.alternar", "voz.detener", "voz.anterior", "voz.siguiente"):
+            acciones.habilitar(nombre, voz.utilizable)      # solo con motor y un libro de flujo abierto
+        acciones.habilitar("voz.desde", voz.utilizable and lector.haySeleccion)
+        acciones.marcar("voz.capitulos", voz.seguirCapitulos)
         for c, *_r in INTENCIONES:
             acciones.habilitar(f"anotar.{c}", lector.haySeleccion)
         acciones.habilitar("anotar.nota", lector.haySeleccion)
@@ -316,7 +343,7 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
             espacio.fijarResumen(biblioteca.resumen)
 
     for senal in (lector.cambiado, lector.seleccionCambiada, lector.glosasCambiadas, lector.baseCambiada, lector.ajustesCambiados, lector.vistaCambiada, espacio.vistaCambiada,
-                  espacio.panelCambiado):
+                  espacio.panelCambiado, voz.estadoCambiado, voz.ajustesCambiados):
         senal.connect(disponibilidad)
     for senal in (lector.cambiado, lector.posicionCambiada, lector.baseCambiada, biblioteca.cambiado):
         senal.connect(resumen)
@@ -326,6 +353,7 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
     estudio.aviso.connect(espacio.aviso)
     guia.aviso.connect(espacio.aviso)
     cuaderno.aviso.connect(espacio.aviso)
+    voz.aviso.connect(espacio.aviso)
     definidor.consultada.connect(guia.registrarConsulta)
     guia.irAPanel.connect(lambda n: (espacio.fijarPanel(n), espacio.pedir.emit("panel", {})))
     biblioteca.recargar()
@@ -333,10 +361,12 @@ def construir(app: Aplicacion, libro_inicial: str = "") -> dict:
     resumen()
 
     piezas = dict(consola=consola, tareas=tareas, espacio=espacio, biblioteca=biblioteca, lector=lector, fichador=fichador,
-                  estudio=estudio, guia=guia, cuaderno=cuaderno, estadisticas=estadisticas, definidor=definidor, acciones=acciones)
+                  estudio=estudio, guia=guia, cuaderno=cuaderno, estadisticas=estadisticas, definidor=definidor, voz=voz,
+                  acciones=acciones)
     for nombre, objeto in piezas.items():
         app.exponer(nombre, objeto)
     app.exponer("descripcionStudio", DESCRIPCION)
+    app.app.aboutToQuit.connect(voz.detener)                 # nada de una voz hablando sola al salir
     app.app.aboutToQuit.connect(lector.cerrar)               # lo pendiente se vuelca al salir
     from nawinchay_app import guia as _gu
     app.app.aboutToQuit.connect(_gu.vaciar_para_ia)           # los PDF por partes para la IA son de usar y tirar

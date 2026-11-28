@@ -11,6 +11,7 @@ import GuiComun
 ColumnLayout {
     id: raiz
     readonly property var lector: studio.lector
+    readonly property var voz: studio.voz
     readonly property bool flujo: lector.formato !== "pdf"
     property bool buscando: false
     // a ancho de celular, la barra se queda con lo esencial (el índice y el margen viven en cajones, el zoom con los dedos)
@@ -101,10 +102,69 @@ ColumnLayout {
             visible: raiz.flujo
             text: "Aa"
             elegida: aa.visible
-            descripcion: "Fuente, tamaño, interlineado, columna y fondo"
+            descripcion: "Fuente, tamaño, interlineado, espaciado, columna, fondo y enfoque de línea"
             onClicked: aa.open()
             Accessible.name: "Ajustes de lectura"
             AjustesLectura { id: aa; objectName: "ajustesLectura"; y: botonAa.height + Kirigami.Units.smallSpacing }
+        }
+        // leer en voz alta, frase a frase (el pasaje que suena queda resaltado): solo en un libro de flujo y con motor
+        GrupoOpciones {
+            visible: raiz.voz.utilizable && !raiz.estrecha
+            titulo: "Voz"
+            QQC2.ToolButton {
+                icon.name: "media-skip-backward"
+                enabled: raiz.voz.activa
+                onClicked: raiz.voz.saltar(-1)
+                QQC2.ToolTip.text: "Frase anterior (Ctrl+Mayús+Re Pág)"
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                Accessible.name: "Frase anterior"
+            }
+            QQC2.ToolButton {
+                icon.name: raiz.voz.hablando ? "media-playback-pause" : "media-playback-start"
+                onClicked: raiz.voz.alternar()
+                QQC2.ToolTip.text: raiz.voz.hablando ? "Pausar la voz (F7)" : "Leer en voz alta desde aquí (F7)"
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                Accessible.name: raiz.voz.hablando ? "Pausar la voz" : "Leer en voz alta"
+            }
+            QQC2.ToolButton {
+                icon.name: "media-skip-forward"
+                enabled: raiz.voz.activa
+                onClicked: raiz.voz.saltar(1)
+                QQC2.ToolTip.text: "Frase siguiente (Ctrl+Mayús+Av Pág)"
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                Accessible.name: "Frase siguiente"
+            }
+            QQC2.ToolButton {
+                icon.name: "media-playback-stop"
+                enabled: raiz.voz.activa
+                onClicked: raiz.voz.detener()
+                QQC2.ToolTip.text: "Callar la voz (Mayús+F7)"
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                Accessible.name: "Callar la voz"
+            }
+        }
+        // los ajustes de la voz, en su flotante (el motor ofrece más de cien voces); en el celular, el botón de leer
+        OpcionColor {
+            id: botonVoz
+            visible: raiz.voz.utilizable
+            icon.name: raiz.estrecha && raiz.voz.hablando ? "media-playback-pause" : "audio-speakers-symbolic"
+            elegida: raiz.voz.activa || ajustesVoz.visible
+            descripcion: raiz.estrecha ? "Leer en voz alta" : "La voz, la velocidad y los capítulos"
+            atajo: raiz.estrecha ? "F7" : ""
+            onClicked: raiz.estrecha ? raiz.voz.alternar() : ajustesVoz.open()
+            Accessible.name: raiz.estrecha ? "Leer en voz alta" : "Ajustes de la voz"
+            AjustesVoz { id: ajustesVoz; objectName: "ajustesVoz"; y: botonVoz.height + Kirigami.Units.smallSpacing }
+        }
+        // por dónde va la voz: «frase 12 de 84»
+        QQC2.Label {
+            visible: raiz.voz.activa && !raiz.angosta
+            text: raiz.voz.cuenta
+            opacity: 0.7
+            font.features: { "tnum": 1 }
         }
         Item { Layout.fillWidth: true }
         QQC2.Label { text: "Intención"; opacity: 0.7; visible: !raiz.angosta }
