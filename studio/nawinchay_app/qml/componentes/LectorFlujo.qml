@@ -63,6 +63,7 @@ Flickable {
             raiz.desplazandoVoz = true
             raiz.contentY = Math.max(0, Math.min(tope, tramo.arriba - centro))
             raiz.bandaManual = Math.max(0, Math.min(raiz.height - banda.alto, tramo.arriba - raiz.contentY))
+            raiz.voz.fijarDondeLeo(raiz.voz.tramoInicio)      // si se calla aquí, «Leer» sigue por esta frase
             Qt.callLater(() => { raiz.desplazandoVoz = false })
             return
         }
@@ -113,9 +114,11 @@ Flickable {
         id: banda
         readonly property int lineas: raiz.lector.enfoqueLineas
         // Las líneas que pidió quien lee, o la frase que suena si es más alta: una banda de tres líneas sobre una frase
-        // de cuatro dejaría bajo el velo parte de lo que se está diciendo.
-        readonly property real alto: Math.min(raiz.height,
-            Math.max(medidas.height * Math.max(1, lineas) * raiz.lector.interlineado, raiz.altoVoz))
+        // de cuatro dejaría bajo el velo parte de lo que se está diciendo. El **paso** de las flechas sigue siendo
+        // `altoPedido`: si fuera el alto crecido, cada ↓ saltaría lo que midiera la frase y la banda caería en sitios
+        // distintos cada vez.
+        readonly property real altoPedido: medidas.height * Math.max(1, lineas) * raiz.lector.interlineado
+        readonly property real alto: Math.min(raiz.height, Math.max(altoPedido, raiz.altoVoz))
         // La banda **empieza arriba** y baja a medida que se lee; no persigue al ratón (esa posición no descuenta el
         // desplazamiento y en un libro largo la clavaba al fondo). Se mueve con las flechas ↑↓, con los dos botones o
         // poniéndola de un clic donde se quiera; al llegar al borde es la hoja la que corre. Si la voz habla, la lleva
@@ -130,22 +133,34 @@ Flickable {
     property real bandaManual: 0
     // el alto de la frase que suena, 0 si la voz calla: lo mide `traerLaVoz` y lo usa la banda para no taparla
     property real altoVoz: 0
-    // Una banda más abajo (o más arriba). Mientras quepa en la vista baja la banda; cuando toca el borde, es la hoja
-    // la que corre y la banda se queda pegada a ese borde: así se lee de corrido sin perder de vista dónde se va.
+    // Una banda más abajo (o más arriba). Se cuenta en el **contenido**: la banda avanza un paso de donde esté, y la
+    // hoja corre solo lo justo para que siga viéndose. (Antes se movía la vista un paso *y además* se pegaba la banda
+    // al borde, así que cerca del final de la hoja un solo ↓ la mandaba dos o tres renglones más lejos de la cuenta.)
     function pasarBanda(delta) {
-        const paso = banda.alto
-        const siguiente = raiz.bandaManual + delta * paso
-        if (siguiente >= 0 && siguiente + paso <= raiz.height) {
-            raiz.bandaManual = siguiente
-            return
-        }
+        const paso = banda.altoPedido
         const tope = Math.max(0, raiz.contentHeight - raiz.height)
-        raiz.contentY = Math.max(0, Math.min(tope, raiz.contentY + delta * paso))
-        raiz.bandaManual = delta > 0 ? Math.max(0, raiz.height - paso) : 0
+        const destino = raiz.contentY + raiz.bandaManual + delta * paso     // dónde queda la banda en el contenido
+        const minimo = Math.max(0, Math.min(tope, destino + banda.alto - raiz.height))
+        const maximo = Math.max(0, Math.min(tope, destino))
+        raiz.contentY = Math.max(minimo, Math.min(maximo, raiz.contentY))
+        raiz.bandaManual = Math.max(0, Math.min(raiz.height - banda.alto, destino - raiz.contentY))
+        raiz.dondeLeo()
     }
     // poner la banda de un clic donde se quiera leer (en coordenadas de la vista)
     function ponerBandaEn(yContenido) {
         raiz.bandaManual = Math.max(0, Math.min(raiz.height - banda.alto, yContenido - raiz.contentY - banda.alto / 2))
+        raiz.dondeLeo()
+    }
+    // **La banda es dónde se está leyendo**: cada vez que se mueve se lo dice a la voz, que arranca ahí («Leer» sin
+    // selección) y, si ya está hablando, salta a esa frase. Lo dice la vista porque es la única que sabe qué renglón
+    // tiene debajo la banda: la posición guardada del lector va por fracción y es del EPUB, así que en un PDF leído
+    // como texto «Leer» arrancaba siempre en el principio de la hoja y la voz se iba por arriba con el enfoque abajo.
+    function dondeLeo() {
+        if (lector.enfoqueLineas <= 0) return
+        const pos = texto.positionAt(1, raiz.contentY + banda.arriba - columna.y - texto.y + 1)
+        if (pos < 0) return
+        raiz.voz.fijarDondeLeo(pos)
+        if (raiz.voz.hablando) raiz.voz.leerDesde(pos)
     }
     // Las flechas con el enfoque puesto: ↑↓ mueven la banda, ←→ pasan de hoja. Vive una sola vez aquí y la llaman los
     // dos manejadores, porque el teclado llega a la vista o al texto según dónde se haya hecho clic.
@@ -169,9 +184,12 @@ Flickable {
         delegate: QQC2.RoundButton {
             required property var modelData
             parent: raiz
-            x: raiz.width - width - Kirigami.Units.largeSpacing
-            y: raiz.contentY + (modelData.signo < 0 ? raiz.bandaArriba - height - Kirigami.Units.smallSpacing
-                                                    : raiz.bandaArriba + banda.alto + Kirigami.Units.smallSpacing)
+            // Cuelgan del Flickable (`parent: raiz`), así que sus coordenadas son **las de la vista**: sumarles
+            // `contentY`, como hacen los velos —que sí van en el contenido—, los mandaba fuera de la pantalla en
+            // cuanto se bajaba por la hoja, y desaparecían. Se apartan del carril de la barra de desplazamiento.
+            x: raiz.width - width - Kirigami.Units.gridUnit * 2
+            y: modelData.signo < 0 ? raiz.bandaArriba - height - Kirigami.Units.smallSpacing
+                                   : raiz.bandaArriba + banda.alto + Kirigami.Units.smallSpacing
             z: 6
             icon.name: modelData.icono
             onClicked: raiz.pasarBanda(modelData.signo)

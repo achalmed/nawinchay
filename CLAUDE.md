@@ -82,6 +82,10 @@ tests/run.sh                                                    # motores, diari
   tampoco avanzan solas, así que antes de mirar (o de capturar) dónde quedó pintada la banda hay que apagar su
   `Behavior`; y la disposición del texto llega **después** del `textChanged`, por eso la frase de la voz se vuelve a
   traer en `onContentHeightChanged`, que es lo que cambia cuando ya está dispuesto.
+- **Dentro de un `Flickable` conviven dos sistemas de coordenadas**: lo que cuelga del `contentItem` (lo normal, como
+  los dos velos del enfoque) va en el contenido y necesita `raiz.contentY +` para quedarse quieto en la vista; lo que
+  lleva `parent: raiz` (el fondo, los botones ↑↓ de la banda) va **en la vista**, y sumarle `contentY` lo echa fuera de
+  la pantalla en cuanto se baja por la hoja. No se ve en las capturas, que siempre salen con la hoja arriba.
 - El plugin del motor no viene con `libqt6texttospeech6`: hacen falta `qt6-speech-speechd-plugin` **y**
   `python3-pyside6.qttexttospeech`, o `availableEngines()` sale vacío (la ventana lo dice y sigue andando).
 - Las capturas mueren con SIGSEGV si `QT_QPA_PLATFORMTHEME` trae cualquier valor (pasa también con `--libro ninguno`):

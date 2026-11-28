@@ -16,6 +16,15 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   hubiera descartado en medio (el eje de años de un gráfico salía dentro del pasaje). Ahora va por tramos seguidos.
 - 2026-11-28 · **El enfoque de línea empieza arriba y avanza al leer**: se mueve con ↑ y ↓, con los dos botones o
   poniéndolo de un clic donde se quiera; al llegar al borde corre la hoja. Con ← y → se pasa de hoja.
+- 2026-11-28 · **La lectura en voz alta empieza donde está el enfoque** y lo sigue: moverlo con ↑↓, con los botones
+  o de un clic lleva allí la voz. Antes «Leer» arrancaba en el principio del capítulo —en un PDF leído como texto
+  siempre, porque la posición guardada va por fracción y es del EPUB—, así que la voz se quedaba leyendo arriba
+  mientras el enfoque bajaba.
+- 2026-11-28 · **Los botones ↑↓ de la banda desaparecían al bajar por la hoja**: llevaban sumado el desplazamiento,
+  como los velos, pero cuelgan de la vista y no del contenido, así que se iban de la pantalla. Además se apartan del
+  carril de la barra de desplazamiento, donde se solapaban con ella.
+- 2026-11-28 · **Un solo ↓ movía la banda más de un paso** cerca del final de la hoja: se desplazaba la vista un paso
+  y *además* se pegaba la banda al borde. Ahora el paso se cuenta en el contenido y la hoja corre solo lo justo.
 - 2026-11-28 · **El enfoque se quedaba arriba mientras la voz seguía leyendo abajo** (lo vio el autor en la hoja 15 de
   su Mankiw): la voz movía **solo la vista** para dejar su frase dentro de la banda, y eso falla en cuanto no queda
   desplazamiento —el final de un capítulo, o cualquiera más corto que la ventana—. Ahora, mientras la voz habla, es la

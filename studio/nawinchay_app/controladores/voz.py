@@ -121,6 +121,7 @@ class Voz(QObject):
         self._seguir_capitulos = str(self._ajustes.value("voz/seguirCapitulos", "true")).lower() != "false"
         self._motor = motor if motor is not None else MotorQt(self)
         self._texto = ""
+        self._donde = -1                           # dónde está la banda del enfoque, si el QML lo ha dicho
         self._cadena_capitulo = False              # ¿la voz pidió el cambio de capítulo (para seguir sola)?
         self._motor.terminado.connect(self._al_terminar)
         lector.unidadCambiada.connect(self._al_cambiar_unidad)
@@ -138,6 +139,7 @@ class Voz(QObject):
 
     def _al_cambiar_unidad(self) -> None:
         self._cargar()
+        self._donde = -1                           # la banda vuelve arriba con el capítulo; lo dirá el QML al moverla
         if self._cadena_capitulo:                  # veníamos leyendo: se sigue sin que nadie toque nada
             self._cadena_capitulo = False
             self._arrancar(0)
@@ -146,6 +148,7 @@ class Voz(QObject):
 
     def _al_cambiar_libro(self) -> None:
         self.detener()
+        self._donde = -1
         self._cargar()
 
     # ---------------------------------------------------------------------------------------------- propiedades
@@ -267,13 +270,27 @@ class Voz(QObject):
         self._cargar()
         self._arrancar(max(0, int(posicion)))
 
+    @Slot(int)
+    def fijarDondeLeo(self, posicion: int) -> None:
+        """Dónde está la banda del enfoque, en posiciones del capítulo. Lo dice el QML cada vez que la mueve, porque es
+        el único que sabe qué renglón tiene debajo; `posicionCapitulo` no sirve (va por fracción y es del EPUB, así que
+        en un PDF leído como texto vale siempre 0)."""
+        self._donde = max(-1, int(posicion))
+
     @Slot()
     def leerSeleccion(self) -> None:
-        """Desde el pasaje seleccionado; sin selección, desde donde se está leyendo."""
+        """Desde el pasaje seleccionado; sin selección, desde donde está el enfoque, y si no lo hay, desde donde se
+        estaba leyendo."""
         if not self._aviso_si_falta():
             return
         self._cargar()
-        self._arrancar(self._lector.inicioSeleccionFlujo if self._lector.haySeleccion else self._lector.posicionCapitulo)
+        if self._lector.haySeleccion:
+            desde = self._lector.inicioSeleccionFlujo
+        elif self._donde >= 0:
+            desde = self._donde
+        else:
+            desde = self._lector.posicionCapitulo
+        self._arrancar(desde)
 
     @Slot()
     def alternar(self) -> None:

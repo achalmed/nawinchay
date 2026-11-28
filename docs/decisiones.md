@@ -431,7 +431,11 @@ seguía al ratón, y el autor lo encontró roto en una macroeconomía de 864 hoj
 desplazamiento, así que al bajar por el libro crecía sin límite y el recorte clavaba la banda al fondo. Lo correcto era
 además lo que hace Microsoft.) **Cuando la voz habla, la banda va a la frase que suena** y la vista la deja en el
 centro; y crece si la frase es más alta, porque una banda de tres líneas sobre una frase de cuatro dejaría bajo el velo
-parte de lo que se está diciendo. Mover solo la vista, como se hizo primero, falla en cuanto no queda desplazamiento
+parte de lo que se está diciendo (el **paso** de las flechas sigue siendo el de las líneas elegidas: si fuera el alto
+crecido, cada ↓ saltaría lo que midiera la frase). Y al revés: **la banda es dónde se lee**, así que «Leer» arranca en
+el renglón que tiene debajo y, si la voz ya habla, moverla lleva allí la lectura. Quien lo dice es la vista, la única
+que sabe qué hay bajo la banda: la posición guardada del lector va por fracción y es del EPUB, de modo que en un PDF
+leído como texto valía siempre 0 y la voz arrancaba en lo alto de la hoja por mucho que el enfoque estuviera abajo. Mover solo la vista, como se hizo primero, falla en cuanto no queda desplazamiento
 —el final de un capítulo, o cualquiera más corto que la ventana—: ahí la banda se quedaba arriba y la voz seguía
 leyendo debajo del velo (el autor lo vio en la hoja 15 de su Mankiw). Su color, como el del papel y el de la voz, es un
 dato que da Python: en QML no se escriben colores. El de la voz es **gris pizarra**, y a propósito: las cinco intenciones

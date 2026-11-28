@@ -116,6 +116,12 @@ def main() -> int:
         desvio = (columna.property("y") or 0) + (edit.property("y") or 0) - flujo.property("contentY")
         return primera.y() + desvio, ultima.y() + ultima.height() + desvio
 
+    def botones_de_la_banda(flujo):
+        """Los dos botones ↑↓, en coordenadas de la **vista** (por su sitio en pantalla, no por su `y`: así se ve
+        dónde se pintan de verdad). Cuelgan del Flickable, no del contenido, y no salen en `findChildren`."""
+        return sorted((b.mapToItem(flujo, 0, 0).y(), b.property("height")) for b in flujo.childItems()
+                      if b.metaObject().className().startswith("RoundButton"))
+
     def banda_pintada(flujo, velos):
         """La banda tal como se ve: lo que dejan libre los dos velos. El de arriba está siempre en `contentY`; el de
         abajo, más allá, porque la banda nunca mide cero."""
@@ -164,6 +170,49 @@ def main() -> int:
                 al_final += 1                      # al final del capítulo ya no hay desplazamiento: baja la banda
             motor.terminado.emit()
             bombear(40)
+        # Los dos botones de la banda, con la hoja bajada. El fallo que esto fija: llevaban `contentY` sumado —como
+        # los velos, que sí van en el contenido— y en cuanto se bajaba por la hoja se iban de la pantalla. Va en este
+        # escenario y no en el de las flechas porque aquí la ventana es más baja que el capítulo y hay hoja que bajar.
+        cy0 = flujo.property("contentY")
+        antes_b = botones_de_la_banda(flujo)
+        flujo.setProperty("contentY", cy0 + 60)
+        bombear(20)
+        corrio = abs(flujo.property("contentY") - cy0) > 1
+        despues_b = botones_de_la_banda(flujo)
+        flujo.setProperty("contentY", cy0)
+        bombear(20)
+        print(f"botones={[(round(y), round(h)) for y, h in antes_b]} tras_bajar={[round(y) for y, _h in despues_b]}")
+        exigir(corrio, "la hoja no se pudo bajar: la comprobación de los botones no comprobó nada")
+        exigir(len(antes_b) == 2, f"no hallé los dos botones de la banda (hallé {len(antes_b)})")
+        exigir(antes_b == despues_b, "los botones de la banda se mueven con el desplazamiento: al bajar por la hoja "
+                                     "se van fuera de la vista")
+        exigir(all(0 <= y and y + h <= alto for y, h in antes_b),
+               f"los botones de la banda caen fuera de la vista ({antes_b}, vista 0..{alto:.0f})")
+
+        # «Leer» arranca donde está la banda, y moverla mientras habla mueve la lectura (lo pidió el autor: la voz se
+        # le quedaba leyendo arriba mientras él bajaba el enfoque).
+        voz.detener()
+        while lector.unidad > 1:                    # el capítulo más largo de la muestra, que da sitio para bajar
+            lector.paso(-1)
+        lector.paso(1)
+        bombear(40)
+        flujo.setProperty("contentY", 0.0)
+        QMetaObject.invokeMethod(flujo, "ponerBandaEn", Q_ARG("QVariant", 0.0))     # la banda arriba, como un clic
+        bombear(30)
+        for _ in range(2):                          # y dos bandas más abajo, con la voz callada
+            QMetaObject.invokeMethod(flujo, "pasarBanda", Q_ARG("QVariant", 1))
+            bombear(20)
+        voz.leerSeleccion()
+        bombear(30)
+        primera = voz.tramoInicio
+        exigir(primera > 0, "«Leer» no arrancó donde estaba la banda, dos bandas más abajo: arrancó en el "
+                            "principio del capítulo")
+        QMetaObject.invokeMethod(flujo, "pasarBanda", Q_ARG("QVariant", 1))
+        bombear(40)
+        print(f"leer_desde_la_banda={primera} tras_bajar={voz.tramoInicio} hablando={voz.hablando}")
+        exigir(voz.hablando, "al mover la banda la voz se calló")
+        exigir(voz.tramoInicio > primera, "bajar la banda mientras la voz habla no movió la lectura: la voz se queda "
+                                          "leyendo arriba mientras el enfoque está abajo")
         print(f"frases={frases} centradas={centradas} al_final={al_final}")
         exigir(frases >= 6, f"la voz no avanzó lo bastante ({frases} frases)")
         exigir(centradas >= 1, "ninguna frase cayó con sitio para centrar: la prueba no comprobó el centro")
