@@ -21,7 +21,6 @@ Flickable {
     // mientras la voz arrastra la vista, el vigía del reloj no mira: ese desplazamiento no lo hizo quien lee (la voz ya
     // le dice al lector por dónde va, y con la frase exacta, no con la estimación del desplazamiento)
     property bool desplazandoVoz: false
-    property real yPuntero: -1                 // dónde está el ratón: el enfoque de línea lo sigue cuando la voz calla
     clip: true
     contentWidth: width
     contentHeight: columna.height + margen * 2
@@ -51,6 +50,12 @@ Flickable {
         const y = raiz.yDelTramo(raiz.voz.tramoInicio)
         if (y < 0) return
         const alto = texto.positionToRectangle(raiz.voz.tramoInicio).height
+        if (raiz.lector.enfoqueLineas > 0) {           // con el enfoque puesto, la frase va dentro de la banda
+            raiz.desplazandoVoz = true
+            raiz.contentY = Math.max(0, Math.min(raiz.contentHeight - raiz.height, y - raiz.bandaArriba))
+            Qt.callLater(() => { raiz.desplazandoVoz = false })
+            return
+        }
         if (y >= raiz.contentY + raiz.height * 0.15 && y + alto <= raiz.contentY + raiz.height * 0.85) return
         raiz.desplazandoVoz = true
         raiz.contentY = Math.max(0, Math.min(raiz.contentHeight - raiz.height, y - raiz.height / 3))
@@ -65,7 +70,6 @@ Flickable {
     }
     property bool ubicada: false
     onContentYChanged: if (ubicada && !desplazandoVoz) vigia.restart()
-    HoverHandler { onPointChanged: raiz.yPuntero = point.position.y }       // no consume clics: la selección sigue igual
     Component.onCompleted: Qt.callLater(() => { raiz.ubicada = true })
     Timer {
         id: vigia
@@ -98,21 +102,36 @@ Flickable {
         id: banda
         readonly property int lineas: raiz.lector.enfoqueLineas
         readonly property real alto: medidas.height * Math.max(1, lineas) * raiz.lector.interlineado
-        // la banda sigue a la voz mientras habla; si calla, al ratón; y sin ninguno de los dos, al centro de la vista
-        readonly property real centro: {
-            if (raiz.voz.activa && raiz.voz.tramoInicio >= 0) {
-                const y = raiz.yDelTramo(raiz.voz.tramoInicio) - raiz.contentY
-                if (y > -alto && y < raiz.height + alto) return y + alto / 2
-            }
-            if (raiz.yPuntero >= 0) return raiz.yPuntero
-            return raiz.height / 2
-        }
-        readonly property real arriba: Math.max(0, Math.min(raiz.height - alto, centro - alto / 2))
+        // La banda se queda quieta y el texto pasa por ella (como el Lector inmersivo): no sigue al ratón, que además
+        // da una posición sin descontar el desplazamiento y en un libro largo la clavaba al fondo. Si la voz habla, es
+        // la vista la que se mueve para dejar la frase dentro de la banda (`traerLaVoz`), no la banda la que persigue.
+        readonly property real arriba: Math.max(0, Math.min(raiz.height - alto, raiz.height * 0.38))
     }
     // se anima el desplazamiento de la banda, no la posición del velo: así la banda se desliza y el velo no se queda
     // atrás cuando se desplaza la hoja (el velo va pegado a `contentY`)
     property real bandaArriba: banda.arriba
     Behavior on bandaArriba { NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic } }
+    // las dos flechas del enfoque: el texto pasa por la banda de una en una (la banda no se mueve)
+    function pasarBanda(delta) {
+        raiz.contentY = Math.max(0, Math.min(raiz.contentHeight - raiz.height, raiz.contentY + delta * banda.alto))
+    }
+    Repeater {
+        model: raiz.lector.enfoqueLineas > 0 ? [{ "signo": -1, "icono": "go-up" }, { "signo": 1, "icono": "go-down" }] : []
+        delegate: QQC2.RoundButton {
+            required property var modelData
+            parent: raiz
+            x: raiz.width - width - Kirigami.Units.largeSpacing
+            y: raiz.contentY + (modelData.signo < 0 ? raiz.bandaArriba - height - Kirigami.Units.smallSpacing
+                                                    : raiz.bandaArriba + banda.alto + Kirigami.Units.smallSpacing)
+            z: 6
+            icon.name: modelData.icono
+            onClicked: raiz.pasarBanda(modelData.signo)
+            Accessible.name: modelData.signo < 0 ? "Banda anterior" : "Banda siguiente"
+            QQC2.ToolTip.text: Accessible.name
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+        }
+    }
     Rectangle {
         visible: raiz.lector.enfoqueLineas > 0
         x: 0

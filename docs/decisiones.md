@@ -428,7 +428,10 @@ voz arrastra la vista (`desplazandoVoz`), como ya hacía el PDF con su hoja ancl
 pieza más valiosa que queda y toca el anclaje por rectángulo y página, así que va en su propia fase (estado.md).
 
 **El enfoque de línea** son dos velos sobre la vista (no sobre el contenido) con una banda de una, tres o cinco líneas,
-como Microsoft; sigue a la voz mientras habla y al ratón cuando calla. Su color, como el del papel y el de la voz, es un
+como Microsoft. La banda **se queda quieta** y el texto pasa por ella con dos flechas; cuando la voz habla, es la vista
+la que se mueve para dejar la frase dentro. (Al principio seguía al ratón, y el autor lo encontró roto en una
+macroeconomía de 864 hojas: esa posición no descuenta el desplazamiento, así que al bajar por el libro crecía sin
+límite y el recorte clavaba la banda al fondo. Lo correcto era además lo que hace Microsoft.) Su color, como el del papel y el de la voz, es un
 dato que da Python: en QML no se escriben colores. El de la voz es **gris pizarra**, y a propósito: las cinco intenciones
 son cinco tonos saturados (azul, verde, amarillo, morado, rojo), no queda ninguno libre, y lo que distingue a la voz es
 estar apagada —que es justo lo que dice que es una marca de paso y no un resaltado propio—.

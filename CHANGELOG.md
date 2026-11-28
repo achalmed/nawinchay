@@ -4,6 +4,14 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- 2026-11-28 · **El enfoque de línea se quedaba al fondo de la vista** (lo encontró el autor leyendo una macroeconomía
+  de 864 hojas en modo texto): la banda seguía al ratón, y esa posición no descuenta el desplazamiento, así que al bajar
+  por un libro largo el valor crecía y el recorte la clavaba abajo. La banda ya no sigue al ratón: se queda quieta y el
+  texto pasa por ella con dos flechas, como en el Lector inmersivo; cuando la voz habla, es la vista la que se mueve
+  para dejar la frase dentro de la banda.
+
 ### Added
 
 - 2026-11-28 · **La hoja de un PDF, leída como texto** (decisiones §2.15): un conmutador «Hoja · Texto» (Ctrl+T) muestra
