@@ -37,6 +37,7 @@ COLOR_VOZ = "#64748b"
 COLOR_VELO = "#0e0e12"
 ENFOQUES = ((0, "Sin enfoque"), (1, "Una línea"), (3, "Tres líneas"), (5, "Cinco líneas"))
 VISTAS_PDF = ("hoja", "texto", "paralelo")     # cómo se lee un PDF: impresa, corrida, o las dos a la vez
+VENTANA_SEGUIMIENTO = 40      # caracteres que se miran para hallar el renglón que se lee (leyendo en paralelo)
 ESPACIADOS = (0.0, 0.05, 0.1, 0.2, 0.3)        # em: lo que suma «Espaciado» a letras y palabras
 
 
@@ -55,6 +56,7 @@ class Lector(QObject):
     ubicacionCambiada = Signal()     # dónde se está en el índice (hoja o capítulo)
     vozCambiada = Signal()           # la voz empezó o dejó de leer (el reloj y el enfoque de línea la siguen)
     unidadCambiada = Signal()        # cambió la unidad que se lee de corrido: el capítulo del EPUB o la hoja del PDF
+    seguirEnHoja = Signal(float, float)   # leyendo en paralelo: lleva la hoja a esta fracción, a esta altura de la vista
     aviso = Signal(str, str)
 
     def __init__(self, parent=None):
@@ -263,6 +265,24 @@ class Lector(QObject):
         self.seleccionCambiada.emit()
         self.unidadCambiada.emit()
         self.capituloCambiado.emit()
+
+    @Slot(int, float)
+    def seguirTexto(self, posicion: int, altura: float) -> None:
+        """El texto corrido avisa por dónde va y la hoja lo sigue, **dentro** de la misma hoja (vista en paralelo).
+
+        `posicion` es del texto de la hoja; `altura`, a qué altura de la vista cae ese renglón (0 arriba, 1 abajo),
+        para dejarlo a la misma altura en la hoja. No se estima por porcentajes, que es lo que parecería barato y
+        saldría torcido: el texto corrido no mide lo mismo que la hoja (se le quitaron encabezados, pies y folios, y
+        el PDF guarda renglones y no párrafos). Se usa el anclaje de siempre (§2.15): la posición vuelve a su
+        rectángulo impreso, y de ahí sale su altura. Manda el texto y solo el texto: si las dos vistas se empujaran,
+        cualquier desajuste se realimentaría."""
+        if not self.enParalelo or not self._pdf:
+            return
+        pos = max(0, min(int(posicion), len(self.textoCapitulo) - 1))
+        rects = self._pdf.seleccion_fluida(self._hoja, pos, pos + VENTANA_SEGUIMIENTO)["rects"]
+        if not rects:
+            return
+        self.seguirEnHoja.emit(min(r[2] for r in rects), max(0.0, min(1.0, float(altura))))
 
     @Property(str, notify=unidadCambiada)
     def textoCapitulo(self):

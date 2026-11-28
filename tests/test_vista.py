@@ -181,3 +181,40 @@ def test_como_se_lee_un_pdf_se_recuerda_y_hereda_del_ajuste_anterior(app, libros
     ajustes.setValue("vista/modoTexto", "false")
     ajustes.sync()
     assert _lector(app).vistaPdf == "hoja"
+
+
+def test_en_paralelo_la_hoja_sigue_al_texto_dentro_de_la_hoja(app, libros):
+    """Lo pidió el autor viendo las dos vistas: que al avanzar el texto avance la hoja al mismo nivel. La traducción no
+    estima por porcentajes —el texto corrido no mide lo que la hoja: se le quitaron encabezados y pies, y el PDF guarda
+    renglones y no párrafos— sino que devuelve cada posición a su rectángulo impreso. Esto lo fija: un renglón más
+    abajo en el texto tiene que caer más abajo en el papel."""
+    lector = _lector(app)
+    assert lector.abrir(str(libros["pdf"]))
+    lector.fijarVistaPdf("paralelo")
+    lector.fijarHoja(3)
+    alturas = []
+    lector.seguirEnHoja.connect(lambda enLaHoja, _enLaVista: alturas.append(enLaHoja))
+
+    texto = lector.textoCapitulo
+    assert len(texto) > 200, "la hoja de muestra se quedó corta para esta prueba"
+    lector.seguirTexto(0, 0.33)
+    lector.seguirTexto(len(texto) - 60, 0.33)
+    assert len(alturas) == 2, "la hoja no recibió el aviso del texto"
+    assert 0.0 <= alturas[0] < alturas[1] <= 1.0, f"el orden del papel no siguió al del texto: {alturas}"
+
+    # y fuera de la vista en paralelo nadie avisa a nadie
+    lector.fijarVistaPdf("texto")
+    lector.seguirTexto(0, 0.33)
+    assert len(alturas) == 2, "siguió avisando con una sola vista a la vista"
+
+
+def test_pedir_por_una_posicion_que_ya_no_existe_no_revienta(app, libros):
+    """Al pasar a una hoja más corta, la vista todavía puede pedir por una posición de la anterior. El anclaje no
+    acotaba el inicio y reventaba con `IndexError` dentro de `seleccion_fluida`, que es el mismo camino por el que se
+    guarda una glosa hecha sobre el texto; se vio leyendo en paralelo."""
+    lector = _lector(app)
+    assert lector.abrir(str(libros["pdf"]))
+    lector.fijarVistaPdf("paralelo")
+    lector.fijarHoja(3)
+    lector.seguirTexto(10_000, 0.33)                       # mucho más allá del final de la hoja
+    assert lector.seleccionarFlujo(10_000, 10_040) == ""   # el mismo camino, por la puerta de las glosas

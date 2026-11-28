@@ -216,7 +216,9 @@ class Pdf:
         solo tramo de punta a punta se tragaría todo eso: se vio en un gráfico de Mankiw, donde el pasaje salía con
         veinte años pegados. El texto que se guarda es el que se leyó, y los rectángulos, los de cada tramo."""
         texto_fluido, mapa = self.fluida(hoja)
-        if not mapa or inicio < 0 or fin <= inicio:
+        # `inicio` fuera del mapa no es raro: la vista puede pedir por una posición de la hoja anterior justo cuando se
+        # pasa a una más corta (se vio leyendo en paralelo, §2.15). Sin acotarlo, `mapa[inicio]` reventaba
+        if not mapa or inicio < 0 or inicio >= len(mapa) or fin <= inicio:
             return {"texto": "", "rects": [], "inicio": -1, "fin": -1}
         fin = min(fin, len(mapa))
         rects: list[list[float]] = []

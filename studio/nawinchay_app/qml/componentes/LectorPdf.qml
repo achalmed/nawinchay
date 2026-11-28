@@ -57,6 +57,18 @@ Item {
         hojas.positionViewAtIndex(Math.max(0, raiz.filaDe(n)), ListView.Beginning)
         if (f > 0) hojas.contentY += Math.max(0, f * documento.pagePointSize(n - 1).height * raiz.escala - Kirigami.Units.gridUnit * 3)
     }
+    // Leyendo en paralelo, el texto dice por dónde va y la hoja se coloca para dejar ese renglón a la misma altura de la
+    // vista. El alto de la fila **es** el del papel (el delegado mide lo que la hoja), así que la cuenta es exacta.
+    Connections {
+        target: lector
+        function onSeguirEnHoja(enLaHoja, enLaVista) { raiz.seguirAlTexto(enLaHoja, enLaVista) }
+    }
+    function seguirAlTexto(enLaHoja, enLaVista) {
+        const fila = Math.max(0, raiz.filaDe(lector.hoja))
+        if (fila >= hojas.count || documento.pageCount <= 0) return
+        hojas.positionViewAtIndex(fila, ListView.Beginning)
+        hojas.contentY += enLaHoja * documento.pagePointSize(lector.hoja - 1).height * raiz.escala - enLaVista * hojas.height
+    }
     function ir(n, f) {
         const fila = Math.max(0, raiz.filaDe(n))
         if (fila >= hojas.count) {
@@ -121,8 +133,10 @@ Item {
             id: vigia
             interval: 250
             onTriggered: {
-                const fila = hojas.indexAt(hojas.contentX + hojas.width / 2, hojas.contentY + hojas.height / 3)
-                if (fila >= 0) lector.fijarHoja(fila * raiz.porFila + 1)
+                if (!lector.enParalelo) {          // en paralelo manda el texto: la hoja solo lo sigue, nunca al revés
+                    const fila = hojas.indexAt(hojas.contentX + hojas.width / 2, hojas.contentY + hojas.height / 3)
+                    if (fila >= 0) lector.fijarHoja(fila * raiz.porFila + 1)
+                }
                 lector.actividad()                 // desplazarse dentro de la hoja también es leer (el reloj, con su tope)
             }
         }

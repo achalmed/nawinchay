@@ -81,8 +81,21 @@ Flickable {
         color: raiz.lector.colorFondo !== "" ? raiz.lector.colorFondo : Kirigami.Theme.backgroundColor
     }
     property bool ubicada: false
-    onContentYChanged: if (ubicada && !desplazandoVoz) vigia.restart()
-    Component.onCompleted: Qt.callLater(() => { raiz.ubicada = true })
+    onContentYChanged: {
+        if (ubicada && !desplazandoVoz) vigia.restart()
+        if (lector.enParalelo) seguir.restart()
+    }
+    // Leyendo en paralelo, la hoja sigue al texto **dentro** de la misma hoja (decisiones §2.15): se avisa por dónde se
+    // va —la banda si el enfoque está puesto, el primer tercio de la vista si no— y a qué altura cae, y Python traduce
+    // eso al rectángulo impreso. Con un respiro de 50 ms, porque desplazarse dispara esto muchas veces por segundo.
+    Timer { id: seguir; interval: 50; onTriggered: raiz.avisarALaHoja() }
+    function avisarALaHoja() {
+        if (!raiz.lector.enParalelo || raiz.height <= 0) return
+        const yVista = raiz.lector.enfoqueLineas > 0 ? banda.arriba : raiz.height / 3
+        const pos = texto.positionAt(1, raiz.contentY + yVista - columna.y - texto.y + 1)
+        if (pos >= 0) raiz.lector.seguirTexto(pos, yVista / raiz.height)
+    }
+    Component.onCompleted: Qt.callLater(() => { raiz.ubicada = true; if (raiz.lector.enParalelo) seguir.restart() })
     Timer {
         id: vigia
         interval: 400
@@ -97,7 +110,11 @@ Flickable {
         function onRevisionChanged() { Qt.callLater(raiz.pintar) }
         function onAjustesCambiados() { Qt.callLater(raiz.pintar) }          // el interlineado se aplica sobre el documento
         function onMarcarFlujo(i, f) { Qt.callLater(() => texto.select(i, f)) }
-        function onUnidadCambiada() { raiz.bandaManual = 0; Qt.callLater(raiz.pintar) }
+        function onUnidadCambiada() {
+            raiz.bandaManual = 0
+            Qt.callLater(raiz.pintar)
+            if (raiz.lector.enParalelo) seguir.restart()   // cambió la hoja: el papel se pone al día
+        }
         function onIrA(n, f) {
             if (lector.formato === "pdf") return
             Qt.callLater(() => { raiz.contentY = Math.max(0, f * texto.height - raiz.height / 3) })
@@ -160,6 +177,7 @@ Flickable {
         const pos = texto.positionAt(1, raiz.contentY + banda.arriba - columna.y - texto.y + 1)
         if (pos < 0) return
         raiz.voz.fijarDondeLeo(pos)
+        if (raiz.lector.enParalelo) seguir.restart()
         if (raiz.voz.hablando) raiz.voz.leerDesde(pos)
     }
     // Las flechas con el enfoque puesto: ↑↓ mueven la banda, ←→ pasan de hoja. Vive una sola vez aquí y la llaman los

@@ -483,6 +483,15 @@ hojas. Lo único que hizo falta fue dejar de preguntar «¿estoy en modo texto?�
 `vistaPdf` (`hoja`, `texto`, `paralelo`), de donde salen `enHoja`, que manda en el zoom y en las dos hojas, y `enTexto`,
 que manda en `textoCapitulo`, en lo que pinta `pintarFlujo` y en cómo ancla `seleccionarFlujo`.
 
+**La hoja sigue al texto también dentro de la hoja** (lo pidió el autor viendo las dos): el texto avisa por dónde va
+—la banda si el enfoque está puesto, el primer tercio de la vista si no— y a qué altura cae, y la hoja se coloca para
+dejar ese renglón a la misma altura. No se estima por porcentajes, que es lo que parecería barato y saldría torcido:
+en una hoja de la muestra el 75 % del texto cae en el **24 %** del papel, porque se le quitaron encabezados y el resto
+está en blanco. Se usa el anclaje de siempre, que devuelve la posición a su rectángulo impreso. Y **manda el texto y
+solo el texto**: en paralelo el vigía de la hoja deja de fijarla, así que las dos vistas no pueden empujarse y ningún
+desajuste se realimenta; desplazar el papel a mano mira alrededor sin cambiar nada, y el siguiente movimiento del
+texto lo vuelve a colocar.
+
 **Salió barato porque las tres piezas ya estaban**: `Pdf.texto` envolvía `getAllText`, `Pdf.seleccion_por_indice`
 traducía índices a rectángulos (`getSelectionAtIndex`) y `_normalizar_con_mapa` ya era el patrón de «texto
 transformado + mapa a las posiciones originales». `Pdf.fluida` solo añade el mapa que faltaba, y con él el anclaje va
