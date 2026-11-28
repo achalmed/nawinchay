@@ -208,7 +208,7 @@ def _lector_con_pdf(libros, texto=True):
     lector = cl.Lector()
     lector.fijarVolcarSolo(False)
     assert lector.abrir(str(libros["pdf"]))
-    lector.fijarModoTexto(texto)
+    lector.fijarVistaPdf("texto" if texto else "hoja")
     return lector
 
 
@@ -279,7 +279,7 @@ def test_lo_anotado_en_la_hoja_se_ve_leyendo_el_texto(app, libros):
     lector._sel = dict(s, hoja=3)
     clave = lector.anotar("cita")
     assert clave
-    lector.fijarModoTexto(True)                              # la misma glosa, ahora leyendo el texto
+    lector.fijarVistaPdf("texto")                              # la misma glosa, ahora leyendo el texto
     glosa = next(g for g in lector.glosas if g["clave"] == clave)
     rango = lector._rango(glosa)
     assert rango, "la glosa de la hoja no se encontró en el texto"
@@ -294,7 +294,7 @@ def test_la_voz_lee_un_pdf_solo_en_modo_texto(app, libros):
     lector = _lector_con_pdf(libros, texto=False)
     v = Voz(lector, motor=MotorFalso())
     assert not v.utilizable                                  # la hoja tal cual no es texto que fluya
-    lector.fijarModoTexto(True)
+    lector.fijarVistaPdf("texto")
     assert v.utilizable
     lector.cerrar()
 

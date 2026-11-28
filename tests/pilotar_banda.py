@@ -229,7 +229,7 @@ def main() -> int:
             biblioteca.abrirRuta.emit(libro)          # como un clic en la Biblioteca: el QML navega al lector
             bombear(80)
             if texto_corrido:
-                lector.fijarModoTexto(True)
+                lector.fijarVistaPdf("texto")
                 bombear(60)
             lector.fijarEnfoqueLineas(3)
             bombear(60)

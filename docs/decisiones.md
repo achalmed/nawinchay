@@ -473,8 +473,15 @@ columnas) y se descartó con datos:
   reglas del repo. Si alguna vez se quiere el EPUB, va **como otro formato del mismo libro** («las variantes OCR son
   formatos, no libros»), nunca en lugar del PDF.
 
-**En su lugar, la misma hoja se lee de otra manera.** Un conmutador «Hoja · Texto» (Ctrl+T) la muestra como texto que
-fluye, y entonces valen «Aa», la voz y el enfoque de línea. No se convierte, no se copia y no se toca el archivo.
+**En su lugar, la misma hoja se lee de otra manera.** Un conmutador «Hoja · Texto · Ambas» (Ctrl+T) la muestra como
+texto que fluye, y entonces valen «Aa», la voz y el enfoque de línea. No se convierte, no se copia ni se toca el archivo.
+
+**Las dos a la vez** (2026-11-28, lo pidió el autor leyendo): se lee por el texto y se mira la hoja impresa, que es por
+donde se cita. No hubo sincronía que escribir, y por eso salió barato: las dos vistas se alimentan de `unidad`, que en
+un PDF **es** la hoja, así que desplazarse por las hojas recarga el texto y pasar de hoja en el texto mueve la pila de
+hojas. Lo único que hizo falta fue dejar de preguntar «¿estoy en modo texto?» —un booleano para tres estados— y pasar a
+`vistaPdf` (`hoja`, `texto`, `paralelo`), de donde salen `enHoja`, que manda en el zoom y en las dos hojas, y `enTexto`,
+que manda en `textoCapitulo`, en lo que pinta `pintarFlujo` y en cómo ancla `seleccionarFlujo`.
 
 **Salió barato porque las tres piezas ya estaban**: `Pdf.texto` envolvía `getAllText`, `Pdf.seleccion_por_indice`
 traducía índices a rectángulos (`getSelectionAtIndex`) y `_normalizar_con_mapa` ya era el patrón de «texto
@@ -515,4 +522,5 @@ un paso de HTML que pudiera correrlas.
 Lo que **no** arregla: un PDF escaneado no tiene nada que leer (necesita `ocrmypdf -l spa` antes); las fórmulas, las
 tablas y las notas al pie salen como el texto que el PDF guarda, que no es su estructura.
 
-Pruebas: `tests/test_inmersivo.py`. Capturas: `docs/figuras/nawinchay-pdf-texto-{claro,oscuro}.png`.
+Pruebas: `tests/test_inmersivo.py` y `tests/test_vista.py` (las tres vistas y que el texto sigue a la hoja).
+Capturas: `docs/figuras/nawinchay-pdf-texto-{claro,oscuro}.png`, `-paralelo-{claro,oscuro}.png`.

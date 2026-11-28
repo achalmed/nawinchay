@@ -36,6 +36,7 @@ COLOR_VOZ = "#64748b"
 # El velo del enfoque de línea (Lector inmersivo): oscurece lo que no se está leyendo. Del documento, no del tema.
 COLOR_VELO = "#0e0e12"
 ENFOQUES = ((0, "Sin enfoque"), (1, "Una línea"), (3, "Tres líneas"), (5, "Cinco líneas"))
+VISTAS_PDF = ("hoja", "texto", "paralelo")     # cómo se lee un PDF: impresa, corrida, o las dos a la vez
 ESPACIADOS = (0.0, 0.05, 0.1, 0.2, 0.3)        # em: lo que suma «Espaciado» a letras y palabras
 
 
@@ -94,7 +95,11 @@ class Lector(QObject):
         self._esp_letras = float(self._ajustes.value("lectura/espaciadoLetras", 0.0) or 0.0)
         self._esp_palabras = float(self._ajustes.value("lectura/espaciadoPalabras", 0.0) or 0.0)
         self._enfoque = int(self._ajustes.value("lectura/enfoqueLineas", 0) or 0)
-        self._modo_texto = str(self._ajustes.value("vista/modoTexto", "false")).lower() == "true"
+        # cómo se lee un PDF: la hoja impresa, su texto corrido, o las dos a la vez (decisiones §2.15). Un solo estado
+        # de tres valores, no dos banderas que puedan contradecirse; se migra el ajuste booleano anterior
+        self._vista_pdf = str(self._ajustes.value("vista/modoPdf", "") or "")
+        if self._vista_pdf not in VISTAS_PDF:
+            self._vista_pdf = "texto" if str(self._ajustes.value("vista/modoTexto", "false")).lower() == "true" else "hoja"
         self._escuchando = False                   # la voz está leyendo: el reloj cuenta aunque la ventana no esté al frente
         self._voz_rango: tuple[int, int] | None = None     # el pasaje que suena, ya pintado (para despintarlo)
         self._volcar_auto = str(self._ajustes.value("lectura/volcarSolo", "true")).lower() != "false"
@@ -102,6 +107,7 @@ class Lector(QObject):
         self._doble = str(self._ajustes.value("vista/doble", "false")).lower() == "true"
         self._ancho_indice = float(self._ajustes.value("vista/anchoIndice", 0) or 0)
         self._ancho_margen = float(self._ajustes.value("vista/anchoMargen", 0) or 0)
+        self._ancho_hoja = float(self._ajustes.value("vista/anchoHoja", 0) or 0)   # el reparto de la vista en paralelo
         self._ver_indice = str(self._ajustes.value("vista/verIndice", "true")).lower() != "false"
         self._ver_margen = str(self._ajustes.value("vista/verMargen", "true")).lower() != "false"
         self._modo_indice = str(self._ajustes.value("vista/modoIndice", "indice") or "indice")
@@ -219,23 +225,38 @@ class Lector(QObject):
     def htmlCapitulo(self):
         return self._epub.capitulo(self._capitulo).html if self._epub else ""
 
-    @Property(bool, notify=vistaCambiada)
-    def modoTexto(self):
-        """Leer un PDF como texto que fluye (decisiones §2.15): la hoja se sigue viendo con un toque, no se convierte
-        nada y lo que se anota se ancla en sus rectángulos de siempre."""
-        return self._modo_texto
+    @Property(str, notify=vistaCambiada)
+    def vistaPdf(self):
+        """Cómo se lee un PDF: `hoja` (como está impresa), `texto` (corrido, con «Aa», voz y enfoque) o `paralelo` (las
+        dos a la vez, decisiones §2.15). No convierte nada ni toca el archivo, y lo que se anota en una vista se ve en
+        la otra porque el anclaje es el mismo. Para un libro de flujo no significa nada: siempre se lee de corrido."""
+        return self._vista_pdf
 
     @Property(bool, notify=vistaCambiada)
     def enTexto(self):
-        """¿Se está leyendo un PDF como texto? (lo que decide qué pinta QML y de dónde sale `textoCapitulo`)."""
-        return self._pdf is not None and self._modo_texto
+        """¿Hay texto corrido de un PDF a la vista? De aquí salen `textoCapitulo`, lo que pinta `pintarFlujo` y el
+        anclaje de `seleccionarFlujo`; en paralelo vale igual, porque el texto está en juego."""
+        return self._pdf is not None and self._vista_pdf != "hoja"
 
-    @Slot(bool)
-    def fijarModoTexto(self, v: bool) -> None:
-        if bool(v) == self._modo_texto:
+    @Property(bool, notify=vistaCambiada)
+    def enHoja(self):
+        """¿Hay hoja impresa a la vista? Manda en el zoom, las dos hojas y las miniaturas, que son suyos."""
+        return self._pdf is not None and self._vista_pdf != "texto"
+
+    @Property(bool, notify=vistaCambiada)
+    def enParalelo(self):
+        return self._pdf is not None and self._vista_pdf == "paralelo"
+
+    @Slot(str)
+    def fijarVistaPdf(self, clave: str) -> None:
+        """La hoja, el texto o las dos. Las dos vistas enseñan la misma `unidad` (en un PDF, la hoja), así que van
+        juntas sin sincronizar nada: desplazarse por las hojas recarga el texto y pasar de hoja en el texto mueve
+        la pila de hojas."""
+        v = str(clave)
+        if v not in VISTAS_PDF or v == self._vista_pdf:
             return
-        self._modo_texto = bool(v)
-        self._ajustes.setValue("vista/modoTexto", "true" if v else "false")
+        self._vista_pdf = v
+        self._ajustes.setValue("vista/modoPdf", v)
         self._rangos.clear()
         self._sel = None
         self.vistaCambiada.emit()
@@ -1402,6 +1423,11 @@ class Lector(QObject):
     def anchoMargen(self):
         return self._ancho_margen
 
+    @Property(float, notify=vistaCambiada)
+    def anchoHoja(self):
+        """Lo que ocupa la hoja cuando se lee en paralelo; 0 es a medias."""
+        return self._ancho_hoja
+
     @Slot(float, float)
     def fijarAnchos(self, indice: float, margen: float) -> None:
         """Lo que quien lee arrastró en los bordes de los paneles; se recuerda."""
@@ -1411,6 +1437,14 @@ class Lector(QObject):
         if margen > 0:
             self._ancho_margen = round(margen)
             self._ajustes.setValue("vista/anchoMargen", self._ancho_margen)
+
+    @Slot(float)
+    def fijarAnchoHoja(self, ancho: float) -> None:
+        """El reparto entre la hoja y su texto en la vista en paralelo; se recuerda."""
+        if ancho <= 0 or round(ancho) == self._ancho_hoja:
+            return
+        self._ancho_hoja = round(ancho)
+        self._ajustes.setValue("vista/anchoHoja", self._ancho_hoja)
 
     @Property(bool, notify=vistaCambiada)
     def verIndice(self):

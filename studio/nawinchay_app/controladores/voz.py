@@ -174,7 +174,7 @@ class Voz(QObject):
     @Property(bool, notify=estadoCambiado)
     def utilizable(self):
         """Hay motor y algo que leer de corrido: un libro de flujo, o un PDF leído como texto (decisiones §2.15)."""
-        return self._motor.disponible and self._lector.abierto and (self._lector.formato != "pdf" or self._lector.modoTexto)
+        return self._motor.disponible and self._lector.abierto and (self._lector.formato != "pdf" or self._lector.enTexto)
 
     @Property(str, notify=estadoCambiado)
     def estado(self):

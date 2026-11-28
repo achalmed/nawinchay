@@ -193,7 +193,7 @@ class LectorFalso(QObject):
         self.textoCapitulo = texto
         self.abierto = True
         self.formato = "epub"
-        self.modoTexto = False
+        self.enTexto = False
         self.unidad = 1
         self.unidades = capitulos
         self.haySeleccion = False

@@ -57,14 +57,35 @@ Item {
                     spacing: 0
                     BarraLectura { id: barraLectura; objectName: "barraLectura"; Layout.fillWidth: true; visible: lector.abierto }
                     Kirigami.Separator { Layout.fillWidth: true; visible: lector.abierto }
-                    Loader {
+                    // La hoja, su texto corrido, o las dos lado a lado (decisiones §2.15). Un PDF leído como texto usa
+                    // el mismo lector que el EPUB, y por eso «Aa», la voz y el enfoque de línea valen igual ahí; el PDF
+                    // no se convierte, solo se lee de otro modo. En paralelo no hay nada que sincronizar: las dos
+                    // vistas enseñan `lector.unidad`, que en un PDF es la hoja, así que desplazarse por las hojas
+                    // recarga el texto y pasar de hoja en el texto mueve la pila de hojas.
+                    QQC2.SplitView {
+                        id: lecturas
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         Layout.minimumWidth: 0
-                        active: lector.abierto
-                        // un PDF leído como texto usa el mismo lector que el EPUB, y por eso «Aa», la voz y el enfoque
-                        // de línea valen igual ahí (decisiones §2.15). El PDF no se convierte: solo se lee de otro modo
-                        sourceComponent: (lector.formato === "pdf" && !lector.enTexto) ? pdf : flujo
+                        orientation: Qt.Horizontal
+                        onResizingChanged: if (!resizing && raiz.lector.enParalelo) raiz.lector.fijarAnchoHoja(hoja.width)
+                        Loader {
+                            id: hoja
+                            active: lector.abierto && lector.enHoja
+                            visible: active
+                            QQC2.SplitView.preferredWidth: raiz.lector.anchoHoja > 0 ? raiz.lector.anchoHoja : lecturas.width / 2
+                            QQC2.SplitView.minimumWidth: Math.min(Kirigami.Units.gridUnit * 12, lecturas.width / 3)
+                            QQC2.SplitView.fillWidth: !texto.visible      // sola, ocupa todo
+                            sourceComponent: pdf
+                        }
+                        Loader {
+                            id: texto
+                            active: lector.abierto && (lector.formato !== "pdf" || lector.enTexto)
+                            visible: active
+                            QQC2.SplitView.fillWidth: true
+                            QQC2.SplitView.minimumWidth: Math.min(Kirigami.Units.gridUnit * 12, lecturas.width / 3)
+                            sourceComponent: flujo
+                        }
                     }
                 }
                 BarraAnotar {

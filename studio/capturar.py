@@ -188,6 +188,7 @@ def main() -> int:
     parser.add_argument("--panel", default="", help="el panel lateral: glosas · pasadas · obra · repaso · lectura · guia · plan")
     parser.add_argument("--aa", action="store_true", help="abre «Aa» (fuente, tamaño, interlineado, columna y fondo) en un EPUB")
     parser.add_argument("--buscar", default="", help="busca ese texto en el libro abierto (la fila de «Buscar»)")
+    parser.add_argument("--paralelo", action="store_true", help="la hoja del PDF y su texto lado a lado (§2.15)")
     parser.add_argument("--texto", action="store_true", help="un PDF leído como texto que fluye (§2.15), no como hoja")
     parser.add_argument("--voz", action="store_true", help="la voz leyendo (con un motor de muestra, que no suena): el pasaje resaltado y los controles")
     parser.add_argument("--enfoque", type=int, default=0, help="el enfoque de línea: 1, 3 o 5 líneas (0, apagado)")
@@ -291,7 +292,7 @@ def main() -> int:
     lector.fijarDobleHoja(args.doble)
     lector.fijarModoIndice("miniaturas" if args.miniaturas else "indice")
     lector.fijarEnfoqueLineas(args.enfoque if args.enfoque in (0, 1, 3, 5) else 0)
-    lector.fijarModoTexto(args.texto)
+    lector.fijarVistaPdf("paralelo" if args.paralelo else ("texto" if args.texto else "hoja"))
     if not app.cargar(aplicacion.QML_DIR / "Main.qml"):
         return 1
     raiz = app.motor.rootObjects()[0]
@@ -324,7 +325,7 @@ def main() -> int:
                 lector.seleccionarFlujo(i, f + 40)
         if lector.abierto:
             lector.irA.emit(lector.hoja if lector.formato == "pdf" else lector.capitulo, 0.0)
-        if args.voz and lector.abierto and (lector.formato != "pdf" or lector.modoTexto):
+        if args.voz and lector.abierto and (lector.formato != "pdf" or lector.enTexto):
             # la voz arranca en un pasaje: su frase queda teñida y la barra, «hablando»
             if lector.enTexto:
                 pos = lector.textoCapitulo.find("Se llama inversión")

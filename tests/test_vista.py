@@ -136,3 +136,48 @@ def test_la_vista_se_recuerda(app, libros):
     assert otro.modoIndice == "miniaturas"
     for l in (lector, otro):                                           # que no quede para las demás pruebas
         l.fijarZoom(0); l.fijarDobleHoja(False); l.fijarVerIndice(True); l.fijarModoIndice("indice")
+
+
+# ------------------------------------------------------------------------------- la hoja y su texto, a la vez (§2.15)
+def test_en_paralelo_la_hoja_y_su_texto_ensenan_la_misma_hoja(app, libros):
+    """Lo pidió el autor leyendo su macroeconomía: ver la hoja impresa y su texto corrido a la vez. No hay sincronía
+    que escribir, y esta prueba lo fija: las dos vistas se alimentan de `unidad`, que en un PDF **es** la hoja, así que
+    mover la hoja cambia el texto sin que nadie avise a nadie."""
+    lector = _lector(app)
+    assert lector.abrir(str(libros["pdf"]))
+    lector.fijarVistaPdf("paralelo")
+    assert lector.enParalelo and lector.enHoja and lector.enTexto, "en paralelo tienen que estar las dos"
+
+    lector.fijarHoja(1)
+    primera = lector.textoCapitulo
+    lector.fijarHoja(3)
+    assert lector.unidad == 3
+    assert lector.textoCapitulo and lector.textoCapitulo != primera, "el texto no siguió a la hoja"
+
+    # y cada vista sola sigue siendo una sola
+    lector.fijarVistaPdf("hoja")
+    assert lector.enHoja and not lector.enTexto
+    lector.fijarVistaPdf("texto")
+    assert lector.enTexto and not lector.enHoja
+
+
+def test_como_se_lee_un_pdf_se_recuerda_y_hereda_del_ajuste_anterior(app, libros):
+    """Las tres vistas se recuerdan entre sesiones, y quien ya tenía encendido el modo texto (un booleano) lo
+    encuentra encendido: el ajuste viejo se lee una vez y se traduce."""
+    from gui_comun.qt import QSettings
+
+    lector = _lector(app)
+    assert lector.abrir(str(libros["pdf"]))
+    lector.fijarVistaPdf("paralelo")
+    assert _lector(app).vistaPdf == "paralelo", "no se recordó cómo se lee"
+
+    ajustes = QSettings()
+    ajustes.remove("vista/modoPdf")
+    ajustes.setValue("vista/modoTexto", "true")     # lo que dejó la versión anterior
+    ajustes.sync()
+    assert _lector(app).vistaPdf == "texto"
+
+    ajustes.remove("vista/modoPdf")
+    ajustes.setValue("vista/modoTexto", "false")
+    ajustes.sync()
+    assert _lector(app).vistaPdf == "hoja"

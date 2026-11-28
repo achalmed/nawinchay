@@ -203,9 +203,15 @@ def construir(app: Aplicacion, libro_inicial: str = "", motor_voz=None) -> dict:
                        al_disparar=lambda *_: lector.fijarVerMargen(not lector.verMargen),
                        descripcion="El margen: glosas, pasadas, obra, repaso, lectura y guía (su borde se arrastra)")
     acciones.registrar("ver.texto", "Leer la hoja como &texto", "view-list-text", "Ctrl+T", "Ver", marcable=True,
-                       marcada=lector.modoTexto, al_disparar=lambda *_: lector.fijarModoTexto(not lector.modoTexto),
+                       marcada=lector.vistaPdf == "texto",
+                       al_disparar=lambda *_: lector.fijarVistaPdf("hoja" if lector.vistaPdf == "texto" else "texto"),
                        descripcion="La hoja del PDF como texto que fluye, para usar «Aa», la voz y el enfoque de línea; no "
                                    "convierte el archivo y lo que se anota se ancla en sus rectángulos de siempre")
+    acciones.registrar("ver.paralelo", "La hoja y su texto en &paralelo", "view-split-left-right", "Ctrl+Shift+T", "Ver",
+                       marcable=True, marcada=lector.vistaPdf == "paralelo",
+                       al_disparar=lambda *_: lector.fijarVistaPdf("hoja" if lector.vistaPdf == "paralelo" else "paralelo"),
+                       descripcion="Las dos a la vez, lado a lado: se lee por el texto y se mira la hoja impresa, que es "
+                                   "por donde se cita; van juntas porque las dos enseñan la misma hoja")
     acciones.registrar("ver.doble", "&Dos hojas lado a lado", "view-dual-symbolic", None, "Ver", marcable=True, marcada=lector.dobleHoja,
                        al_disparar=lambda *_: lector.fijarDobleHoja(not lector.dobleHoja), descripcion="En un PDF, una hoja o dos")
     acciones.registrar("ver.ajustar_ancho", "Ajustar al &ancho", "zoom-fit-width", "Ctrl+0", "Ver", al_disparar=lambda *_: lector.fijarZoom(0))
@@ -333,9 +339,11 @@ def construir(app: Aplicacion, libro_inicial: str = "", motor_voz=None) -> dict:
         acciones.marcar("ver.margen", lector.verMargen)
         acciones.marcar("ver.doble", lector.dobleHoja)
         for nombre in ("ver.doble", "ver.ajustar_ancho", "ver.ajustar_hoja"):
-            acciones.habilitar(nombre, abierto and lector.formato == "pdf" and not lector.modoTexto)
-        acciones.habilitar("ver.texto", abierto and lector.formato == "pdf")
-        acciones.marcar("ver.texto", lector.modoTexto)
+            acciones.habilitar(nombre, abierto and lector.enHoja)
+        for nombre in ("ver.texto", "ver.paralelo"):
+            acciones.habilitar(nombre, abierto and lector.formato == "pdf")
+        acciones.marcar("ver.texto", lector.vistaPdf == "texto")
+        acciones.marcar("ver.paralelo", lector.vistaPdf == "paralelo")
         acciones.marcar("base.auto", lector.volcarSolo)
         for n, *_r in VISTAS:
             acciones.marcar(f"ver.{n}", n == espacio.vista)

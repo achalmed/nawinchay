@@ -4,6 +4,12 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- 2026-11-28 · **La hoja del PDF y su texto, lado a lado** («Ambas» en el conmutador, Ctrl+Mayús+T): se lee por el
+  texto corrido, con «Aa», voz y enfoque de línea, mientras se mira la hoja impresa, que es por donde se cita. Las dos
+  van juntas solas porque las dos enseñan la misma hoja; el borde entre ellas se arrastra y el reparto se recuerda.
+
 ### Fixed
 
 - 2026-11-28 · **La voz tartamudeaba y se iba sola libro adelante** al mover el enfoque mientras leía (lo vio el autor
