@@ -53,6 +53,7 @@ class Lector(QObject):
     vistaCambiada = Signal()         # el zoom del PDF, una o dos hojas, los anchos y lo visible de los paneles
     ubicacionCambiada = Signal()     # dónde se está en el índice (hoja o capítulo)
     vozCambiada = Signal()           # la voz empezó o dejó de leer (el reloj y el enfoque de línea la siguen)
+    unidadCambiada = Signal()        # cambió la unidad que se lee de corrido: el capítulo del EPUB o la hoja del PDF
     aviso = Signal(str, str)
 
     def __init__(self, parent=None):
@@ -93,6 +94,7 @@ class Lector(QObject):
         self._esp_letras = float(self._ajustes.value("lectura/espaciadoLetras", 0.0) or 0.0)
         self._esp_palabras = float(self._ajustes.value("lectura/espaciadoPalabras", 0.0) or 0.0)
         self._enfoque = int(self._ajustes.value("lectura/enfoqueLineas", 0) or 0)
+        self._modo_texto = str(self._ajustes.value("vista/modoTexto", "false")).lower() == "true"
         self._escuchando = False                   # la voz está leyendo: el reloj cuenta aunque la ventana no esté al frente
         self._voz_rango: tuple[int, int] | None = None     # el pasaje que suena, ya pintado (para despintarlo)
         self._volcar_auto = str(self._ajustes.value("lectura/volcarSolo", "true")).lower() != "false"
@@ -217,11 +219,49 @@ class Lector(QObject):
     def htmlCapitulo(self):
         return self._epub.capitulo(self._capitulo).html if self._epub else ""
 
-    @Property(str, notify=capituloCambiado)
+    @Property(bool, notify=vistaCambiada)
+    def modoTexto(self):
+        """Leer un PDF como texto que fluye (decisiones §2.15): la hoja se sigue viendo con un toque, no se convierte
+        nada y lo que se anota se ancla en sus rectángulos de siempre."""
+        return self._modo_texto
+
+    @Property(bool, notify=vistaCambiada)
+    def enTexto(self):
+        """¿Se está leyendo un PDF como texto? (lo que decide qué pinta QML y de dónde sale `textoCapitulo`)."""
+        return self._pdf is not None and self._modo_texto
+
+    @Slot(bool)
+    def fijarModoTexto(self, v: bool) -> None:
+        if bool(v) == self._modo_texto:
+            return
+        self._modo_texto = bool(v)
+        self._ajustes.setValue("vista/modoTexto", "true" if v else "false")
+        self._rangos.clear()
+        self._sel = None
+        self.vistaCambiada.emit()
+        self.seleccionCambiada.emit()
+        self.unidadCambiada.emit()
+        self.capituloCambiado.emit()
+
+    @Property(str, notify=unidadCambiada)
     def textoCapitulo(self):
-        """El capítulo en texto llano. Sus posiciones son las del `QTextDocument` del TextEdit (el `Mapa` sale del mismo
-        HTML), así que la voz trocea sobre esto y lo que resalta cae en su sitio sin buscar nada."""
+        """Lo que se lee de corrido, en texto llano: el capítulo de un libro de flujo o, leyendo un PDF como texto, la
+        hoja. Sus posiciones son las del `QTextDocument` del TextEdit, así que la voz trocea sobre esto y lo que
+        resalta cae en su sitio sin buscar nada."""
+        if self.enTexto:
+            return self._pdf.fluida(self._hoja)[0]
         return self._mapa.texto if self._mapa else ""
+
+    @Property(int, notify=unidadCambiada)
+    def unidad(self):
+        """Por dónde va, en unidades que se leen de corrido: la hoja de un PDF o el capítulo de un libro de flujo."""
+        return self._hoja if self._pdf else self._capitulo
+
+    @Property(int, notify=cambiado)
+    def unidades(self):
+        if self._pdf:
+            return self._pdf.hojas
+        return len(self._epub.capitulos) if self._epub else 0
 
     @Property(int, notify=posicionCambiada)
     def posicionCapitulo(self):
@@ -362,6 +402,7 @@ class Lector(QObject):
         bib.apuntar_reciente(str(ruta_p), self._libro.titulo, self._libro.autores, self._libro.formato, self.fraccion)
         self.cambiado.emit()
         self.capituloCambiado.emit()
+        self.unidadCambiada.emit()
         self.posicionCambiada.emit()
         self.seleccionCambiada.emit()
         self.irA.emit(self._hoja if self._pdf else self._capitulo, self._fraccion_cap)
@@ -397,6 +438,8 @@ class Lector(QObject):
         self._hoja = hoja
         self._avanzar()
         self.posicionCambiada.emit()
+        self._rangos.clear()                       # el texto de la hoja cambió: las glosas se vuelven a ubicar
+        self.unidadCambiada.emit()                 # leyendo el texto, la hoja es la unidad: la voz sigue en la siguiente
         if self._solo_hoja:
             self.glosasCambiadas.emit()
 
@@ -419,6 +462,7 @@ class Lector(QObject):
             self._rangos.clear()
             self._sel = None
             self.capituloCambiado.emit()
+            self.unidadCambiada.emit()
             self.seleccionCambiada.emit()
             self._avanzar()
             self.posicionCambiada.emit()
@@ -546,6 +590,13 @@ class Lector(QObject):
 
     @Slot(int, int, result=str)
     def seleccionarFlujo(self, inicio: int, fin: int) -> str:
+        if self.enTexto:
+            # leyendo un PDF como texto: la selección vuelve a sus rectángulos de la hoja, así que se anota, se ficha y
+            # se cita exactamente igual que si se hubiera hecho arrastrando sobre la hoja (decisiones §2.15)
+            s = self._pdf.seleccion_fluida(self._hoja, inicio, fin) if fin > inicio else None
+            self._sel = dict(s, hoja=self._hoja) if s and s["texto"].strip() else None
+            self.seleccionCambiada.emit()
+            return self.seleccionTexto
         if not self._mapa or fin <= inicio:
             self._sel = None
             self.seleccionCambiada.emit()
@@ -751,7 +802,7 @@ class Lector(QObject):
     def pintarFlujo(self, documento_quick) -> None:
         """Pinta las glosas del capítulo sobre el `QTextDocument` del TextEdit de QML (sin recargar su texto: el
         desplazamiento se conserva). Lo ajeno se ubica por su texto."""
-        if not self._mapa or documento_quick is None:
+        if documento_quick is None or (not self._mapa and not self.enTexto):
             return
         from PySide6.QtGui import QColor, QFont, QTextBlockFormat, QTextCharFormat, QTextCursor
 
@@ -856,6 +907,23 @@ class Lector(QObject):
                 return g["clave"]
         return ""
 
+    def _rango_en_texto(self, g: dict) -> tuple[int, int] | None:
+        """Dónde cae una glosa de la hoja dentro del texto corrido de esa hoja. Una glosa se guarda con sus rectángulos
+        y su texto, nunca con posiciones del texto corrido, así que se la ubica por su texto (`Pdf.buscar`) y se traduce
+        con el mapa: lo anotado leyendo la hoja se ve leyendo el texto, y al revés."""
+        if not self._pdf:
+            return None
+        if g["clave"] in self._rangos:
+            return self._rangos[g["clave"]]
+        hojas = {int(r[0]) for r in (g["rects"] or []) if r} or {int((g["posicion"] or {}).get("hoja") or 0)}
+        if self._hoja not in hojas:
+            return None
+        hallado = self._pdf.buscar(self._hoja, g["texto"])
+        rango = self._pdf.tramo_fluido(self._hoja, hallado["inicio"], hallado["fin"]) if hallado else None
+        rango = rango if rango and rango[0] >= 0 else None
+        self._rangos[g["clave"]] = rango
+        return rango
+
     def _capitulo_de(self, g: dict) -> int | None:
         if not self._epub:
             return None
@@ -883,7 +951,9 @@ class Lector(QObject):
         return self._mapas[n]
 
     def _rango(self, g: dict) -> tuple[int, int] | None:
-        """Dónde está una glosa en el capítulo abierto (o None si es de otro capítulo o no se encuentra)."""
+        """Dónde está una glosa en lo que se lee (o None si es de otra hoja o capítulo, o no se encuentra)."""
+        if self.enTexto:
+            return self._rango_en_texto(g)
         if not self._mapa:
             return None
         if g["clave"] in self._rangos:

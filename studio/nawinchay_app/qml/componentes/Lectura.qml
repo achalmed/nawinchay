@@ -62,7 +62,9 @@ Item {
                         Layout.fillHeight: true
                         Layout.minimumWidth: 0
                         active: lector.abierto
-                        sourceComponent: lector.formato === "pdf" ? pdf : flujo
+                        // un PDF leído como texto usa el mismo lector que el EPUB, y por eso «Aa», la voz y el enfoque
+                        // de línea valen igual ahí (decisiones §2.15). El PDF no se convierte: solo se lee de otro modo
+                        sourceComponent: (lector.formato === "pdf" && !lector.enTexto) ? pdf : flujo
                     }
                 }
                 BarraAnotar {

@@ -34,7 +34,7 @@ QML + Kirigami sobre gui-comun 4.x, con `/usr/bin/python3`. `main.py` no tiene l
 | `capturar.py` | capturas de la documentación sobre los libros de muestra, con datos temporales |
 | `nawinchay_app/aplicacion.py` | controladores, acciones, menús y atajos; carga `nawinchay_app/qml/Main.qml` |
 | `nawinchay_app/entorno.py` | `core/env.py`, la base de lectura de biblioteca-studio y la carpeta de datos |
-| `nawinchay_app/motor_pdf.py` | el PDF por QtPdf: página impresa, índice por títulos, selección y rectángulos, buscar y reubicar un pasaje |
+| `nawinchay_app/motor_pdf.py` | el PDF por QtPdf: página impresa, índice por títulos, selección y rectángulos, buscar y reubicar un pasaje, y la hoja como texto corrido con su mapa de vuelta (`fluida`, §2.15) |
 | `nawinchay_app/motor_epub.py` | el motor de flujo: EPUB → HTML de `QTextDocument`, índice, xpointers, cita |
 | `nawinchay_app/anotaciones.py` | el libro, el diario, el volcado a la base y las glosas de todos los orígenes |
 | `nawinchay_app/estantes.py` | la Biblioteca sin Qt y solo leyendo: estantes, filas, «Para hoy» y buscar (Calibre, base, escritos, repaso) |

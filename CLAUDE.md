@@ -51,6 +51,15 @@ tests/run.sh                                                    # motores, diari
 - La base no es WAL y el ciclo de cada hora de biblioteca-studio puede tenerla ocupada: un volcado fallido deja lo
   pendiente en el diario y se reintenta.
 - zsh no separa palabras: los bucles de capturas, con `bash -c`.
+- **Un PDF se lee como texto sin convertirlo** (§2.15): `Pdf.fluida(hoja)` da el texto corrido **y un mapa** a los
+  índices crudos; de ahí `seleccion_por_indice` saca los rectángulos, así que anotar leyendo el texto ancla igual que
+  anotar sobre la hoja. Nunca se convierte ni se borra un PDF: se perderían la página impresa (las fichas citan por
+  ella), el `#ko_md5` con que KOReader empareja y el anclaje por rectángulo de las glosas. Calibre, además, intercala
+  las columnas: se midió.
+- `getAllText` corta línea en cada renglón **visual**, no por párrafos: sin unir renglones la voz se para en cada uno
+  (90 trozos por hoja contra 36 reales). Los encabezados y pies se reconocen comparando el primer y el último renglón
+  de cada hoja **sin sus cifras**.
+- En modo texto el `TextEdit` va en **texto llano**, no en HTML: así sus posiciones son exactamente las de `fluida`.
 - **La voz dice frases porque el motor no da palabras** (§2.14): `speechd` (el único de esta máquina, sobre espeak-ng)
   no declara `WordByWordProgress` y no emite `sayingWord` ni una vez; su `pause()` además **corta** la locución y el
   estado nunca llega a `Paused`. Por eso `voz.Reproduccion` hace la pausa (callar y recordar el tramo) y se encadena

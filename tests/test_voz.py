@@ -182,18 +182,20 @@ def test_saltar_no_se_sale_del_capitulo():
 
 # ---------------------------------------------------------------------------------------------------- el controlador
 class LectorFalso(QObject):
-    """Lo poco que `Voz` le pide al lector: el texto del capítulo, dónde va y el reloj."""
+    """Lo poco que `Voz` le pide al lector: el texto de la unidad que se lee de corrido (capítulo o hoja), dónde va y
+    el reloj. La voz no sabe de formatos."""
 
     cambiado = Signal()
-    capituloCambiado = Signal()
+    unidadCambiada = Signal()
 
     def __init__(self, texto, capitulos=2):
         super().__init__()
         self.textoCapitulo = texto
         self.abierto = True
         self.formato = "epub"
-        self.capitulo = 1
-        self.capitulos = capitulos
+        self.modoTexto = False
+        self.unidad = 1
+        self.unidades = capitulos
         self.haySeleccion = False
         self.inicioSeleccionFlujo = 0
         self.posicionCapitulo = 0
@@ -211,9 +213,9 @@ class LectorFalso(QObject):
         self.fracciones.append(f)
 
     def paso(self, n):
-        self.capitulo += n
+        self.unidad += n
         self.textoCapitulo = "Capítulo nuevo. Sigue la voz."
-        self.capituloCambiado.emit()
+        self.unidadCambiada.emit()
 
 
 def test_la_voz_encadena_las_frases_sin_que_nadie_la_empuje(app):
@@ -236,7 +238,7 @@ def test_al_acabar_el_capitulo_sigue_en_el_siguiente(app):
     v.fijarSeguirCapitulos(True)
     v.leerDesde(0)
     motor.acabar()                                             # cambia de capítulo y sigue sola
-    assert lec.capitulo == 2 and v.hablando
+    assert lec.unidad == 2 and v.hablando
     assert motor.dicho == ["Sola.", "Capítulo nuevo."]
 
 
@@ -247,7 +249,7 @@ def test_sin_seguir_capitulos_se_calla_al_final(app):
     v.fijarSeguirCapitulos(False)
     v.leerDesde(0)
     motor.acabar()
-    assert lec.capitulo == 1 and not v.activa
+    assert lec.unidad == 1 and not v.activa
 
 
 def test_el_pasaje_que_suena_se_puede_pintar(app):
@@ -317,7 +319,7 @@ def test_cambiar_de_capitulo_a_mano_calla_la_voz(app):
     motor = MotorFalso()
     v = Voz(lec, motor=motor)
     v.leerDesde(0)
-    lec.capituloCambiado.emit()                                # lo movió quien lee, no la voz
+    lec.unidadCambiada.emit()                                # lo movió quien lee, no la voz
     assert not v.activa and not lec.escuchando
 
 

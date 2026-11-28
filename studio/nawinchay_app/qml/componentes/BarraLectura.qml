@@ -12,7 +12,7 @@ ColumnLayout {
     id: raiz
     readonly property var lector: studio.lector
     readonly property var voz: studio.voz
-    readonly property bool flujo: lector.formato !== "pdf"
+    readonly property bool flujo: lector.formato !== "pdf" || lector.modoTexto   // se lee como texto corrido
     property bool buscando: false
     // a ancho de celular, la barra se queda con lo esencial (el índice y el margen viven en cajones, el zoom con los dedos)
     readonly property bool estrecha: width < Kirigami.Units.gridUnit * 34
@@ -79,8 +79,19 @@ ColumnLayout {
                 Accessible.name: "Acercar"
             }
         }
+        // la hoja tal cual o su texto corrido: el mismo PDF, leído de dos maneras (decisiones §2.15). No convierte nada
+        // ni toca el archivo; lo que se anota en una vista se ve en la otra, porque el anclaje es el mismo.
         SelectorSegmentado {
-            visible: !raiz.flujo && !raiz.estrecha
+            visible: raiz.lector.formato === "pdf"
+            titulo: "Cómo se lee"
+            compacto: raiz.angosta
+            opciones: [{ clave: "hoja", texto: "Hoja", icono: "view-pages-single", descripcion: "La hoja del PDF tal como está impresa" },
+                       { clave: "texto", texto: "Texto", icono: "view-list-text", descripcion: "La hoja como texto que fluye: «Aa», voz y enfoque de línea" }]
+            actual: raiz.lector.modoTexto ? "texto" : "hoja"
+            onElegida: (clave) => raiz.lector.fijarModoTexto(clave === "texto")
+        }
+        SelectorSegmentado {
+            visible: !raiz.flujo && !raiz.lector.modoTexto && !raiz.estrecha
             titulo: "Hojas a la vista"
             compacto: raiz.angosta
             opciones: [{ clave: "una", texto: "Una", icono: "view-pages-single", descripcion: "Una hoja a la vez" },

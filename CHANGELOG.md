@@ -6,6 +6,23 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Added
 
+- 2026-11-28 · **La hoja de un PDF, leída como texto** (decisiones §2.15): un conmutador «Hoja · Texto» (Ctrl+T) muestra
+  la hoja como texto que fluye, y entonces valen «Aa», la voz y el enfoque de línea también en PDF. **No convierte nada
+  ni toca el archivo**: lo que se selecciona vuelve a sus rectángulos de la hoja (`Pdf.fluida` lleva un mapa a los
+  índices crudos y `seleccion_por_indice` hace el resto), así que una glosa hecha leyendo el texto se guarda igual que
+  una hecha sobre la hoja y se sigue citando por página impresa; y al revés, lo anotado en la hoja se ve en el texto.
+  Para que se lea de corrido, `fluida` une los renglones que no cierran frase, repara las palabras partidas (U+FFFE) y
+  quita encabezados, pies y folios repetidos. La voz dejó de saber de formatos: encadena `unidad`/`unidades`, que son
+  el capítulo o la hoja, así que al acabar una hoja sigue sola en la siguiente.
+
+### Fixed
+
+- 2026-11-28 · `Pdf.buscar` no encontraba un pasaje cuando una palabra quedaba partida al final del renglón:
+  `_normalizar_con_mapa` no saltaba el guion de corte de QtPdf (U+FFFE), solo el `-` de toda la vida. Afectaba también
+  a las glosas que llegan de otros lectores.
+
+### Added
+
 - 2026-11-28 · **El Lector inmersivo** (decisiones §2.14), en tres piezas. **Leer en voz alta** el libro de flujo con el
   pasaje resaltado mientras suena: menú «Voz», controles en la barra (frase anterior, leer o pausar, frase siguiente,
   callar), «Leer» en la barra de la selección, F7 y Mayús+F7, la voz y la velocidad en su flotante, y al acabar el

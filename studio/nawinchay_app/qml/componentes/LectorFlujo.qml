@@ -81,6 +81,7 @@ Flickable {
         function onRevisionChanged() { Qt.callLater(raiz.pintar) }
         function onAjustesCambiados() { Qt.callLater(raiz.pintar) }          // el interlineado se aplica sobre el documento
         function onMarcarFlujo(i, f) { Qt.callLater(() => texto.select(i, f)) }
+        function onUnidadCambiada() { Qt.callLater(raiz.pintar) }
         function onIrA(n, f) {
             if (lector.formato === "pdf") return
             Qt.callLater(() => { raiz.contentY = Math.max(0, f * texto.height - raiz.height / 3) })
@@ -141,7 +142,7 @@ Flickable {
         spacing: Kirigami.Units.largeSpacing
 
         QQC2.Label {
-            text: lector.tituloCapitulo
+            text: lector.enTexto ? lector.lugar : lector.tituloCapitulo
             color: lector.colorTexto !== "" ? lector.colorTexto : Kirigami.Theme.textColor
             opacity: 0.7
             Layout.fillWidth: true
@@ -153,16 +154,18 @@ Flickable {
             readOnly: true
             selectByMouse: true
             persistentSelection: true
-            textFormat: TextEdit.RichText
+            // el EPUB llega como HTML (negritas, listas, anclas de los nodos); la hoja de un PDF leída como texto llega
+            // como texto llano, y así sus posiciones son **exactamente** las de `Pdf.fluida`, sin HTML en medio
+            textFormat: lector.enTexto ? TextEdit.PlainText : TextEdit.RichText
             wrapMode: TextEdit.Wrap
-            text: lector.htmlCapitulo
+            text: lector.enTexto ? lector.textoCapitulo : lector.htmlCapitulo
             color: lector.colorTexto !== "" ? lector.colorTexto : Kirigami.Theme.textColor
             selectionColor: Kirigami.Theme.highlightColor
             selectedTextColor: Kirigami.Theme.highlightedTextColor
             font.pointSize: lector.tamanoLetra
             onTextChanged: Qt.callLater(raiz.pintar)
             onSelectedTextChanged: elegido.restart()
-            Accessible.name: "Texto del capítulo " + lector.tituloCapitulo
+            Accessible.name: lector.enTexto ? "Texto de la " + lector.lugar : "Texto del capítulo " + lector.tituloCapitulo
             Timer {
                 id: elegido
                 interval: 350
@@ -189,19 +192,19 @@ Flickable {
             Layout.fillWidth: true
             Layout.topMargin: Kirigami.Units.gridUnit
             QQC2.Button {
-                text: "Capítulo anterior"
+                text: lector.enTexto ? "Hoja anterior" : "Capítulo anterior"
                 icon.name: "go-previous"
                 flat: true
-                visible: lector.capitulo > 1
+                visible: lector.unidad > 1
                 onClicked: lector.paso(-1)
             }
             Item { Layout.fillWidth: true }
             QQC2.Button {
-                text: "Capítulo siguiente"
+                text: lector.enTexto ? "Hoja siguiente" : "Capítulo siguiente"
                 icon.name: "go-next"
                 flat: true
                 LayoutMirroring.enabled: true          // la flecha a la derecha del texto: hacia donde se va
-                visible: lector.capitulo < lector.capitulos
+                visible: lector.unidad < lector.unidades
                 onClicked: lector.paso(1)
             }
         }

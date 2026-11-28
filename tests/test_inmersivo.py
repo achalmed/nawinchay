@@ -194,3 +194,120 @@ def test_sin_escuchar_la_ventana_detras_para_el_reloj_como_siempre(app, libros, 
     lector.fijarVentanaActiva(True)
     assert llamadas == ["pausar", "reanudar"]
     lector.cerrar()
+
+
+# ------------------------------------------------------- la hoja del PDF leída como texto (decisiones §2.15)
+def _lector_con_pdf(libros, texto=True):
+    lector = cl.Lector()
+    lector.fijarVolcarSolo(False)
+    assert lector.abrir(str(libros["pdf"]))
+    lector.fijarModoTexto(texto)
+    return lector
+
+
+def test_la_hoja_fluye_y_cada_frase_vuelve_a_sus_rectangulos(app, libros):
+    """Lo que hace posible no convertir el PDF: el texto corrido lleva un mapa a los índices crudos, y de ahí
+    `seleccion_por_indice` da los rectángulos. Si esto falla, una glosa hecha leyendo el texto no se podría anclar."""
+    from nawinchay_app import motor_pdf, voz
+
+    pdf = motor_pdf.Pdf(libros["pdf"])
+    total = 0
+    for hoja in range(1, pdf.hojas + 1):
+        texto, mapa = pdf.fluida(hoja)
+        assert len(texto) == len(mapa)
+        for t in voz.trocear(texto):
+            total += 1
+            s = pdf.seleccion_fluida(hoja, t.inicio, t.fin)
+            assert s["rects"], (hoja, t.texto)
+            dicho = " ".join(s["texto"].replace(motor_pdf.GUION_CORTE, "").split())
+            assert dicho == " ".join(t.texto.split()), (hoja, dicho, t.texto)
+    assert total >= 10
+
+
+def test_los_renglones_se_unen_y_las_palabras_partidas_se_reparan(app, libros):
+    """Un PDF corta línea en cada renglón; leído así la voz se pararía en cada uno."""
+    from nawinchay_app import motor_pdf
+
+    pdf = motor_pdf.Pdf(libros["pdf"])
+    crudo, (texto, _m) = pdf.texto(3), pdf.fluida(3)
+    assert crudo.count("\n") > texto.count("\n")          # se unieron renglones
+    assert "Se llama inversión en capital humano a todo gasto que eleva la capacidad productiva futura" in texto
+    assert motor_pdf.GUION_CORTE not in texto
+
+
+def test_el_encabezado_y_el_folio_no_se_leen():
+    from nawinchay_app import motor_pdf
+
+    assert motor_pdf._es_folio("47") and motor_pdf._es_folio("xiv") and motor_pdf._es_folio(" 128 ")
+    assert not motor_pdf._es_folio("La decisión de estudiar") and not motor_pdf._es_folio("")
+    # un encabezado se reconoce sin sus cifras, que cambian con la hoja
+    assert motor_pdf._sin_cifras("AMERICAN EDUCATOR | FALL 2013 13") == motor_pdf._sin_cifras("AMERICAN EDUCATOR | FALL 2013 14")
+
+
+def test_anotar_leyendo_el_texto_ancla_en_la_hoja(app, libros):
+    """La prueba que sostiene toda la fase: lo anotado sobre el texto corrido se guarda con su hoja y sus rectángulos,
+    igual que si se hubiera arrastrado sobre la hoja. Así se sigue citando por página impresa."""
+    lector = _lector_con_pdf(libros)
+    texto = lector.textoCapitulo
+    assert lector.enTexto and texto
+    lector.irAHoja(3)
+    texto = lector.textoCapitulo
+    i = texto.index("Se llama inversión")
+    assert lector.seleccionarFlujo(i, i + 40).startswith("Se llama inversión")
+    assert lector.haySeleccion and lector.seleccionHoja == 3
+    assert lector.pasajeConPagina().endswith("(p. 45)")     # la página impresa, que un EPUB no tendría
+    clave = lector.anotar("concepto")
+    assert clave
+    g = lector.glosas[0]
+    assert g["propia"] and g["lugar"] == "p. 45" and g["rects"]
+    assert all(int(r[0]) == 3 for r in g["rects"])
+    lector.cerrar()
+
+
+def test_lo_anotado_en_la_hoja_se_ve_leyendo_el_texto(app, libros):
+    """Y al revés: una glosa hecha sobre la hoja se ubica en el texto corrido, así que las dos vistas muestran lo mismo."""
+    lector = _lector_con_pdf(libros, texto=False)
+    lector.irAHoja(3)
+    s = lector._pdf.buscar(3, "el rendimiento llega después del gasto")
+    lector._sel = dict(s, hoja=3)
+    clave = lector.anotar("cita")
+    assert clave
+    lector.fijarModoTexto(True)                              # la misma glosa, ahora leyendo el texto
+    glosa = next(g for g in lector.glosas if g["clave"] == clave)
+    rango = lector._rango(glosa)
+    assert rango, "la glosa de la hoja no se encontró en el texto"
+    assert "el rendimiento llega después del gasto" in lector.textoCapitulo[rango[0]:rango[1]]
+    lector.cerrar()
+
+
+def test_la_voz_lee_un_pdf_solo_en_modo_texto(app, libros):
+    from nawinchay_app.controladores.voz import Voz
+    from tests.test_voz import MotorFalso
+
+    lector = _lector_con_pdf(libros, texto=False)
+    v = Voz(lector, motor=MotorFalso())
+    assert not v.utilizable                                  # la hoja tal cual no es texto que fluya
+    lector.fijarModoTexto(True)
+    assert v.utilizable
+    lector.cerrar()
+
+
+def test_la_voz_encadena_las_hojas_del_pdf(app, libros):
+    """`unidad` y `unidades` son la hoja en un PDF y el capítulo en un EPUB: la voz no sabe de formatos."""
+    from nawinchay_app.controladores.voz import Voz
+    from tests.test_voz import MotorFalso
+
+    lector = _lector_con_pdf(libros)
+    lector.irAHoja(3)
+    assert lector.unidad == 3 and lector.unidades == 5
+    motor = MotorFalso()
+    v = Voz(lector, motor=motor)
+    v.fijarSeguirCapitulos(True)
+    v.leerDesde(0)
+    assert motor.dicho and v.hablando
+    for _ in range(40):                                      # se acaba la hoja 3 y sigue sola en la 4
+        if lector.unidad > 3:
+            break
+        motor.acabar()
+    assert lector.unidad > 3 and v.hablando
+    lector.cerrar()

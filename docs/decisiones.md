@@ -440,3 +440,60 @@ quien decodifica palabras, no a quien lee econometría: queda propuesta en estad
 
 Pruebas: `tests/test_voz.py` (troceado y reproducción, con un motor falso) y `tests/test_inmersivo.py` (pintado, enfoque,
 espaciado y reloj). Capturas: `docs/figuras/nawinchay-voz-{claro,oscuro}.png` y `-enfoque-{claro,oscuro}.png`.
+
+### §2.15 La hoja del PDF leída como texto, sin convertirla (2026-11-28)
+
+El Lector inmersivo (§2.14) dejó fuera el PDF, que es casi toda la biblioteca del autor. Él propuso convertir los PDF
+a EPUB con Calibre y **borrar el PDF** para no duplicar. Se evaluó con su propio PDF (Dunlosky, *Strengthening the
+Student Toolbox*, `calibre_id` 11124, a dos columnas), sobre una copia, y la conversión se descartó con datos:
+
+- **Los dos motores de Calibre intercalan las columnas**, renglón a renglón. Leído con el motor de Ñawinchay, el
+  resultado es: «ing both the right learning strategies and background knowledge *gies that teachers could coach
+  students to use without sacrificing* is important…». No es un ajuste que falte: el PDF no guarda columnas, guarda
+  texto en coordenadas, y el convertidor lo recorre por posición vertical. Un paper a dos columnas es el caso normal
+  aquí, no el raro.
+- **Borrar el PDF destruye lo que sostiene el método.** Las fichas citan la página impresa (`\parencite[p.~45]`) y un
+  EPUB no tiene páginas; KOReader empareja por `#ko_md5` y convertir cambia el archivo, así que las glosas de los
+  cuatro lectores quedan huérfanas; las del PDF viven por rectángulo y página y no habría adónde llevarlas; Zotero
+  enlaza el adjunto por su ruta. Además lo prohíben las reglas: Ñawinchay nunca escribe en Calibre ni en el libro, y
+  toda escritura en `metadata.db` pasa por la puerta única de biblioteca-studio. Si alguna vez se quiere el EPUB, va
+  **como otro formato del mismo libro** (la norma ya dice que «las variantes OCR son formatos, no libros»), nunca en
+  lugar del PDF.
+
+**Lo que se hace en su lugar: leer la misma hoja de otra manera.** Un conmutador «Hoja · Texto» (Ctrl+T) muestra la
+hoja como texto que fluye, y entonces valen «Aa», la voz y el enfoque de línea, que son del lector de flujo. No se
+convierte, no se copia y no se toca el archivo.
+
+**Por qué salió barato: las tres piezas ya estaban.** `Pdf.texto` ya envolvía `getAllText`; `Pdf.seleccion_por_indice`
+ya traducía índices del texto a rectángulos (`getSelectionAtIndex`); y `_normalizar_con_mapa` ya era el patrón del repo
+para «texto transformado + mapa a las posiciones originales». `Pdf.fluida` solo añade el mapa que faltaba: devuelve el
+texto corrido y, para cada carácter, su índice en el texto crudo. Con eso el anclaje es de ida y vuelta:
+
+- **Ida**: se selecciona sobre el texto → `rango_crudo` → `seleccion_por_indice` → los rectángulos de siempre. Una
+  glosa hecha leyendo el texto se guarda **exactamente igual** que una hecha arrastrando sobre la hoja, con su hoja y
+  su página impresa. Se sigue citando por página.
+- **Vuelta**: una glosa guardada se ubica por su texto (`Pdf.buscar`) y `tramo_fluido` la lleva a posiciones del texto
+  corrido. Lo anotado en una vista se ve en la otra.
+
+Medido sobre los dos PDF: **372 frases en las 10 hojas del Dunlosky y 16 en las 5 de la muestra, ninguna mal anclada**.
+Extraer el libro entero cuesta 0,06 s.
+
+**Lo que hubo que arreglar para que se leyera de corrido**, y que es la diferencia entre «hay texto» y «se puede
+escuchar»: un PDF no guarda párrafos, guarda renglones, así que `getAllText` corta línea en cada renglón **visual** y
+la voz se habría parado en cada uno (90 trozos en una hoja, contra 36 reales). `fluida` une el renglón que no cierra
+frase, repara las palabras partidas (el guion de corte de QtPdf es U+FFFE) y quita los encabezados, pies y folios que
+se repiten —se reconocen comparando el primer y el último renglón de cada hoja **sin sus cifras**, que son las que
+cambian—. De paso, `_normalizar_con_mapa` ahora salta U+FFFE, así que `buscar` encuentra un pasaje aunque una palabra
+esté partida: eso valía ya para las glosas que llegan de otros lectores.
+
+La voz dejó de saber de formatos: pide `textoCapitulo` y encadena `unidad` con `unidades`, que son el capítulo de un
+libro de flujo o la hoja de un PDF. Por eso, al acabar la hoja, sigue sola en la siguiente sin código nuevo.
+
+En modo texto el `TextEdit` va en texto llano, no en HTML: así sus posiciones son **exactamente** las de `fluida`, sin
+un paso de HTML que pudiera correrlas.
+
+Lo que esto **no** arregla: un PDF escaneado sin capa de texto no tiene nada que leer (necesita `ocrmypdf -l spa`
+antes, como ya hacen los del Congreso); las fórmulas, las tablas y las notas al pie salen como el texto que el PDF
+guarda, que no es su estructura.
+
+Pruebas: `tests/test_inmersivo.py`. Capturas: `docs/figuras/nawinchay-pdf-texto-{claro,oscuro}.png`.

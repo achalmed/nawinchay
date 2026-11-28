@@ -102,8 +102,9 @@ class MotorQt(QObject):
 
 
 class Voz(QObject):
-    """Leer en voz alta: qué se dice, a qué velocidad, con qué voz y dónde va. Solo libros de flujo (EPUB y Markdown):
-    una hoja de PDF no es texto que fluya, y volverla texto es su propia fase (estado.md §Por hacer)."""
+    """Leer en voz alta: qué se dice, a qué velocidad, con qué voz y dónde va. Vale para un libro de flujo (EPUB y
+    Markdown) y, desde §2.15, para un PDF leído como texto: la voz no sabe de formatos, pide `textoCapitulo` y encadena
+    `unidad` con `unidades`, que son el capítulo o la hoja según el libro."""
 
     estadoCambiado = Signal()
     tramoCambiado = Signal()                   # el pasaje que suena: QML repinta y lo trae a la vista
@@ -122,7 +123,7 @@ class Voz(QObject):
         self._texto = ""
         self._cadena_capitulo = False              # ¿la voz pidió el cambio de capítulo (para seguir sola)?
         self._motor.terminado.connect(self._al_terminar)
-        lector.capituloCambiado.connect(self._al_cambiar_capitulo)
+        lector.unidadCambiada.connect(self._al_cambiar_unidad)
         lector.cambiado.connect(self._al_cambiar_libro)
         if self._motor.disponible:
             self._motor.fijar_velocidad(self._velocidad)
@@ -135,12 +136,12 @@ class Voz(QObject):
         self._texto = self._lector.textoCapitulo
         self._rep.cargar(self._texto)
 
-    def _al_cambiar_capitulo(self) -> None:
+    def _al_cambiar_unidad(self) -> None:
         self._cargar()
         if self._cadena_capitulo:                  # veníamos leyendo: se sigue sin que nadie toque nada
             self._cadena_capitulo = False
             self._arrancar(0)
-        elif self._rep.activa:                     # cambió de capítulo a mano mientras sonaba: se calla
+        elif self._rep.activa:                     # lo movió quien lee mientras sonaba: se calla
             self.detener()
 
     def _al_cambiar_libro(self) -> None:
@@ -158,8 +159,8 @@ class Voz(QObject):
 
     @Property(bool, notify=estadoCambiado)
     def utilizable(self):
-        """Hay motor y un libro de flujo abierto: el control se muestra solo entonces."""
-        return self._motor.disponible and self._lector.abierto and self._lector.formato != "pdf"
+        """Hay motor y algo que leer de corrido: un libro de flujo, o un PDF leído como texto (decisiones §2.15)."""
+        return self._motor.disponible and self._lector.abierto and (self._lector.formato != "pdf" or self._lector.modoTexto)
 
     @Property(str, notify=estadoCambiado)
     def estado(self):
@@ -251,8 +252,8 @@ class Voz(QObject):
         if tramo is not None:
             self._decir(tramo)
             return
-        if self._seguir_capitulos and self._lector.capitulo < self._lector.capitulos:
-            self._cadena_capitulo = True           # `paso` cambia el capítulo y `_al_cambiar_capitulo` sigue leyendo
+        if self._seguir_capitulos and self._lector.unidad < self._lector.unidades:
+            self._cadena_capitulo = True           # `paso` cambia de capítulo o de hoja y `_al_cambiar_unidad` sigue
             self._lector.paso(1)
             return
         self.detener()

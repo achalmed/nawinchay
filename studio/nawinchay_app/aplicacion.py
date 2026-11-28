@@ -202,6 +202,10 @@ def construir(app: Aplicacion, libro_inicial: str = "", motor_voz=None) -> dict:
     acciones.registrar("ver.margen", "&Margen", "view-right-new", "F8", "Ver", marcable=True, marcada=lector.verMargen,
                        al_disparar=lambda *_: lector.fijarVerMargen(not lector.verMargen),
                        descripcion="El margen: glosas, pasadas, obra, repaso, lectura y guía (su borde se arrastra)")
+    acciones.registrar("ver.texto", "Leer la hoja como &texto", "view-list-text", "Ctrl+T", "Ver", marcable=True,
+                       marcada=lector.modoTexto, al_disparar=lambda *_: lector.fijarModoTexto(not lector.modoTexto),
+                       descripcion="La hoja del PDF como texto que fluye, para usar «Aa», la voz y el enfoque de línea; no "
+                                   "convierte el archivo y lo que se anota se ancla en sus rectángulos de siempre")
     acciones.registrar("ver.doble", "&Dos hojas lado a lado", "view-dual-symbolic", None, "Ver", marcable=True, marcada=lector.dobleHoja,
                        al_disparar=lambda *_: lector.fijarDobleHoja(not lector.dobleHoja), descripcion="En un PDF, una hoja o dos")
     acciones.registrar("ver.ajustar_ancho", "Ajustar al &ancho", "zoom-fit-width", "Ctrl+0", "Ver", al_disparar=lambda *_: lector.fijarZoom(0))
@@ -283,7 +287,7 @@ def construir(app: Aplicacion, libro_inicial: str = "", motor_voz=None) -> dict:
 
     acciones.definir_menus([
         ("&Archivo", ["archivo.abrir", "archivo.cerrar", "|", "archivo.okular", "archivo.koreader", "archivo.carpeta", "|", "app.salir"]),
-        ("&Ver", [f"ver.{n}" for n, *_r in VISTAS] + ["|"] + [f"ver.panel.{n}" for n, _t in PANELES] + ["ver.solo_hoja", "|", "ver.indice", "ver.margen", "|", "ver.letra_mas", "ver.letra_menos", "ver.ajustar_ancho", "ver.ajustar_hoja", "ver.doble", "|", "ventana.pantalla_completa"]),
+        ("&Ver", [f"ver.{n}" for n, *_r in VISTAS] + ["|"] + [f"ver.panel.{n}" for n, _t in PANELES] + ["ver.solo_hoja", "|", "ver.indice", "ver.margen", "|", "ver.texto", "ver.letra_mas", "ver.letra_menos", "ver.ajustar_ancho", "ver.ajustar_hoja", "ver.doble", "|", "ventana.pantalla_completa"]),
         ("&Ir", ["ir.siguiente", "ir.anterior", "ir.hoja", "|", "ir.buscar"]),
         ("A&notar", ["anotar.resaltar", "|"] + [f"anotar.{c}" for c, *_r in INTENCIONES] + ["|", "anotar.nota", "anotar.fichar", "anotar.definir", "anotar.copiar", "|"] + [f"guia.{c}" for c in ("explicar", "vocabulario", "otra_lengua", "parrafo")]),
         ("&Lectura", ["base.simular", "base.volcar", "base.releer", "|", "base.auto", "|", "guia.copiar", "guia.pegar"]),
@@ -329,7 +333,9 @@ def construir(app: Aplicacion, libro_inicial: str = "", motor_voz=None) -> dict:
         acciones.marcar("ver.margen", lector.verMargen)
         acciones.marcar("ver.doble", lector.dobleHoja)
         for nombre in ("ver.doble", "ver.ajustar_ancho", "ver.ajustar_hoja"):
-            acciones.habilitar(nombre, abierto and lector.formato == "pdf")
+            acciones.habilitar(nombre, abierto and lector.formato == "pdf" and not lector.modoTexto)
+        acciones.habilitar("ver.texto", abierto and lector.formato == "pdf")
+        acciones.marcar("ver.texto", lector.modoTexto)
         acciones.marcar("base.auto", lector.volcarSolo)
         for n, *_r in VISTAS:
             acciones.marcar(f"ver.{n}", n == espacio.vista)
