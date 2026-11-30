@@ -595,3 +595,36 @@ fichas de biblioteca-studio usan el cargador de libyaml, que está instalado y e
 (medido: con `CSafeLoader`, cargar `Main.qml` bajaba de 58 s a 8,7 s antes de este cambio).
 
 Pruebas: `tests/pilotar_paralelo.py` (los paneles duermen al abrir y nacen al elegirlos), en la ventana de verdad.
+
+### §2.17 La rueda sobre la hoja: la vista deja de volver sola, y Ctrl acerca (2026-11-30)
+
+Dos cosas que el autor midió con el ojo: «el scroll del PDF es muy lento, debe tener la velocidad que tiene Okular» y
+«no me deja hacer el zoom con Ctrl y la rueda del ratón».
+
+**Lo lento no era el paso: era que la hoja volvía sola.** Al ir a una hoja se la **ancla** mientras la vista se
+asienta —las hojas tardan en tomar su alto y la escala, el ancho del panel—, y mientras el ancla está puesta, cada
+cambio del alto del contenido vuelve a colocarla ahí; eso se añadió para que el PDF abriera en la hoja guardada y el
+vigía no contara ese vaivén (§2.8). El plazo de 400 ms se reiniciaba **en cada medida**, y en un libro largo QtPdf no
+para de medir: el ancla no se soltaba nunca. Medido con el Manual de técnica legislativa (108 hojas), la rueda movía
+la hoja 72 px en la primera muesca y **ni un píxel más**: la medida siguiente la devolvía. Con cinco hojas de muestra
+no se ve, porque ahí la vista se asienta enseguida.
+
+Ahora el plazo se cuenta desde que se ancló (2,5 s como mucho, `anclaMaxima`) y, sobre todo, **cualquier gesto de
+quien lee suelta el ancla**: la rueda y el arrastre. La hoja guardada manda hasta que alguien toca; desde ahí, manda
+quien toca.
+
+**La rueda, atendida aquí.** El Flickable la atendía con su propio paso, ese mismo 10 % de la vista por muesca. Ahora
+la atiende un `WheelHandler` antes que él y la da por atendida: un cuarto de la vista por muesca (`pasoRueda`), que
+es lo que se siente como un lector de PDF. El desplazamiento fino del trackpad (`pixelDelta`) se le sigue dejando al
+Flickable, que es quien sabe hacerlo suave.
+
+**Y el zoom con Ctrl funcionaba a medias, que es peor que no funcionar.** El `WheelHandler` de Ctrl acercaba, pero no
+marcaba el evento como atendido, así que el Flickable lo tomaba **además** y desplazaba 72 px mientras se acercaba; y
+al cambiar la escala la vista saltaba al principio de la hoja. Entre las dos cosas, lo que se veía era una hoja que
+brincaba. Ahora el evento se da por atendido y, antes de cambiar la escala, se apunta qué se estaba mirando (hoja y
+fracción de su alto, con la misma referencia del vigía) para volver ahí: acercar cuatro muescas y alejar cuatro deja
+la hoja y el renglón donde estaban.
+
+Pruebas: `tests/test_raton.py` (la rueda desplaza la hoja y con Ctrl acerca), en la ventana de verdad y con
+eventos de rueda de verdad. Comprueba lo que el arreglo garantiza —que el gesto suelta el ancla—, porque el síntoma
+(la vista que vuelve) necesita un libro largo que la muestra no tiene.

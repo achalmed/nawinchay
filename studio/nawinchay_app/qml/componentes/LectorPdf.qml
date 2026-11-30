@@ -27,10 +27,20 @@ Item {
     // al cambiar la escala (zoom, o el panel que termina de acomodarse) se vuelve a la hoja que se leía: si no, la vista
     // queda donde caía el desplazamiento anterior y el vigía la daba por leída
     onEscalaChanged: if (hojas.ubicada) ubicar.restart()
+    property var volverA: null                 // lo que se miraba al pedir el zoom: se vuelve ahí cuando la escala cambia
     Timer {
         id: ubicar
         interval: 30
-        onTriggered: hojas.positionViewAtIndex(Math.max(0, raiz.filaDe(lector.hoja)), ListView.Beginning)
+        onTriggered: {
+            const sitio = raiz.volverA
+            raiz.volverA = null
+            // acercando con la rueda se vuelve al renglón que se miraba; si no (el panel que se acomoda), al
+            // principio de la hoja, que es donde la dejó quien la abrió
+            if (sitio && sitio.hoja === lector.hoja)
+                raiz.colocarALaAltura(sitio.dentro, 1 / 3)
+            else
+                hojas.positionViewAtIndex(Math.max(0, raiz.filaDe(lector.hoja)), ListView.Beginning)
+        }
     }
     // la mesa sobre la que está el papel: apenas más oscura (o más clara) que la vista, para que la hoja blanca se lea
     // como papel en claro y no deslumbre en oscuro
@@ -53,6 +63,17 @@ Item {
     property real fraccionPendiente: 0
     property int hojaAnclada: 0
     property real fraccionAnclada: 0
+    property double anclaDesde: 0              // cuándo se puso el ancla, para no sostenerla sin fin
+    readonly property int anclaMaxima: 2500    // ms: pasado este rato la vista se queda donde esté, medida o no
+    readonly property real pasoRueda: 0.25     // de la vista, por muesca de la rueda
+    // Soltar el ancla es lo primero que hace cualquier gesto de quien lee: desde ahí manda él, no la hoja guardada
+    // ni la que estaba esperando a que QtPdf midiera sus hojas.
+    function soltarAncla() {
+        raiz.hojaAnclada = 0
+        raiz.hojaPendiente = 0
+        asentar.stop()
+        hojas.ubicada = true
+    }
     function colocar(n, f) {
         hojas.positionViewAtIndex(Math.max(0, raiz.filaDe(n)), ListView.Beginning)
         if (f > 0) hojas.contentY += Math.max(0, f * documento.pagePointSize(n - 1).height * raiz.escala - Kirigami.Units.gridUnit * 3)
@@ -61,13 +82,23 @@ Item {
     // vista. El alto de la fila **es** el del papel (el delegado mide lo que la hoja), así que la cuenta es exacta.
     Connections {
         target: lector
-        function onSeguirEnHoja(enLaHoja, enLaVista) { raiz.seguirAlTexto(enLaHoja, enLaVista) }
+        function onSeguirEnHoja(enLaHoja, enLaVista) { raiz.colocarALaAltura(enLaHoja, enLaVista) }
     }
-    function seguirAlTexto(enLaHoja, enLaVista) {
+    function colocarALaAltura(enLaHoja, enLaVista) {
         const fila = Math.max(0, raiz.filaDe(lector.hoja))
         if (fila >= hojas.count || documento.pageCount <= 0) return
         hojas.positionViewAtIndex(fila, ListView.Beginning)
         hojas.contentY += enLaHoja * documento.pagePointSize(lector.hoja - 1).height * raiz.escala - enLaVista * hojas.height
+    }
+    // Qué hoja y qué punto de ella se están mirando, con la misma referencia que el vigía (el primer tercio de la
+    // vista). Lo pregunta el zoom antes de cambiar la escala, para volver a lo que se estaba leyendo.
+    function miraAhora() {
+        const yRef = hojas.contentY + hojas.height / 3
+        const fila = hojas.indexAt(hojas.contentX + hojas.width / 2, yRef)
+        const papel = fila >= 0 ? hojas.itemAtIndex(fila) : null
+        if (!papel || papel.height <= 0)
+            return null
+        return { "hoja": fila * raiz.porFila + 1, "dentro": (yRef - papel.y) / papel.height }
     }
     function ir(n, f) {
         const fila = Math.max(0, raiz.filaDe(n))
@@ -76,7 +107,7 @@ Item {
             return
         }
         raiz.hojaPendiente = 0
-        raiz.hojaAnclada = Math.max(1, n); raiz.fraccionAnclada = f
+        raiz.hojaAnclada = Math.max(1, n); raiz.fraccionAnclada = f; raiz.anclaDesde = Date.now()
         raiz.colocar(n, f)
         asentar.restart()
         hojas.ubicada = true
@@ -128,8 +159,19 @@ Item {
         flickableDirection: Flickable.AutoFlickDirection
 
         property bool ubicada: false            // hasta ubicarse donde quedó, el desplazamiento no cuenta como lectura
+        onDraggingChanged: if (dragging) raiz.soltarAncla()      // arrastrar la hoja también es un gesto de quien lee
         onContentYChanged: if (ubicada && raiz.hojaAnclada === 0) vigia.restart()
-        onContentHeightChanged: if (raiz.hojaAnclada > 0) { raiz.colocar(raiz.hojaAnclada, raiz.fraccionAnclada); asentar.restart() }
+        // Mientras la vista se asienta, cada cambio de alto la vuelve a colocar; pero el plazo se cuenta **desde que
+        // se ancló**, no desde la última medida. Reiniciarlo en cada medida parecía prudente y en un libro largo
+        // dejaba el ancla puesta para siempre —QtPdf va midiendo hojas sin parar—, así que la rueda movía la hoja y
+        // la medida siguiente la devolvía a su sitio: 72 px la primera muesca y ni uno más (108 hojas, medido).
+        onContentHeightChanged: {
+            if (raiz.hojaAnclada <= 0)
+                return
+            raiz.colocar(raiz.hojaAnclada, raiz.fraccionAnclada)
+            if (Date.now() - raiz.anclaDesde < raiz.anclaMaxima)
+                asentar.restart()
+        }
         Timer {
             id: vigia
             interval: 250
@@ -151,9 +193,34 @@ Item {
         Component.onCompleted: Qt.callLater(() => raiz.ir(lector.hoja, 0))
         onCountChanged: if (raiz.hojaPendiente > 0) Qt.callLater(() => { if (raiz.hojaPendiente > 0) raiz.ir(raiz.hojaPendiente, raiz.fraccionPendiente) })
 
+        // La rueda se atiende aquí, antes que el Flickable, y se le da por atendida (`accepted`). Con Ctrl, el
+        // Flickable la tomaba **además** del zoom y desplazaba 72 px por muesca mientras se acercaba, que es por
+        // donde se veía que «el zoom con Ctrl no va». Sin modificador, su paso propio era ese mismo 10 % de la vista:
+        // al lado de Okular, arrastrarse. El desplazamiento fino del trackpad (`pixelDelta`) se le deja a él, que es
+        // quien sabe hacerlo suave.
         WheelHandler {
             acceptedModifiers: Qt.ControlModifier
-            onWheel: (e) => raiz.acercar(e.angleDelta.y > 0 ? 1.1 : 1 / 1.1)
+            onWheel: (e) => {
+                raiz.soltarAncla()
+                raiz.volverA = raiz.miraAhora()
+                raiz.acercar(e.angleDelta.y > 0 ? 1.1 : 1 / 1.1)
+                e.accepted = true
+            }
+        }
+        WheelHandler {
+            acceptedModifiers: Qt.NoModifier
+            onWheel: (e) => {
+                if (e.pixelDelta.y !== 0) {
+                    e.accepted = false
+                    return
+                }
+                raiz.soltarAncla()
+                const arriba = hojas.originY - hojas.topMargin
+                const abajo = Math.max(arriba, hojas.originY + hojas.contentHeight + hojas.bottomMargin - hojas.height)
+                const paso = hojas.height * raiz.pasoRueda * (e.angleDelta.y / 120)
+                hojas.contentY = Math.max(arriba, Math.min(abajo, hojas.contentY - paso))
+                e.accepted = true
+            }
         }
 
         delegate: Item {

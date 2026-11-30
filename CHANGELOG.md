@@ -6,6 +6,17 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Fixed
 
+- 2026-11-30 · **La hoja del PDF volvía sola a su sitio al desplazarla** («el scroll del PDF es muy lento, debe tener
+  la velocidad que tiene Okular»): al ir a una hoja se la ancla mientras la vista se asienta, y ese plazo se
+  reiniciaba con cada medida de QtPdf, que en un libro largo no para; así la rueda movía la hoja 72 px en la primera
+  muesca y ni uno más (medido con 108 hojas). Ahora el plazo se cuenta desde que se ancló y cualquier gesto —la rueda,
+  el arrastre— suelta el ancla. De paso, la rueda se atiende antes que el Flickable y mueve un cuarto de la vista por
+  muesca en lugar de un 10 %; el desplazamiento fino del trackpad se le sigue dejando a él.
+- 2026-11-30 · **Ctrl+rueda acercaba y desplazaba a la vez** («no me deja hacer el zoom con Ctrl y la rueda»): el
+  evento lo tomaba también el Flickable, y al cambiar la escala la vista saltaba al principio de la hoja. Ahora el
+  zoom se queda el evento y vuelve a lo que se estaba mirando: acercar y alejar deja la hoja y el renglón donde
+  estaban.
+
 - 2026-11-30 · **Leyendo en paralelo, desplazar el papel no llevaba el texto** (lo encontró el autor con el Manual de
   técnica legislativa del Congreso): el papel llegaba al índice y el texto seguía en la hoja 1, que es la portada y
   está vacía, así que media ventana quedaba en gris. Mandaba el texto y solo el texto. Ahora manda la vista que
