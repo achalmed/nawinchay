@@ -15,6 +15,7 @@ import org.kde.kirigami as Kirigami
 
 Flickable {
     id: raiz
+    objectName: "flujoTexto"              // por aquí lo halla el piloto de las pruebas
     readonly property var lector: studio.lector
     readonly property var voz: studio.voz
     readonly property real margen: Kirigami.Units.gridUnit * 2
@@ -81,9 +82,11 @@ Flickable {
         color: raiz.lector.colorFondo !== "" ? raiz.lector.colorFondo : Kirigami.Theme.backgroundColor
     }
     property bool ubicada: false
+    // mientras el texto sigue a la hoja, su desplazamiento no es un gesto de quien lee: no se le contesta al papel
+    property bool siguiendoLaHoja: false
     onContentYChanged: {
         if (ubicada && !desplazandoVoz) vigia.restart()
-        if (lector.enParalelo) seguir.restart()
+        if (lector.enParalelo && !siguiendoLaHoja) seguir.restart()
     }
     // Leyendo en paralelo, la hoja sigue al texto **dentro** de la misma hoja (decisiones §2.15): se avisa por dónde se
     // va —la banda si el enfoque está puesto, el primer tercio de la vista si no— y a qué altura cae, y Python traduce
@@ -94,6 +97,27 @@ Flickable {
         const yVista = raiz.lector.enfoqueLineas > 0 ? banda.arriba : raiz.height / 3
         const pos = texto.positionAt(1, raiz.contentY + yVista - columna.y - texto.y + 1)
         if (pos >= 0) raiz.lector.seguirTexto(pos, yVista / raiz.height)
+    }
+    // Y al revés (§2.15): se desplaza la pila de hojas y el texto va a lo que se está mirando. Si con ello se cambió
+    // de hoja, el texto acaba de recargarse y su disposición aún no está hecha —`positionToRectangle` respondería por
+    // el texto anterior—, así que la posición queda pendiente y se coloca cuando el TextEdit vuelve a medir
+    // (`onContentHeightChanged`), igual que la frase que suena.
+    property int renglonPendiente: -1
+    property real alturaPendiente: 0
+    function irAlRenglon(posicion, enLaVista) {
+        raiz.renglonPendiente = posicion
+        raiz.alturaPendiente = enLaVista
+        Qt.callLater(raiz.colocarRenglon)
+    }
+    function colocarRenglon() {
+        const pos = raiz.renglonPendiente
+        if (pos < 0 || pos >= texto.length) return      // todavía no es el texto de esta hoja: se espera a que lo sea
+        raiz.renglonPendiente = -1
+        const tope = Math.max(0, raiz.contentHeight - raiz.height)
+        const arriba = columna.y + texto.y + texto.positionToRectangle(pos).y
+        raiz.siguiendoLaHoja = true
+        raiz.contentY = Math.max(0, Math.min(tope, arriba - raiz.alturaPendiente * raiz.height))
+        Qt.callLater(() => { raiz.siguiendoLaHoja = false })
     }
     Component.onCompleted: Qt.callLater(() => { raiz.ubicada = true; if (raiz.lector.enParalelo) seguir.restart() })
     Timer {
@@ -110,6 +134,7 @@ Flickable {
         function onRevisionChanged() { Qt.callLater(raiz.pintar) }
         function onAjustesCambiados() { Qt.callLater(raiz.pintar) }          // el interlineado se aplica sobre el documento
         function onMarcarFlujo(i, f) { Qt.callLater(() => texto.select(i, f)) }
+        function onSeguirEnTexto(posicion, enLaVista) { raiz.irAlRenglon(posicion, enLaVista) }
         function onUnidadCambiada() {
             raiz.bandaManual = 0
             Qt.callLater(raiz.pintar)
@@ -276,7 +301,10 @@ Flickable {
             // El capítulo siguiente que encadena la voz (y la letra que se cambia mientras habla) rehacen la
             // disposición: hasta que no está hecha, `positionToRectangle` responde por la anterior y la banda caería
             // donde estaba la frase antes. `contentHeight` cambia **cuando ya está dispuesto**, así que se trae ahí.
-            onContentHeightChanged: if (raiz.voz.activa) Qt.callLater(raiz.traerLaVoz)
+            onContentHeightChanged: {
+                if (raiz.voz.activa) Qt.callLater(raiz.traerLaVoz)
+                if (raiz.renglonPendiente >= 0) Qt.callLater(raiz.colocarRenglon)
+            }
             onSelectedTextChanged: elegido.restart()
             Keys.onPressed: (ev) => { ev.accepted = raiz.flecha(ev) }
             Accessible.name: lector.enTexto ? "Texto de la " + lector.lugar : "Texto del capítulo " + lector.tituloCapitulo

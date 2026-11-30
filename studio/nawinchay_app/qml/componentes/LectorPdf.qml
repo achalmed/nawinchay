@@ -105,6 +105,7 @@ Item {
 
     ListView {
         id: hojas
+        objectName: "hojasPdf"            // por aquí lo halla el piloto de las pruebas
         anchors.fill: parent
         model: Math.ceil(documento.pageCount / raiz.porFila)
         spacing: Kirigami.Units.largeSpacing
@@ -133,9 +134,16 @@ Item {
             id: vigia
             interval: 250
             onTriggered: {
-                if (!lector.enParalelo) {          // en paralelo manda el texto: la hoja solo lo sigue, nunca al revés
-                    const fila = hojas.indexAt(hojas.contentX + hojas.width / 2, hojas.contentY + hojas.height / 3)
-                    if (fila >= 0) lector.fijarHoja(fila * raiz.porFila + 1)
+                // Qué hoja queda a la altura de referencia (el primer tercio de la vista). Leyendo en paralelo se
+                // avisa además por dónde va **dentro** de esa hoja, para que el texto se ponga en ese renglón: manda
+                // la vista que recibe el gesto, y Python hace callar a la otra mientras tanto (§2.15).
+                const yRef = hojas.contentY + hojas.height / 3
+                const fila = hojas.indexAt(hojas.contentX + hojas.width / 2, yRef)
+                if (fila >= 0) {
+                    const n = fila * raiz.porFila + 1
+                    const papel = lector.enParalelo ? hojas.itemAtIndex(fila) : null
+                    if (papel && papel.height > 0) lector.seguirHoja(n, (yRef - papel.y) / papel.height, 1 / 3)
+                    else lector.fijarHoja(n)
                 }
                 lector.actividad()                 // desplazarse dentro de la hoja también es leer (el reloj, con su tope)
             }

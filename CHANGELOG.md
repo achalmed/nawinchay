@@ -4,6 +4,16 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- 2026-11-30 · **Leyendo en paralelo, desplazar el papel no llevaba el texto** (lo encontró el autor con el Manual de
+  técnica legislativa del Congreso): el papel llegaba al índice y el texto seguía en la hoja 1, que es la portada y
+  está vacía, así que media ventana quedaba en gris. Mandaba el texto y solo el texto. Ahora manda la vista que
+  recibe el gesto y la otra la sigue, de hoja y de renglón; mientras una manda, la otra calla 400 ms, que es lo que
+  impide que se empujen. La vuelta —de una altura del papel a un renglón del texto— va por el mismo anclaje que la
+  ida, partiendo el texto en dos, porque preguntar «qué hay en este punto» solo funciona si el punto cae justo sobre
+  un renglón (de seis alturas de una hoja de muestra, contestó una).
+
 ### Added
 
 - 2026-11-28 · **La hoja del PDF y su texto, lado a lado** («Ambas» en el conmutador, Ctrl+Mayús+T): se lee por el

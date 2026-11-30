@@ -208,6 +208,56 @@ def test_en_paralelo_la_hoja_sigue_al_texto_dentro_de_la_hoja(app, libros):
     assert len(alturas) == 2, "siguió avisando con una sola vista a la vista"
 
 
+def test_en_paralelo_el_texto_sigue_a_la_hoja_cuando_es_la_hoja_la_que_se_desplaza(app, libros):
+    """Lo encontró el autor con el Manual de técnica legislativa: desplazaba el papel y el texto se quedaba clavado en
+    la hoja 1 (vacía), porque mandaba el texto y solo el texto. Ahora manda la vista que recibe el gesto: la hoja avisa
+    a qué altura de qué hoja se está mirando, y el texto va a ese renglón."""
+    lector = _lector(app)
+    assert lector.abrir(str(libros["pdf"]))
+    lector.fijarVistaPdf("paralelo")
+    renglones = []
+    lector.seguirEnTexto.connect(lambda pos, _enLaVista: renglones.append(pos))
+
+    lector.seguirHoja(3, 0.1, 1 / 3)                       # desplazarse hasta la hoja 3, cerca de su comienzo
+    assert lector.unidad == 3, "pasar de hoja en el papel no llevó el texto a esa hoja"
+    assert renglones, "la hoja no avisó al texto por dónde iba"
+    arriba = renglones[-1]
+
+    lector._soltar_mando()                                 # el gesto siguiente, otra vez de la hoja
+    lector.seguirHoja(3, 0.8, 1 / 3)                       # y ahora, más abajo de la misma hoja
+    assert len(renglones) == 2 and renglones[1] > arriba, f"el texto no bajó con el papel: {renglones}"
+    assert renglones[1] < len(lector.textoCapitulo), "la posición se salió del texto de la hoja"
+
+    # y fuera de la vista en paralelo nadie avisa a nadie
+    lector.fijarVistaPdf("hoja")
+    lector._soltar_mando()
+    lector.seguirHoja(4, 0.5, 1 / 3)
+    assert len(renglones) == 2, "siguió avisando con una sola vista a la vista"
+
+
+def test_en_paralelo_manda_la_vista_que_recibe_el_gesto_y_la_otra_calla(app, libros):
+    """Las dos vistas avisan al cambiar su desplazamiento, también cuando lo cambió el aviso de la otra. Sin este
+    candado cada ajuste se tomaría por un gesto y las dos se empujarían libro adelante."""
+    lector = _lector(app)
+    assert lector.abrir(str(libros["pdf"]))
+    lector.fijarVistaPdf("paralelo")
+    lector.fijarHoja(3)
+    a_la_hoja, al_texto = [], []
+    lector.seguirEnHoja.connect(lambda *_a: a_la_hoja.append(1))
+    lector.seguirEnTexto.connect(lambda *_a: al_texto.append(1))
+
+    lector.seguirTexto(0, 0.33)                 # manda el texto
+    assert len(a_la_hoja) == 1
+    lector.seguirHoja(3, 0.9, 1 / 3)            # el papel se movió porque se lo pidieron: no contesta
+    assert al_texto == [], "la hoja contestó a su propio ajuste"
+
+    lector._soltar_mando()                      # pasado el respiro, el gesto puede cambiar de vista
+    lector.seguirHoja(3, 0.9, 1 / 3)
+    assert len(al_texto) == 1, "la hoja no pudo tomar el mando al soltarlo el texto"
+    lector.seguirTexto(0, 0.33)                 # ahora es el texto el que no contesta
+    assert len(a_la_hoja) == 1, "el texto contestó a su propio ajuste"
+
+
 def test_pedir_por_una_posicion_que_ya_no_existe_no_revienta(app, libros):
     """Al pasar a una hoja más corta, la vista todavía puede pedir por una posición de la anterior. El anclaje no
     acotaba el inicio y reventaba con `IndexError` dentro de `seleccion_fluida`, que es el mismo camino por el que se

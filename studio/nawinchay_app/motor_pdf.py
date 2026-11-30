@@ -27,6 +27,11 @@ def _es_folio(renglon: str) -> bool:
 
 
 SEPARA_CORRIENTE = re.compile(r"[/|·—–]")       # «14 / Macroeconomía», «Prólogo / 15», «AMERICAN EDUCATOR | FALL 2013 13»
+# Lo que se mira para situar un renglón: los caracteres del texto corrido que se devuelven a la hoja de una vez (los
+# mismos con que el texto le dice a la hoja por dónde va) y cuántas veces se parte el texto buscando una altura.
+# Con 14 vueltas, una hoja de 16 000 caracteres queda por debajo de un renglón.
+MIRA_RENGLON = 40
+VUELTAS_ALTURA = 14
 
 
 def _sin_cifras(renglon: str) -> str:
@@ -238,6 +243,43 @@ class Pdf:
         _t, mapa = self.fluida(hoja)
         dentro = [i for i, crudo in enumerate(mapa) if inicio_crudo <= crudo < fin_crudo]
         return (dentro[0], dentro[-1] + 1) if dentro else (-1, -1)
+
+    def altura_fluida(self, hoja: int, posicion: int) -> float | None:
+        """A qué altura de la hoja (fracción de su alto) está impreso lo que en el texto corrido empieza en
+        `posicion`, o None si eso no dejó rectángulo (un hueco, el final del texto)."""
+        rects = self.seleccion_fluida(hoja, int(posicion), int(posicion) + MIRA_RENGLON)["rects"]
+        return min(r[2] for r in rects) if rects else None
+
+    def posicion_fluida_en(self, hoja: int, altura: float) -> int:
+        """Qué se está mirando a esa altura de la hoja (`altura` en fracciones de su alto), en posiciones del texto
+        corrido; -1 si la hoja no tiene texto que leer.
+
+        Es el camino de vuelta de `seleccion_fluida`, y hace falta para que la hoja pueda mandar cuando es a ella a la
+        que se desplaza (§2.15). Se parte el texto en dos una y otra vez, preguntando por la altura impresa de cada
+        posición, y se devuelve el último renglón que aún queda por encima de la altura buscada. No se va por
+        coordenadas —preguntar qué carácter hay en tal punto— porque `getSelection` de QtPdf exige que el punto caiga
+        **sobre** texto: entre dos renglones, en el margen o sobre una figura no contesta, y en una hoja aireada eso
+        es casi siempre (se midió sobre la muestra: de seis alturas, una). Por posiciones se pregunta siempre sobre
+        texto, y con el mismo anclaje con que el texto manda a la hoja."""
+        _texto, mapa = self.fluida(hoja)
+        if not mapa:
+            return -1
+        objetivo = max(0.0, min(1.0, float(altura)))
+        izquierda, derecha, mejor = 0, len(mapa) - 1, 0
+        for _vuelta in range(VUELTAS_ALTURA):
+            if derecha - izquierda <= MIRA_RENGLON:
+                break
+            medio = (izquierda + derecha) // 2
+            y = self.altura_fluida(hoja, medio)
+            if y is None:                              # ahí no hay rectángulo: se mira un renglón más adelante
+                y = self.altura_fluida(hoja, min(derecha, medio + MIRA_RENGLON))
+            if y is None:
+                derecha = medio
+            elif y < objetivo:
+                izquierda = mejor = medio
+            else:
+                derecha = medio
+        return mejor
 
     def _es_corriente(self, hoja: int, renglon: str) -> bool:
         """¿Este renglón es encabezado, pie o folio, y por tanto no se lee ni se dice?

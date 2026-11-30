@@ -37,7 +37,12 @@ COLOR_VOZ = "#64748b"
 COLOR_VELO = "#0e0e12"
 ENFOQUES = ((0, "Sin enfoque"), (1, "Una línea"), (3, "Tres líneas"), (5, "Cinco líneas"))
 VISTAS_PDF = ("hoja", "texto", "paralelo")     # cómo se lee un PDF: impresa, corrida, o las dos a la vez
-VENTANA_SEGUIMIENTO = 40      # caracteres que se miran para hallar el renglón que se lee (leyendo en paralelo)
+VENTANA_SEGUIMIENTO = motor_pdf.MIRA_RENGLON   # caracteres que se miran para hallar el renglón que se lee (leyendo en paralelo)
+# Leyendo en paralelo manda la vista que recibe el gesto, y durante este rato la otra calla (§2.15): mientras se
+# desplaza el texto, la hoja lo sigue sin contestar, y al revés. Ha de durar más que el respiro con que cada vista
+# avisa (50 ms en el texto, 250 ms en la hoja), o el ajuste de la que sigue se tomaría por un gesto y las dos se
+# empujarían.
+ESPERA_MANDO_MS = 400
 ESPACIADOS = (0.0, 0.05, 0.1, 0.2, 0.3)        # em: lo que suma «Espaciado» a letras y palabras
 
 
@@ -57,6 +62,7 @@ class Lector(QObject):
     vozCambiada = Signal()           # la voz empezó o dejó de leer (el reloj y el enfoque de línea la siguen)
     unidadCambiada = Signal()        # cambió la unidad que se lee de corrido: el capítulo del EPUB o la hoja del PDF
     seguirEnHoja = Signal(float, float)   # leyendo en paralelo: lleva la hoja a esta fracción, a esta altura de la vista
+    seguirEnTexto = Signal(int, float)    # y al revés: lleva el texto a esta posición, a esta altura de la vista
     aviso = Signal(str, str)
 
     def __init__(self, parent=None):
@@ -119,6 +125,12 @@ class Lector(QObject):
         self._temporizador.setSingleShot(True)
         self._temporizador.setInterval(ESPERA_VOLCADO_MS)
         self._temporizador.timeout.connect(lambda: self.volcar(True))
+        # quién manda ahora mismo en la vista en paralelo («texto», «hoja» o nadie): el que recibió el último gesto
+        self._manda = ""
+        self._reloj_manda = QTimer(self)
+        self._reloj_manda.setSingleShot(True)
+        self._reloj_manda.setInterval(ESPERA_MANDO_MS)
+        self._reloj_manda.timeout.connect(self._soltar_mando)
 
     # ------------------------------------------------------------------------------------------------ propiedades
     @Property(bool, notify=cambiado)
@@ -251,9 +263,9 @@ class Lector(QObject):
 
     @Slot(str)
     def fijarVistaPdf(self, clave: str) -> None:
-        """La hoja, el texto o las dos. Las dos vistas enseñan la misma `unidad` (en un PDF, la hoja), así que van
-        juntas sin sincronizar nada: desplazarse por las hojas recarga el texto y pasar de hoja en el texto mueve
-        la pila de hojas."""
+        """La hoja, el texto o las dos. Las dos vistas enseñan la misma `unidad` (en un PDF, la hoja), y dentro de
+        ella se siguen a la altura del renglón: manda la que recibe el gesto (`seguirTexto`, `seguirHoja`) y la otra
+        calla mientras tanto."""
         v = str(clave)
         if v not in VISTAS_PDF or v == self._vista_pdf:
             return
@@ -266,6 +278,19 @@ class Lector(QObject):
         self.unidadCambiada.emit()
         self.capituloCambiado.emit()
 
+    def _tomar_mando(self, quien: str) -> bool:
+        """¿Puede mandar esta vista? Leyendo en paralelo manda la que recibe el gesto, y la otra calla mientras tanto
+        (§2.15). Sin esto las dos se empujarían: cada una avisa al cambiar su desplazamiento, también cuando el que lo
+        cambió fue el aviso de la otra, y el menor desajuste se realimentaría hasta irse libro adelante."""
+        if self._manda and self._manda != quien:
+            return False
+        self._manda = quien
+        self._reloj_manda.start()
+        return True
+
+    def _soltar_mando(self) -> None:
+        self._manda = ""
+
     @Slot(int, float)
     def seguirTexto(self, posicion: int, altura: float) -> None:
         """El texto corrido avisa por dónde va y la hoja lo sigue, **dentro** de la misma hoja (vista en paralelo).
@@ -274,15 +299,35 @@ class Lector(QObject):
         para dejarlo a la misma altura en la hoja. No se estima por porcentajes, que es lo que parecería barato y
         saldría torcido: el texto corrido no mide lo mismo que la hoja (se le quitaron encabezados, pies y folios, y
         el PDF guarda renglones y no párrafos). Se usa el anclaje de siempre (§2.15): la posición vuelve a su
-        rectángulo impreso, y de ahí sale su altura. Manda el texto y solo el texto: si las dos vistas se empujaran,
-        cualquier desajuste se realimentaría."""
-        if not self.enParalelo or not self._pdf:
+        rectángulo impreso, y de ahí sale su altura."""
+        if not self.enParalelo or not self._pdf or not self._tomar_mando("texto"):
             return
         pos = max(0, min(int(posicion), len(self.textoCapitulo) - 1))
         rects = self._pdf.seleccion_fluida(self._hoja, pos, pos + VENTANA_SEGUIMIENTO)["rects"]
         if not rects:
             return
         self.seguirEnHoja.emit(min(r[2] for r in rects), max(0.0, min(1.0, float(altura))))
+
+    @Slot(int, float, float)
+    def seguirHoja(self, hoja: int, dentro: float, altura: float) -> None:
+        """Y al revés: se desplaza la pila de hojas y el texto va a lo que se está mirando (vista en paralelo).
+
+        `hoja` es la que queda a la altura de referencia; `dentro`, a qué fracción de **su alto** cae esa altura;
+        `altura`, a qué altura de la vista está (para dejar el renglón a la misma altura en el texto). Pasar de hoja
+        recarga el texto, y dentro de la hoja la posición sale del renglón impreso que hay ahí
+        (`posicion_fluida_en`), con el mismo anclaje con que el texto manda a la hoja.
+
+        Hasta el 2026-11-30 mandaba el texto y solo el texto, así que desplazar el papel dejaba el texto clavado en su
+        hoja: el autor lo encontró con el Manual de técnica legislativa (la hoja iba por el índice y el texto seguía
+        en la 1, vacía). Las dos vistas enseñan la misma hoja; lo que decide quién manda es de quién fue el gesto."""
+        if not self.enParalelo or not self._pdf or not self._tomar_mando("hoja"):
+            return
+        hoja = max(1, min(int(hoja), self._pdf.hojas))
+        self.fijarHoja(hoja)                      # si ya era esa, no hace nada
+        pos = self._pdf.posicion_fluida_en(hoja, max(0.0, min(1.0, float(dentro))))
+        if pos < 0:
+            return
+        self.seguirEnTexto.emit(pos, max(0.0, min(1.0, float(altura))))
 
     @Property(str, notify=unidadCambiada)
     def textoCapitulo(self):

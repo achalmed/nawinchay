@@ -487,10 +487,31 @@ que manda en `textoCapitulo`, en lo que pinta `pintarFlujo` y en cómo ancla `se
 —la banda si el enfoque está puesto, el primer tercio de la vista si no— y a qué altura cae, y la hoja se coloca para
 dejar ese renglón a la misma altura. No se estima por porcentajes, que es lo que parecería barato y saldría torcido:
 en una hoja de la muestra el 75 % del texto cae en el **24 %** del papel, porque se le quitaron encabezados y el resto
-está en blanco. Se usa el anclaje de siempre, que devuelve la posición a su rectángulo impreso. Y **manda el texto y
-solo el texto**: en paralelo el vigía de la hoja deja de fijarla, así que las dos vistas no pueden empujarse y ningún
-desajuste se realimenta; desplazar el papel a mano mira alrededor sin cambiar nada, y el siguiente movimiento del
-texto lo vuelve a colocar.
+está en blanco. Se usa el anclaje de siempre, que devuelve la posición a su rectángulo impreso.
+
+**Manda la vista que recibe el gesto** (2026-11-30). Al principio mandaba el texto y solo el texto: en paralelo el
+vigía de la hoja dejaba de fijarla, con lo que las dos vistas no podían empujarse. El autor lo encontró enseguida con
+el Manual de técnica legislativa del Congreso: desplazaba el papel con la rueda, llegaba al índice y el texto seguía
+clavado en la hoja 1 —que es la portada, y está vacía—, así que la mitad derecha de la ventana estaba en gris.
+Desplazar el papel es leer, y leer tiene que llevar el texto. Ahora las dos vistas avisan y cada una sigue a la otra:
+
+- el texto avisa con `seguirTexto(posición, altura)` y la hoja se coloca (`seguirEnHoja`), como antes;
+- la hoja avisa con `seguirHoja(hoja, dentro, altura)` —qué hoja queda a la altura de referencia y a qué fracción de
+  su alto— y el texto va a ese renglón (`seguirEnTexto`); si con ello se cambió de hoja, el texto se recarga y el
+  renglón queda pendiente hasta que el `TextEdit` vuelve a medir, igual que la frase que suena.
+
+Lo que impide que se empujen ya no es callar a una, sino **un mando con dueño**: la primera que avisa manda durante
+400 ms (`ESPERA_MANDO_MS`) y la otra calla mientras tanto. Hace falta porque cada vista avisa al cambiar su
+desplazamiento, también cuando quien lo cambió fue el aviso de la otra: sin el candado, el menor desajuste se
+realimentaría y las dos se irían libro adelante. El rato ha de durar más que el respiro con que avisan (50 ms el
+texto, 250 ms la hoja).
+
+La vuelta —de una altura del papel a un renglón del texto— **no se pregunta por coordenadas**. `getSelection` de
+QtPdf exige que el punto caiga sobre texto, y entre dos renglones, en el margen o sobre una figura no contesta: sobre
+la muestra, de seis alturas contestó una. `Pdf.posicion_fluida_en` parte el texto en dos una y otra vez preguntando
+por la altura impresa de cada posición (el mismo anclaje de la ida) y devuelve el último renglón que queda por
+encima; con catorce vueltas, una hoja de 16 000 caracteres queda por debajo de un renglón. Sobre el PDF del autor:
+pedir el 40 % de la hoja 20 devuelve un renglón impreso al 40,0 %, y seis consultas cuestan 0,1 s.
 
 **Salió barato porque las tres piezas ya estaban**: `Pdf.texto` envolvía `getAllText`, `Pdf.seleccion_por_indice`
 traducía índices a rectángulos (`getSelectionAtIndex`) y `_normalizar_con_mapa` ya era el patrón de «texto
@@ -531,5 +552,6 @@ un paso de HTML que pudiera correrlas.
 Lo que **no** arregla: un PDF escaneado no tiene nada que leer (necesita `ocrmypdf -l spa` antes); las fórmulas, las
 tablas y las notas al pie salen como el texto que el PDF guarda, que no es su estructura.
 
-Pruebas: `tests/test_inmersivo.py` y `tests/test_vista.py` (las tres vistas y que el texto sigue a la hoja).
+Pruebas: `tests/test_inmersivo.py` y `tests/test_vista.py` (las tres vistas, que la hoja sigue al texto y que el
+texto sigue a la hoja), y `tests/pilotar_paralelo.py` en la ventana de verdad.
 Capturas: `docs/figuras/nawinchay-pdf-texto-{claro,oscuro}.png`, `-paralelo-{claro,oscuro}.png`.
