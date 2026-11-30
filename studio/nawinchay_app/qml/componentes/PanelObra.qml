@@ -11,6 +11,7 @@ QQC2.ScrollView {
     id: raiz
     readonly property var e: studio.estudio
     contentWidth: availableWidth
+    implicitWidth: 0            // el panel no pide ancho: se lo da el margen (ver `Perezoso` en PanelLateral.qml)
 
     ColumnLayout {
         // los márgenes del margen: el contenido no toca las pestañas ni el borde de la ventana

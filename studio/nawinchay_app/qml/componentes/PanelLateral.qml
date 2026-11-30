@@ -42,16 +42,42 @@ ColumnLayout {
         }
     }
     Kirigami.Separator { Layout.fillWidth: true }
+    // Cada panel se arma la primera vez que se mira, y desde entonces se queda armado (conserva lo escrito y lo
+    // desplegado). Armarlos los siete al abrir la ventana costaba segundos y, lo que es peor, varios preguntan al
+    // disco al nacer —«Obra», «Repaso» y «Plan»— mientras la biblioteca se está leyendo en su hilo; en una sesión se
+    // usan uno o dos.
     StackLayout {
+        id: pila
         Layout.fillWidth: true
         Layout.fillHeight: true
         currentIndex: espacio.indicePanel
-        PanelGlosas {}
-        PanelPasadas {}
-        PanelObra {}
-        PanelRepaso {}
-        PanelEstadisticas {}
-        PanelGuia {}
-        PanelPlan {}
+        Perezoso { indice: 0; archivo: "PanelGlosas.qml" }
+        Perezoso { indice: 1; archivo: "PanelPasadas.qml" }
+        Perezoso { indice: 2; archivo: "PanelObra.qml" }
+        Perezoso { indice: 3; archivo: "PanelRepaso.qml" }
+        Perezoso { indice: 4; archivo: "PanelEstadisticas.qml" }
+        Perezoso { indice: 5; archivo: "PanelGuia.qml" }
+        Perezoso { indice: 6; archivo: "PanelPlan.qml" }
+    }
+
+    // La casilla de un panel en la pila. El Loader va **dentro** de un Item y no en su lugar: un Loader pide para sí
+    // lo que pide lo que carga, y lo que carga lo toma de él, así que los `ScrollView` de los paneles entraban en
+    // bucle de ligaduras («Binding loop … implicitWidth»). Un Item no pide nada y el panel se ajusta a la casilla.
+    component Perezoso: Item {
+        id: casilla
+        required property int indice
+        property string archivo: ""
+        // Una vez armado, se queda armado: conserva lo escrito y lo desplegado.
+        readonly property bool mirado: pila.currentIndex === indice
+        property bool armado: false
+        onMiradoChanged: if (mirado) armado = true
+        Component.onCompleted: if (mirado) armado = true
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        Loader {
+            anchors.fill: parent
+            active: casilla.armado
+            source: casilla.archivo
+        }
     }
 }

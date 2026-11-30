@@ -17,6 +17,7 @@ VentanaBase {
     readonly property var lector: studio.lector
     readonly property var registro: studio.acciones
     readonly property bool angosto: width < Kirigami.Units.gridUnit * 46
+    readonly property var lectura: cargaLectura.item      // armada con el primer libro; antes, nada
 
     title: (lector.abierto ? lector.titulo + " — " : "") + "Ñawinchay"
     acciones: registro
@@ -42,8 +43,8 @@ VentanaBase {
             case "ir": dialogoIr.open(); break
             case "copiar": copiador.copiar(lector.pasajeConPagina()); break
             case "paleta": ventana.paleta.abrir(datos.texto || ""); break
-            case "panel": lectura.verPanel(); break
-            case "buscar": espacio.fijarVista("lectura"); lectura.buscar(); break
+            case "panel": if (ventana.lectura) ventana.lectura.verPanel(); break
+            case "buscar": espacio.fijarVista("lectura"); if (ventana.lectura) ventana.lectura.buscar(); break
             }
         }
     }
@@ -113,7 +114,14 @@ VentanaBase {
         anchors.fill: parent
         currentIndex: espacio.indiceVista
         Biblioteca {}
-        Lectura { id: lectura }
+        // La lectura se arma con el primer libro: es media ventana (la hoja, su texto, el índice, el margen con sus
+        // paneles y la cinta) y sin libro abierto no enseña nada. Quien entra a la Biblioteca y se queda mirando no
+        // la paga.
+        Loader {
+            id: cargaLectura
+            active: lector.abierto
+            source: "componentes/Lectura.qml"
+        }
     }
 
     footer: ColumnLayout {
@@ -135,23 +143,23 @@ VentanaBase {
                 },
                 Kirigami.Action {
                     text: "Leer"; icon.name: "document-preview"; checkable: true; enabled: lector.abierto
-                    checked: espacio.vista === "lectura" && !lectura.panelAbierto
-                    onTriggered: { lectura.cerrarPanel(); espacio.fijarVista("lectura") }
+                    checked: espacio.vista === "lectura" && !(ventana.lectura && ventana.lectura.panelAbierto)
+                    onTriggered: { if (ventana.lectura) ventana.lectura.cerrarPanel(); espacio.fijarVista("lectura") }
                 },
                 Kirigami.Action {
                     text: "Glosas"; icon.name: "view-list-text"; checkable: true; enabled: lector.abierto
-                    checked: lectura.panelAbierto && espacio.panel === "glosas"
-                    onTriggered: { espacio.fijarPanel("glosas"); espacio.fijarVista("lectura"); lectura.verPanel() }
+                    checked: !!ventana.lectura && ventana.lectura.panelAbierto && espacio.panel === "glosas"
+                    onTriggered: { espacio.fijarPanel("glosas"); espacio.fijarVista("lectura"); if (ventana.lectura) ventana.lectura.verPanel() }
                 },
                 Kirigami.Action {
                     text: "Pasadas"; icon.name: "chronometer"; checkable: true; enabled: lector.abierto
-                    checked: lectura.panelAbierto && espacio.panel === "pasadas"
-                    onTriggered: { espacio.fijarPanel("pasadas"); espacio.fijarVista("lectura"); lectura.verPanel() }
+                    checked: !!ventana.lectura && ventana.lectura.panelAbierto && espacio.panel === "pasadas"
+                    onTriggered: { espacio.fijarPanel("pasadas"); espacio.fijarVista("lectura"); if (ventana.lectura) ventana.lectura.verPanel() }
                 },
                 Kirigami.Action {
                     text: "Repaso"; icon.name: "view-calendar-tasks"; checkable: true; enabled: lector.abierto
-                    checked: lectura.panelAbierto && espacio.panel === "repaso"
-                    onTriggered: { espacio.fijarPanel("repaso"); espacio.fijarVista("lectura"); lectura.verPanel() }
+                    checked: !!ventana.lectura && ventana.lectura.panelAbierto && espacio.panel === "repaso"
+                    onTriggered: { espacio.fijarPanel("repaso"); espacio.fijarVista("lectura"); if (ventana.lectura) ventana.lectura.verPanel() }
                 }
             ]
         }

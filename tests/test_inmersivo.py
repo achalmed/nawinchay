@@ -376,9 +376,20 @@ def test_la_banda_del_enfoque_va_a_la_frase_que_suena(libros):
     _pilotar(libros["epub"], ["--voz"])
 
 
-def _pilotar(libro, extra):
+@pytest.mark.skipif(not os.path.exists(PYTHON_SISTEMA), reason="sin el Python del sistema")
+def test_desplazar_el_papel_lleva_el_texto_y_los_paneles_duermen(libros):
+    """Leyendo en paralelo, desplazar la pila de hojas lleva el texto a lo que se está mirando; y la ventana no arma
+    los paneles del margen que nadie mira (nacen al elegirlos).
+
+    Los dos fallos que esto fija, los encontró el autor con el Manual de técnica legislativa: el papel iba por el
+    índice y el texto seguía clavado en la hoja 1 (mandaba el texto y solo el texto), y abrir un libro tardaba más de
+    un minuto porque la ventana armaba de golpe las dos vistas y los siete paneles."""
+    _pilotar(libros["pdf"], [], piloto="pilotar_paralelo.py")
+
+
+def _pilotar(libro, extra, piloto="pilotar_banda.py"):
     """La ventana de verdad en otro proceso, con /usr/bin/python3, el Qt que trae Kirigami."""
-    orden = [PYTHON_SISTEMA, str(Path(__file__).parent / "pilotar_banda.py"), str(libro)] + extra
+    orden = [PYTHON_SISTEMA, str(Path(__file__).parent / piloto), str(libro)] + extra
     r = subprocess.run(orden, env=dict(os.environ, QT_QPA_PLATFORM="offscreen", QT_QPA_PLATFORMTHEME="",
                                        GUI_COMUN_SIN_NOTIFICACIONES="1"), capture_output=True, text=True, timeout=300)
     resultado = next((l for l in r.stdout.splitlines() if l.startswith("RESULTADO")), "RESULTADO sin respuesta")

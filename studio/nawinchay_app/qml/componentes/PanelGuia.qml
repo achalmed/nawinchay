@@ -12,6 +12,7 @@ import GuiComun
 
 QQC2.ScrollView {
     id: raiz
+    implicitWidth: 0            // el panel no pide ancho: se lo da el margen (ver `Perezoso` en PanelLateral.qml)
     readonly property var g: studio.guia
     readonly property bool oscuro: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
     readonly property var momentos: {

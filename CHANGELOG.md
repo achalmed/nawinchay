@@ -13,6 +13,14 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   impide que se empujen. La vuelta —de una altura del papel a un renglón del texto— va por el mismo anclaje que la
   ida, partiendo el texto en dos, porque preguntar «qué hay en este punto» solo funciona si el punto cae justo sobre
   un renglón (de seis alturas de una hoja de muestra, contestó una).
+- 2026-11-30 · **Abrir un libro tardaba más de un minuto** (lo comparó el autor con Okular, que abre al instante):
+  75 s con un PDF de 108 hojas, de los cuales 58 s eran cargar el QML. No era el PDF (abrirlo cuesta 7 ms), sino que
+  la ventana se armaba entera al nacer —las dos vistas, los siete paneles del margen y otro juego de los siete en el
+  cajón del celular— y varios de esos paneles preguntan al disco al nacer, compitiendo con el hilo que lee la
+  biblioteca. Ahora el margen arma el panel que se está viendo (los demás, al elegirlos), el cajón arma el suyo
+  cuando hace falta y la vista Lectura se arma con el primer libro. Medidas las dos versiones alternadas, tres
+  corridas de cada una, cargar la interfaz pasa de 30,2 · 24,8 · 22,7 s a **10,6 · 13,2 · 11,7 s**; sin libro, el
+  proceso entero pasa de 24-26 s a 8,4 s.
 
 ### Added
 

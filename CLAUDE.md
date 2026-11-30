@@ -82,6 +82,7 @@ tests/run.sh                                                    # motores, diari
   tampoco avanzan solas, así que antes de mirar (o de capturar) dónde quedó pintada la banda hay que apagar su
   `Behavior`; y la disposición del texto llega **después** del `textChanged`, por eso la frase de la voz se vuelve a
   traer en `onContentHeightChanged`, que es lo que cambia cuando ya está dispuesto.
+- **Qué se mira en una hoja no se pregunta por coordenadas** (`getSelection` pide texto bajo el punto): §2.15 y §2.16.
 - **Dentro de un `Flickable` conviven dos sistemas de coordenadas**: lo que cuelga del `contentItem` (lo normal, como
   los dos velos del enfoque) va en el contenido y necesita `raiz.contentY +` para quedarse quieto en la vista; lo que
   lleva `parent: raiz` (el fondo, el contenedor de los botones ↑↓ de la banda) va **en la vista**, y sumarle `contentY`

@@ -555,3 +555,43 @@ tablas y las notas al pie salen como el texto que el PDF guarda, que no es su es
 Pruebas: `tests/test_inmersivo.py` y `tests/test_vista.py` (las tres vistas, que la hoja sigue al texto y que el
 texto sigue a la hoja), y `tests/pilotar_paralelo.py` en la ventana de verdad.
 Capturas: `docs/figuras/nawinchay-pdf-texto-{claro,oscuro}.png`, `-paralelo-{claro,oscuro}.png`.
+
+### §2.16 La ventana no arma lo que nadie mira (2026-11-30)
+
+El autor midió lo que importa: «he comparado con Okular y Okular abre un archivo casi al instante, mientras Ñawinchay
+demora mucho». Medido aquí, con su Manual de técnica legislativa (108 hojas) y sin pantalla: **75 s** desde la orden
+hasta la ventana, de los cuales 58 s eran cargar `Main.qml`. Okular no hace nada de eso porque no construye una
+biblioteca ni siete paneles: pinta una hoja.
+
+Dónde se iban. No en el PDF —abrirlo cuesta 7 ms y extraer el texto de sus 108 hojas, 0,6 s— sino en que **la ventana
+se armaba entera al nacer**: las dos vistas (Biblioteca y Lectura), los siete paneles del margen y otro juego más de
+los siete dentro del cajón del celular, que en escritorio no se abre nunca. Y varios de esos paneles preguntan al
+disco al nacer, de modo que la construcción de la interfaz competía por el GIL con el hilo que estaba leyendo la
+biblioteca: el 85 % del tiempo era YAML (`yaml.safe_load`, el cargador puro de Python), 604 fichas de evaluaciones
+leídas dos veces y 2 701 fichas de escritos.
+
+Lo que se cambió, todo en QML y sin tocar lo que hace cada panel:
+
+- el margen arma **el panel que se está viendo** y los demás al elegirlos (`Perezoso`, en `PanelLateral.qml`); una vez
+  armado, un panel se queda, así que conserva lo escrito y lo desplegado;
+- el cajón del celular arma su margen cuando la ventana es angosta o cuando se abre;
+- la vista Lectura se arma **con el primer libro**: sin libro no enseña nada (`Main.qml`).
+
+Resultado. Comparando las dos versiones **alternadas**, tres corridas de cada una con el mismo libro y la misma
+máquina, cargar `Main.qml` pasa de 30,2 · 24,8 · 22,7 s a **10,6 · 13,2 · 11,7 s**: menos de la mitad. Las cifras
+sueltas bailan mucho —la primera medición del día, con todo frío, dio 58 s antes y 3,4 s después— porque dependen de
+cuánto tarde en ese momento el hilo que lee la biblioteca, que es con quien compite la construcción de la interfaz;
+por eso se miden alternadas. Sin libro, el proceso entero pasó de 24-26 s a 8,4 s.
+
+Una trampa de QML por el camino: estos paneles son `ScrollView` con `contentWidth: availableWidth`, que es su ancho.
+Dentro de un `StackLayout` eso no se nota, porque el layout les impone el tamaño antes de que nadie pregunte; dentro
+de un `Loader`, Qt evalúa su `implicitWidth` al crearlos y avisa «Binding loop detected for property implicitWidth».
+Se corta en el panel, que es de quien es el ciclo: `implicitWidth: 0` —no pide ancho, se lo dan—.
+
+Lo que **no** arregla y queda medido: leer la biblioteca entera sigue costando 6,6 s en su hilo (4 s de ellos, los
+cursos), con la ventana ya en pie; el motor de voz tarda 1 s en arrancar y se arranca siempre. El grueso de esos 6,6 s
+no es de este repo: `curso_tomado.py` (core) relee el frontmatter de 604 fichas dos veces por curso, y ni él ni las
+fichas de biblioteca-studio usan el cargador de libyaml, que está instalado y es diez veces más rápido
+(medido: con `CSafeLoader`, cargar `Main.qml` bajaba de 58 s a 8,7 s antes de este cambio).
+
+Pruebas: `tests/pilotar_paralelo.py` (los paneles duermen al abrir y nacen al elegirlos), en la ventana de verdad.

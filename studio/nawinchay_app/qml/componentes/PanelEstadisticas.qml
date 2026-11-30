@@ -7,6 +7,7 @@ import org.kde.kirigami as Kirigami
 
 QQC2.ScrollView {
     id: raiz
+    implicitWidth: 0            // el panel no pide ancho: se lo da el margen (ver `Perezoso` en PanelLateral.qml)
     readonly property var s: studio.estadisticas
     readonly property var l: s.libro
     readonly property var g: s.total

@@ -10,6 +10,7 @@ import GuiComun
 
 QQC2.ScrollView {
     id: raiz
+    implicitWidth: 0            // el panel no pide ancho: se lo da el margen (ver `Perezoso` en PanelLateral.qml)
     readonly property var g: studio.guia
     readonly property var ruta: g.ruta
     readonly property var plan: g.tareasEnCurso

@@ -123,10 +123,15 @@ Item {
     Component { id: pdf; LectorPdf {} }
     Component { id: flujo; LectorFlujo {} }
 
+    // El cajón es el margen a ancho de celular: en escritorio no se abre nunca, así que su panel se arma cuando hace
+    // falta (otro juego de paneles de los de arriba, que es como se armaba siempre al abrir la ventana)
     Kirigami.OverlayDrawer {
         id: cajon
         edge: Qt.BottomEdge
         height: raiz.height * 0.6
-        contentItem: PanelLateral {}
+        contentItem: Loader {
+            active: raiz.angosto || cajon.opened
+            source: "PanelLateral.qml"
+        }
     }
 }
