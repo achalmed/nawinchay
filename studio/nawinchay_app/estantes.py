@@ -10,9 +10,12 @@ Método: SOLO LEE, de lo que ya existe: el catálogo de Calibre (`lib/indice.py 
   escrito); los diarios y los recientes de Ñawinchay. «Por fichar» es la regla de Biblioteca Studio (`inicio.por_fichar`):
   un subrayado de 12 caracteres o más que ninguna ficha de su libro contiene.
 La mesa de trabajo de un escrito (biblioteca-studio, decisiones §9.24) es un estante más, `escrito:<proyecto>`: las obras
-  que declara su `fuentes/fuentes.yml`, en el orden en que el autor las puso sobre el escritorio (no alfabético), con el
-  porqué de cada una. Lo que falta y lo que está sin archivo se muestra atenuado, no se esconde: saber qué le falta a la
-  mesa es parte de la mesa.
+  que declara su manifiesto `fuentes.yml`, en el orden en que el autor las puso sobre el escritorio (no alfabético), con
+  el porqué de cada una. Lo que falta y lo que está sin archivo se muestra atenuado, no se esconde: saber qué le falta a
+  la mesa es parte de la mesa.
+Las mesas que el autor guarda él mismo (§9.25, `lib/mesas.py`) son otro estante, `mesa:<nombre>`, con la misma forma de
+  fila: salen del mismo resolvedor. Una mesa guardada que repite obra por obra a su escrito **no** se lista aparte (sería
+  la misma lista con dos nombres); se lista cuando dice algo distinto, y entonces dice en qué se distingue.
 Límite: lo que no se puede leer se omite con su aviso (sin base no hay horas; sin escritos no hay repaso); nada se inventa.
 «Leyendo ahora» no admite lo que está de paso (2026-11-22, pedido del autor): un archivo fuera de la biblioteca que ya no
   está en su ruta o que vive en Descargas o en una carpeta temporal va a «Archivos sueltos», y lo que el autor retiró
@@ -37,6 +40,9 @@ ORDENES = (("ultima", "Última lectura"), ("titulo", "Título"), ("autor", "Auto
 NOMBRES = {"koreader": "KOReader", "zotero": "Zotero", "okular": "Okular", "yachay": "Yachay", "nawinchay": "aquí"}
 TITULOS_OBRA = {"pregunta": "Pregunta", "metodo": "Método", "datos": "Datos", "hallazgo": "Hallazgo", "limites": "Límites",
                 "uso": "Uso que le daré"}
+GRUPO_MESAS, GRUPO_GUARDADAS = "Mesas de trabajo", "Mesas guardadas"
+ORIGENES_MESA = {"catalogo": "del catálogo", "bib": "de un .bib", "manifiesto": "de un manifiesto de normas",
+                 "escrito": "de un escrito", "mano": "armada a mano"}
 MAX_FILAS = 200
 MIN_POR_FICHAR = 12
 DIAS_LEYENDO = 30            # «Leyendo ahora»: sin terminar y leído en el último mes, en cualquier lector (o abierto aquí)
@@ -235,6 +241,44 @@ def mesas_de_escritos(escritos: list[dict]) -> dict[str, dict]:
     return salida
 
 
+def mesas_guardadas(escritos: list[dict], de_escritos: dict[str, dict] | None = None) -> dict[str, dict]:
+    """{nombre: {ficha, obras, escrito, igual}}: las mesas que el autor guarda él mismo (§9.25 de biblioteca-studio,
+    `lib/mesas.py`, fuera de los repos), resueltas con la misma forma que `fuentes`, la última tocada primero.
+
+    `escrito` es el escrito al que sirve (el de `escritos`, o None) e `igual` dice si repite obra por obra —y con el
+    mismo porqué— lo que ese escrito declara: si lo repite, la columna no la lista aparte. Se leen todas aquí, en el
+    hilo, y no en el clic, porque `filas()` no vuelve al disco (1,03 s las seis del autor). Solo lee."""
+    try:
+        from nawinchay_app import estudio
+        c = estudio._consulta()
+        fichas = c.mesas() if hasattr(c, "mesas") else []     # biblioteca-studio anterior a §9.25: sin mesas guardadas
+    except Exception:              # noqa: BLE001 — sin biblioteca-studio: sin mesas guardadas
+        return {}
+    salida = {}
+    for ficha in fichas:
+        nombre = str(ficha.get("mesa") or "")
+        if not nombre:
+            continue
+        try:
+            obras = c.mesa(nombre)
+        except (SystemExit, Exception):            # noqa: BLE001 — una mesa rota no se lleva las demás
+            continue
+        rel = str(ficha.get("escrito") or "")
+        # `escrito` viene relativo a DOCS_ROOT y la carpeta del escrito es absoluta: basta con el final de la ruta
+        escrito = next((e for e in escritos if rel and Path(e["carpeta"]).as_posix().endswith("/" + rel.strip("/"))), None)
+        declaradas = ((de_escritos or {}).get((escrito or {}).get("proyecto", "")) or {}).get("fuentes")
+        salida[nombre] = {"ficha": ficha, "obras": obras, "escrito": escrito,
+                          "igual": declaradas is not None and _mismas_obras(obras, declaradas)}
+    return salida
+
+
+def _mismas_obras(unas: list[dict], otras: list[dict]) -> bool:
+    """¿Dos mesas dicen lo mismo? Las mismas obras, en el mismo orden y con el mismo porqué."""
+    def forma(lista):
+        return [(o.get("calibre_id"), o.get("titulo"), o.get("uso")) for o in lista]
+    return forma(unas) == forma(otras)
+
+
 def por_fichar(subrayados: dict[int, list[dict]], fichas: list[dict]) -> dict[int, list[dict]]:
     """{calibre_id: [subrayados sin ficha]} con la regla de Biblioteca Studio."""
     citas: dict[int, list[str]] = {}
@@ -330,7 +374,8 @@ class Datos:
     def __init__(self, cat: dict[int, dict] | None = None, carpeta: Path | None = None, lec: dict | None = None,
                  dia: dict[str, dict] | None = None, rec: list[dict] | None = None, fichas: list[dict] | None = None,
                  escritos: list[dict] | None = None, avisos: list[str] | None = None, ret: dict[str, str] | None = None,
-                 cursos: list[dict] | None = None, mesas: dict[str, dict] | None = None):
+                 cursos: list[dict] | None = None, mesas: dict[str, dict] | None = None,
+                 guardadas: dict[str, dict] | None = None):
         self.cat, self.carpeta = cat or {}, carpeta
         self.cursos = cursos or []          # los cursos que se toman (`cursos.cargar`), cada uno con sus módulos
         self.ret = ret or {}
@@ -338,6 +383,7 @@ class Datos:
         self.dia, self.rec = dia or {}, rec or []
         self.fichas, self.escritos = fichas or [], escritos or []
         self.mesas = mesas or {}            # las mesas de trabajo: {proyecto: {escrito, fuentes, cuando}}
+        self.guardadas = guardadas or {}    # las mesas guardadas: {nombre: {ficha, obras, escrito, igual}}
         self.avisos = avisos or []
         self.pendientes = por_fichar(self.lec["subrayados"], self.fichas)
         self.repaso = repaso_de_hoy(self.fichas, {k for k in self.ids_leyendo() if not isinstance(k, tuple)})
@@ -361,12 +407,14 @@ class Datos:
             avisos.append(f"La base de lectura no se pudo leer ({e}).")
         fichas, escritos = fichas_de_escritos()
         mesas = mesas_de_escritos(escritos)
+        guardadas = mesas_guardadas(escritos, mesas)
         try:
             cursos = cursos_tomados.cargar((lec or {}).get("progreso"))
         except Exception as e:     # noqa: BLE001 — sin el registro de cursos, la Biblioteca sigue
             cursos = []
             avisos.append(f"Los cursos que toma no se pudieron leer ({e}).")
-        return cls(cat, carpeta, lec, diarios(), recientes(), fichas, escritos, avisos, retirados(), cursos, mesas)
+        return cls(cat, carpeta, lec, diarios(), recientes(), fichas, escritos, avisos, retirados(), cursos, mesas,
+                   guardadas)
 
     # ------------------------------------------------------------------------------------------- un libro
     def _diario_de(self, cid: int | None, ruta: str = "") -> dict:
@@ -541,8 +589,33 @@ class Datos:
             discrepan = sum(1 for f in fuentes if f["discrepa_clave"])
             if discrepan:
                 detalle.append(f"{discrepan} con otra clave que Zotero")
+            if any(g["igual"] for g in self.guardadas.values()
+                   if (g["escrito"] or {}).get("proyecto") == proyecto):
+                detalle.append("con mesa guardada")       # la guardada repite a esta: no se lista aparte, pero existe
             salida.append({"clave": f"escrito:{proyecto}", "texto": m["escrito"].get("titulo") or proyecto,
-                           "n": len(fuentes), "grupo": "Mesas de trabajo", "detalle": " · ".join(detalle)})
+                           "n": len(fuentes), "grupo": GRUPO_MESAS, "detalle": " · ".join(detalle)})
+        for nombre, g in self.guardadas.items():
+            if g["igual"]:
+                continue              # repite obra por obra a su escrito: sería la misma lista con dos nombres
+            obras, ficha = g["obras"], g["ficha"]
+            detalle = [f"{len(obras)} obra" + ("s" if len(obras) != 1 else "")]
+            declaradas = (self.mesas.get((g["escrito"] or {}).get("proyecto", "")) or {}).get("fuentes")
+            if declaradas is not None:            # sirve a un escrito que ya está en la columna: en qué se distingue
+                detalle.append(f"{len(obras)} de las {len(declaradas)} fuentes de su escrito")
+            else:
+                detalle.append(ORIGENES_MESA.get(str(ficha.get("origen") or ""), ""))
+            faltan = sum(1 for o in obras if o["falta"])
+            if faltan:
+                detalle.append(f"{faltan} falta" + ("n" if faltan != 1 else ""))
+            sin_archivo = sum(1 for o in obras if not o["falta"] and not o["archivo"])
+            if sin_archivo:
+                detalle.append(f"{sin_archivo} sin archivo")
+            if g["escrito"] is not None:          # sin escrito no hay dónde contar fichas: un cero aquí engañaría
+                sin_fichar = sum(1 for o in obras if not int(o["fichas"] or 0))
+                if sin_fichar:
+                    detalle.append(f"{sin_fichar} sin fichar")
+            salida.append({"clave": f"mesa:{nombre}", "texto": ficha.get("titulo") or nombre, "n": len(obras),
+                           "grupo": GRUPO_GUARDADAS, "detalle": " · ".join(x for x in detalle if x)})
         for c in self.cursos:
             r = c["resumen"]
             if r.get("estado") == "abandonado":
@@ -596,17 +669,25 @@ class Datos:
         return filas
 
     def filas_de_escrito(self, proyecto: str) -> list[dict]:
-        """La mesa de trabajo de un escrito: una fila por fuente, en el orden del manifiesto —el orden en que el autor
-        armó la mesa, que es lo que la mesa aporta—. El porqué (`uso`) va delante del detalle; el estado dice primero lo
-        que hay que saber antes de citar (lo que falta, lo que no tiene archivo, la clave que no es la de Zotero) y
-        cuántas fichas lleva ya la obra en este escrito. Lo que falta se muestra atenuado; no se esconde."""
+        """La mesa de trabajo de un escrito: sus fuentes en el orden del manifiesto."""
         mesa = self.mesas.get(proyecto)
-        if mesa is None:
-            return []
+        return [] if mesa is None else self._filas_de_obras(proyecto, mesa["fuentes"])
+
+    def filas_de_mesa(self, nombre: str) -> list[dict]:
+        """Una mesa guardada (§9.25): las mismas filas que la de un escrito, porque las obras salen del mismo
+        resolvedor. Si no sirve a ningún escrito, `fichas` vale 0 y la fila no dice nada de fichas."""
+        g = self.guardadas.get(nombre)
+        return [] if g is None else self._filas_de_obras(nombre, g["obras"])
+
+    def _filas_de_obras(self, clave: str, obras: list[dict]) -> list[dict]:
+        """Las obras de una mesa como filas, en el orden en que el autor la armó —no alfabético ni por última lectura,
+        que es lo que la mesa aporta—. El porqué (`uso`) va delante del detalle; el estado dice primero lo que hay que
+        saber antes de citar (lo que falta, lo que no tiene archivo, la clave que no es la de Zotero) y cuántas fichas
+        lleva ya la obra en el escrito al que la mesa sirve. Lo que falta se muestra atenuado; no se esconde."""
         filas = []
-        for fuente in mesa["fuentes"]:
+        for fuente in obras:
             cid = int(fuente["calibre_id"]) if fuente.get("calibre_id") is not None else None
-            f = self.fila(cid) if cid is not None and cid in self.cat else self._fila_de_fuente(proyecto, fuente)
+            f = self.fila(cid) if cid is not None and cid in self.cat else self._fila_de_fuente(clave, fuente)
             if fuente["falta"]:
                 aviso = ("Declarada en el manifiesto y ya no está en el índice" if cid is not None
                          else "Todavía sin catalogar: la entrada no tiene calibre_id")
@@ -614,7 +695,7 @@ class Datos:
                 aviso = "En la biblioteca, sin archivo que abrir"
             elif fuente["discrepa_clave"]:
                 # sin escribir la clave: la fila no la lleva desde el 2026-11-22 (pedido del autor)
-                aviso = "la clave con que cita este escrito no es la de Zotero"
+                aviso = "la clave con que cita esta mesa no es la de Zotero"
             else:
                 aviso = ""
             n = int(fuente["fichas"] or 0)
@@ -715,6 +796,8 @@ class Datos:
             filas = self.filas_de_curso(estante[6:])
         elif estante.startswith("escrito:"):
             filas = self.filas_de_escrito(estante[8:])
+        elif estante.startswith("mesa:"):
+            filas = self.filas_de_mesa(estante[5:])
         elif estante.startswith("serie:"):
             s = estante[6:]
             filas = [self.fila(cid) for cid, l in self.cat.items() if l["serie"] == s][:MAX_FILAS]
@@ -724,18 +807,30 @@ class Datos:
             filas = []
         return ordenar(filas, orden, estante)
 
-    def mesa_que_calza(self, texto: str) -> str | None:
-        """El `proyecto` de la mesa que nombra `texto` (`--mesa`): el proyecto exacto o, si no, la única mesa cuyo
-        proyecto o título contiene todas sus palabras. Si no hay una sola, None: no se adivina."""
+    def estante_de_mesa(self, texto: str) -> str | None:
+        """El estante de la mesa que nombra `texto` (`--mesa`): una sola cosa, «la mesa que se llama así», sea la de un
+        escrito o una guardada. Se busca el nombre exacto de una mesa guardada, luego el proyecto exacto de un escrito
+        y, si no, la única **de la columna** cuyo nombre o título contiene todas sus palabras. Si no hay una sola,
+        None: no se adivina. Se busca en la columna, y no en todas las mesas, para que una mesa guardada que repite a
+        su escrito (y que por eso no se lista) no vuelva ambigua la búsqueda por el título que comparten."""
         texto = " ".join((texto or "").split())
         if not texto:
             return None
+        g = self.guardadas.get(texto)
+        if g is not None:
+            return self._estante_guardada(texto, g)
         if texto in self.mesas:
-            return texto
+            return f"escrito:{texto}"
         palabras = normal(texto).split()
-        calzan = [p for p, m in self.mesas.items()
-                  if all(x in normal(p + " " + (m["escrito"].get("titulo") or "")) for x in palabras)]
+        calzan = [e["clave"] for e in self.estantes() if e.get("grupo") in (GRUPO_MESAS, GRUPO_GUARDADAS)
+                  and all(x in normal(e["clave"] + " " + e["texto"]) for x in palabras)]
         return calzan[0] if len(calzan) == 1 else None
+
+    def _estante_guardada(self, nombre: str, g: dict) -> str:
+        """El estante de una mesa guardada: el de su escrito si lo repite obra por obra (es el que está en la columna,
+        con la misma lista) y, si no, el suyo."""
+        proyecto = (g["escrito"] or {}).get("proyecto", "")
+        return f"escrito:{proyecto}" if g["igual"] and proyecto in self.mesas else f"mesa:{nombre}"
 
     # ------------------------------------------------------------------------------------------- buscar
     def buscar(self, texto: str, limite: int = 40) -> dict:
@@ -852,6 +947,6 @@ def ordenar(filas: list[dict], orden: str, estante: str = "") -> list[dict]:
         return sorted(filas, key=lambda f: (f["autor"] == "", f["autor"], normal(f["titulo"])))
     if orden == "avance":
         return sorted(filas, key=lambda f: -max(f["fraccion"], f["fraccionOtro"]))
-    if estante in ("fichar", "repasar") or estante.startswith(("curso:", "escrito:")):   # por lo que más pide; un curso
-        return filas                                        # y una mesa de trabajo, en su orden (el del manifiesto)
+    if estante in ("fichar", "repasar") or estante.startswith(("curso:", "escrito:", "mesa:")):   # por lo que más
+        return filas                                   # pide; un curso y una mesa, en su orden (el que las armó)
     return sorted(filas, key=lambda f: f["ultima"] or "", reverse=True)

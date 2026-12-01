@@ -1,6 +1,9 @@
 """La mesa de trabajo de un escrito (biblioteca-studio, decisiones §9.24) como estante `escrito:<proyecto>`: sus fuentes
 en el orden del manifiesto —no alfabético ni por última lectura—, con el porqué de cada una, y lo que le falta a la vista.
 
+También las mesas que el autor guarda él mismo (§9.25): una guardada que repite obra por obra a su escrito no se
+lista aparte —sería la misma lista con dos nombres—, y una que dice algo distinto sí, diciendo en qué se distingue.
+
 `lib/consulta.py fuentes` de biblioteca-studio se sustituye por su contrato (las claves que declara su
 `docs/consumidores.md`): quién lo produce bien es asunto de ese repo y de sus pruebas; aquí se prueba que Ñawinchay lo
 consume bien. Así ninguna prueba abre la biblioteca de Calibre real ni escribe en ninguna base.
@@ -44,17 +47,41 @@ def _catalogo(carpeta: Path, titulos: dict[int, str]) -> dict[int, dict]:
             for cid, t in titulos.items()}
 
 
-def _datos(aislado, libros, monkeypatch, fuentes=None, escritos=None, lec=None) -> estantes.Datos:
+def _guardada(nombre, obras, titulo="", origen="mano", escrito="") -> tuple[dict, list[dict]]:
+    """(ficha de `mesas()`, obras de `mesa()`) de una mesa guardada."""
+    return ({"mesa": nombre, "titulo": titulo or nombre, "obras": len(obras), "origen": origen, "nota": "",
+             "escrito": escrito, "creada": "2026-12-01", "actualizada": "2026-12-01"}, obras)
+
+
+def _consulta(fuentes: dict, guardadas: list, con_mesas: bool = True) -> SimpleNamespace:
+    """El contrato de `lib/consulta.py` que Ñawinchay consume, y nada más. `con_mesas=False` es un biblioteca-studio
+    anterior a §9.25, que no tiene esas dos órdenes."""
+    obras = {f["mesa"]: o for f, o in guardadas}
+
+    def mesa(nombre):
+        if nombre not in obras:
+            raise LookupError(f"no hay ninguna mesa «{nombre}»")      # lo que hace la de verdad
+        return obras[nombre]
+
+    c = SimpleNamespace(fuentes=lambda carpeta: fuentes.get(str(carpeta), []))
+    if con_mesas:
+        c.mesas, c.mesa = (lambda: [f for f, _o in guardadas]), mesa
+    return c
+
+
+def _datos(aislado, libros, monkeypatch, fuentes=None, escritos=None, lec=None, guardadas=None,
+           con_mesas=True) -> estantes.Datos:
     escritos = escritos if escritos is not None else [{"proyecto": PROYECTO, "carpeta": str(_carpeta(aislado, PROYECTO)),
                                                        "titulo": "Informe de muestra sobre capital humano"}]
-    mesas = {}
-    if fuentes is not None:
-        monkeypatch.setattr(estantes, "mesas_de_escritos", estantes.mesas_de_escritos)
+    mesas, guardas = {}, {}
+    if fuentes is not None or guardadas is not None:
         from nawinchay_app import estudio
-        monkeypatch.setattr(estudio, "_consulta", lambda: SimpleNamespace(fuentes=lambda carpeta: fuentes.get(str(carpeta), [])))
+        monkeypatch.setattr(estudio, "_consulta", lambda: _consulta(fuentes or {}, guardadas or [], con_mesas))
         mesas = estantes.mesas_de_escritos(escritos)
+        guardas = estantes.mesas_guardadas(escritos, mesas)
     cat = _catalogo(aislado / "biblioteca", {9001: "Capital humano", 9003: "El curso de la muestra"})
-    return estantes.Datos(cat=cat, carpeta=aislado / "biblioteca", lec=lec, escritos=escritos, mesas=mesas)
+    return estantes.Datos(cat=cat, carpeta=aislado / "biblioteca", lec=lec, escritos=escritos, mesas=mesas,
+                          guardadas=guardas)
 
 
 def _carpeta(aislado: Path, proyecto: str) -> Path:
@@ -100,7 +127,7 @@ def test_el_porque_de_cada_fuente_y_sus_fichas_llegan_a_la_fila(aislado, libros,
     assert filas[1]["detalle"].startswith("marco teórico de la inversión · ")     # el uso va delante
     assert filas[1]["uso"] == "marco teórico de la inversión" and filas[1]["estado"] == "2 fichas de este escrito"
     assert filas[4]["detalle"] == "fecha de la aprobación · Congreso de la República · 2025 · ZIP"
-    assert filas[5]["estado"] == "la clave con que cita este escrito no es la de Zotero · 1 ficha de este escrito"
+    assert filas[5]["estado"] == "la clave con que cita esta mesa no es la de Zotero · 1 ficha de este escrito"
     assert "muestra2026curso" not in filas[5]["estado"]              # la fila no lleva la clave (2026-11-22)
     assert filas[2]["estado"] == "Declarada en el manifiesto y ya no está en el índice"   # sin «sin fichas»: lo dice el estante
     assert filas[1]["clave"] == "c9001" and filas[1]["ruta"] == str(libros["pdf"])      # se abre en el lector con un clic
@@ -176,10 +203,10 @@ def test_la_mesa_se_pide_desde_la_linea_de_ordenes(aislado, libros, monkeypatch)
                    escritos=[{"proyecto": PROYECTO, "carpeta": carpeta, "titulo": "Informe de muestra sobre capital humano"},
                              {"proyecto": "reports/2026-11-20-otro-informe", "carpeta": otro, "titulo": "Otro informe de muestra"}],
                    fuentes={carpeta: [_fuente(1, titulo="Una", falta=True)], otro: [_fuente(1, titulo="Otra", falta=True)]})
-    assert datos.mesa_que_calza(PROYECTO) == PROYECTO               # el proyecto exacto
-    assert datos.mesa_que_calza("capital humano") == PROYECTO       # lo que la distingue, sin tildes ni mayúsculas
-    assert datos.mesa_que_calza("informe de muestra") is None       # dos mesas lo dicen: no se adivina
-    assert datos.mesa_que_calza("nada de esto") is None and datos.mesa_que_calza("") is None
+    assert datos.estante_de_mesa(PROYECTO) == f"escrito:{PROYECTO}"        # el proyecto exacto
+    assert datos.estante_de_mesa("capital humano") == f"escrito:{PROYECTO}"   # lo que la distingue, sin tildes
+    assert datos.estante_de_mesa("informe de muestra") is None      # dos mesas lo dicen: no se adivina
+    assert datos.estante_de_mesa("nada de esto") is None and datos.estante_de_mesa("") is None
 
 
 def test_el_controlador_fija_la_mesa_cuando_la_biblioteca_termina_de_leerse(aislado, libros, monkeypatch, app):
@@ -188,7 +215,7 @@ def test_el_controlador_fija_la_mesa_cuando_la_biblioteca_termina_de_leerse(aisl
     carpeta = str(_carpeta(aislado, PROYECTO))
     datos = _datos(aislado, libros, monkeypatch, fuentes={carpeta: [_fuente(1, titulo="Una", falta=True)]})
     avisos, puestos = [], []
-    falso = SimpleNamespace(_leido=False, _mesa_pedida="", _datos=datos, _otra_vez=False,
+    falso = SimpleNamespace(_leido=False, _mesa_pedida="", _datos=datos, _otra_vez=False, _cargando=False,
                             aviso=SimpleNamespace(emit=lambda t, n: avisos.append((t, n))),
                             fijarEstante=lambda c: puestos.append(c))
     falso._abrir_mesa = lambda: cb.Biblioteca._abrir_mesa(falso)
@@ -202,3 +229,148 @@ def test_el_controlador_fija_la_mesa_cuando_la_biblioteca_termina_de_leerse(aisl
     cb.Biblioteca.fijarMesa(falso, "una mesa que no existe")
     assert puestos == [f"escrito:{PROYECTO}"] and avisos and avisos[0][1] == "aviso"
     assert "Ninguna mesa de trabajo dice «una mesa que no existe»" in avisos[0][0]
+
+
+# ------------------------------------------------------------------- las mesas que el autor guarda él mismo (§9.25)
+def _dos_escritos(aislado) -> list[dict]:
+    return [{"proyecto": PROYECTO, "carpeta": str(_carpeta(aislado, PROYECTO)), "titulo": "Informe de muestra"},
+            {"proyecto": "monographs/2026-11-20-la-raya", "carpeta": str(_carpeta(aislado, "monographs/2026-11-20-la-raya")),
+             "titulo": "La raya: usos y errores"}]
+
+
+def test_una_mesa_guardada_que_repite_a_su_escrito_no_se_lista_dos_veces(aislado, libros, monkeypatch):
+    """La decisión del solapamiento: si la guardada dice obra por obra lo mismo que el escrito, la columna la nombraría
+    dos veces con dos nombres. Se lista una sola y el escrito dice que la mesa guardada existe."""
+    escritos = _dos_escritos(aislado)
+    declaradas = [_fuente(1, calibre_id=9001, titulo="Capital humano", uso="marco", archivo=str(libros["pdf"])),
+                  _fuente(2, calibre_id=9003, titulo="El curso", uso="método", archivo=str(libros["pdf"]))]
+    datos = _datos(aislado, libros, monkeypatch, escritos=escritos,
+                   fuentes={escritos[0]["carpeta"]: declaradas},
+                   guardadas=[_guardada("informe-de-muestra", list(declaradas), titulo="Informe de muestra",
+                                        origen="escrito", escrito=f"escritura/{PROYECTO}")])
+    assert datos.guardadas["informe-de-muestra"]["igual"] is True
+    escritos_col = [e for e in datos.estantes() if e["grupo"] == "Mesas de trabajo"]
+    assert [e for e in datos.estantes() if e["grupo"] == "Mesas guardadas"] == []
+    assert len(escritos_col) == 1 and escritos_col[0]["detalle"].endswith("con mesa guardada")
+    # y se llega a ella: su nombre exacto lleva al estante del escrito, que es el que está en la columna
+    assert datos.estante_de_mesa("informe-de-muestra") == f"escrito:{PROYECTO}"
+
+
+def test_una_mesa_guardada_que_dice_algo_distinto_se_lista_y_dice_en_que(aislado, libros, monkeypatch):
+    """La guardada es una copia congelada y editable: en cuanto el autor le quita (o le cambia el porqué a) una obra,
+    deja de ser la misma lista y tiene su entrada, que dice en qué se distingue de su escrito."""
+    escritos = _dos_escritos(aislado)
+    declaradas = [_fuente(1, calibre_id=9001, titulo="Capital humano", uso="marco", archivo=str(libros["pdf"])),
+                  _fuente(2, titulo="Una que falta", falta=True),
+                  _fuente(3, calibre_id=9003, titulo="El curso", uso="método", archivo=str(libros["pdf"]))]
+    datos = _datos(aislado, libros, monkeypatch, escritos=escritos,
+                   fuentes={escritos[0]["carpeta"]: declaradas},
+                   guardadas=[_guardada("informe-de-muestra", [declaradas[0], declaradas[2]], titulo="Informe de muestra",
+                                        origen="escrito", escrito=f"escritura/{PROYECTO}")])
+    assert datos.guardadas["informe-de-muestra"]["igual"] is False
+    guardadas = [e for e in datos.estantes() if e["grupo"] == "Mesas guardadas"]
+    assert [e["clave"] for e in guardadas] == ["mesa:informe-de-muestra"] and guardadas[0]["n"] == 2
+    assert guardadas[0]["detalle"] == "2 obras · 2 de las 3 fuentes de su escrito · 2 sin fichar"
+    escrito = [e for e in datos.estantes() if e["grupo"] == "Mesas de trabajo"][0]
+    assert "con mesa guardada" not in escrito["detalle"]          # no hace falta: la guardada tiene su propia entrada
+    filas = datos.filas("mesa:informe-de-muestra")
+    # el título de una obra catalogada lo pone Calibre, que es quien manda en metadatos, no el manifiesto
+    assert [f["titulo"] for f in filas] == ["Capital humano", "El curso de la muestra"]
+    assert filas[0]["detalle"].startswith("marco · ")
+
+
+def test_una_mesa_guardada_sin_escrito_no_habla_de_fichas(aislado, libros, monkeypatch):
+    """Sin escrito no hay dónde contar fichas: `fichas` vale 0 siempre, y pintarlo como «2 sin fichar» se leería como
+    «no has fichado nada». El origen da el detalle, como la modalidad de un curso."""
+    escritos = _dos_escritos(aislado)
+    obras = [_fuente(1, calibre_id=9001, titulo="Ley de muestra", uso="artículo 4", archivo=str(libros["pdf"])),
+             _fuente(2, titulo="Una norma sin catalogar", falta=True)]
+    datos = _datos(aislado, libros, monkeypatch, escritos=escritos, fuentes={},
+                   guardadas=[_guardada("normas-del-pl", obras, titulo="Normas del PL de muestra", origen="manifiesto")])
+    guardada = [e for e in datos.estantes() if e["grupo"] == "Mesas guardadas"][0]
+    assert guardada["detalle"] == "2 obras · de un manifiesto de normas · 1 falta"
+    assert "sin fichar" not in guardada["detalle"] and datos.guardadas["normas-del-pl"]["escrito"] is None
+    filas = datos.filas("mesa:normas-del-pl")
+    assert [f["orden"] for f in filas] == [1, 2] and all("ficha" not in f["estado"] for f in filas)
+    assert filas[1]["existe"] is False and filas[1]["clave"] == "fuente:normas-del-pl:2"
+
+
+def test_mesa_nombra_una_sola_cosa_y_no_adivina(aislado, libros, monkeypatch):
+    """`--mesa` significa «la mesa que se llama así», sea de un escrito o guardada. Si dos se llaman igual, ninguna."""
+    escritos = _dos_escritos(aislado)
+    declaradas = [_fuente(1, calibre_id=9001, titulo="Capital humano", uso="marco", archivo=str(libros["pdf"]))]
+    datos = _datos(aislado, libros, monkeypatch, escritos=escritos,
+                   fuentes={escritos[0]["carpeta"]: declaradas, escritos[1]["carpeta"]: declaradas},
+                   guardadas=[_guardada("normas-del-pl", declaradas, titulo="Normas del PL", origen="manifiesto"),
+                              _guardada("la-raya-congelada", [], titulo="La raya: usos y errores", origen="escrito",
+                                        escrito="escritura/monographs/2026-11-20-la-raya")])
+    assert datos.estante_de_mesa("normas-del-pl") == "mesa:normas-del-pl"          # el nombre exacto de una guardada
+    assert datos.estante_de_mesa(PROYECTO) == f"escrito:{PROYECTO}"                # el proyecto exacto de un escrito
+    assert datos.estante_de_mesa("normas") == "mesa:normas-del-pl"                 # lo que la distingue
+    assert datos.estante_de_mesa("raya") is None     # el escrito y su mesa congelada (que le quitó la única obra)
+    assert datos.estante_de_mesa("la-raya-congelada") == "mesa:la-raya-congelada"  # por el nombre exacto, sin duda
+
+
+def test_sin_las_ordenes_nuevas_no_hay_mesas_guardadas_y_la_ventana_sigue(aislado, libros, monkeypatch):
+    """Degradación: un biblioteca-studio anterior a §9.25 no tiene `mesas`; y una mesa rota no se lleva las demás."""
+    escritos = _dos_escritos(aislado)
+    obras = [_fuente(1, calibre_id=9001, titulo="Ley", archivo=str(libros["pdf"]))]
+    datos = _datos(aislado, libros, monkeypatch, escritos=escritos, fuentes={},
+                   guardadas=[_guardada("normas-del-pl", obras)], con_mesas=False)
+    assert datos.guardadas == {} and [e for e in datos.estantes() if e["grupo"] == "Mesas guardadas"] == []
+    assert datos.filas("mesa:normas-del-pl") == [] and datos.estante_de_mesa("normas-del-pl") is None
+
+    from nawinchay_app import estudio
+    buena = _guardada("la-buena", obras, titulo="La buena")
+    monkeypatch.setattr(estudio, "_consulta", lambda: SimpleNamespace(
+        mesas=lambda: [{"mesa": "la-rota", "titulo": "Rota", "obras": 1, "origen": "mano", "nota": "", "escrito": "",
+                        "creada": "", "actualizada": ""}, buena[0]],
+        mesa=lambda n: buena[1] if n == "la-buena" else (_ for _ in ()).throw(LookupError("rota"))))
+    assert list(estantes.mesas_guardadas(escritos, {})) == ["la-buena"]
+
+
+def test_las_pruebas_leen_el_almacen_temporal_y_nunca_el_del_autor(aislado):
+    """`MESAS_DIR` es la costura: el entorno aislado lo apunta a un temporal. Se comprueba con el lector de verdad de
+    biblioteca-studio (`consulta.mesas`), que es el que lee ese YAML."""
+    import importlib.util
+    import os
+
+    bs = Path(os.path.expanduser("~/Documents/biblioteca-studio/lib/consulta.py"))
+    if not bs.is_file():
+        import pytest
+        pytest.skip("sin biblioteca-studio")
+    assert os.environ["MESAS_DIR"].startswith(str(aislado))
+    (aislado / "mesas" / "de-juguete.yml").write_text(
+        "mesa: de-juguete\ntitulo: Mesa de juguete\ncreada: '2026-12-01'\nactualizada: '2026-12-01'\norigen: manifiesto\n"
+        "escrito: ''\nobras:\n- calibre_id: 9001\n  clave_bibtex: muestra2026capital\n  titulo: Capital humano\n"
+        "  uso: la de la prueba\n", encoding="utf-8")
+    spec = importlib.util.spec_from_file_location("bs_consulta_mesas", bs)
+    c = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(c)
+    assert [m["mesa"] for m in c.mesas()] == ["de-juguete"]        # solo la de juguete: el almacén real no se toca
+    assert c.mesas()[0]["obras"] == 1 and c.mesas()[0]["origen"] == "manifiesto"
+
+
+def test_la_mesa_pedida_sobrevive_a_una_lectura_que_no_la_tiene(aislado, libros, monkeypatch, app):
+    """Si la biblioteca se releyó mientras se leía, la primera lectura puede ser vieja y no tener todavía la mesa. Lo
+    pedido no se descarta con ella —ni se avisa de que no existe— mientras quede otra lectura en camino."""
+    from nawinchay_app.controladores import biblioteca as cb
+    carpeta = str(_carpeta(aislado, PROYECTO))
+    vieja = _datos(aislado, libros, monkeypatch, fuentes={}, guardadas=[])
+    nueva = _datos(aislado, libros, monkeypatch, fuentes={carpeta: [_fuente(1, titulo="Una", falta=True)]},
+                   guardadas=[_guardada("normas-del-pl", [_fuente(1, titulo="Ley", falta=True)], origen="manifiesto")])
+    avisos, puestos = [], []
+    falso = SimpleNamespace(_leido=True, _mesa_pedida="", _datos=vieja, _cargando=False, _otra_vez=True,
+                            aviso=SimpleNamespace(emit=lambda t, n: avisos.append((t, n))),
+                            fijarEstante=lambda c: puestos.append(c))
+    falso._abrir_mesa = lambda: cb.Biblioteca._abrir_mesa(falso)
+
+    cb.Biblioteca.fijarMesa(falso, "normas-del-pl")          # la lectura vieja no la tiene, pero viene otra
+    assert puestos == [] and avisos == [] and falso._mesa_pedida == "normas-del-pl"
+    falso._datos, falso._otra_vez = nueva, False             # llega la lectura buena
+    cb.Biblioteca._abrir_mesa(falso)
+    assert puestos == ["mesa:normas-del-pl"] and avisos == [] and falso._mesa_pedida == ""
+
+    falso._datos = vieja                                     # y una mesa que de veras no existe sí avisa
+    cb.Biblioteca.fijarMesa(falso, "no-existe")
+    assert avisos and avisos[0][1] == "aviso" and "«no-existe»" in avisos[0][0]

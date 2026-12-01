@@ -88,6 +88,15 @@ def mesa_de_muestra(carpeta: Path) -> None:
     (d / "fuentes" / "fichas" / "2026-11-19-capital-humano-01.md").write_text(
         "---\ntipo: textual\ncalibre_id: 9001\npagina: 46\n---\n\n> El costo de estudiar incluye los ingresos que se dejan de "
         "percibir durante la formación.\n", encoding="utf-8")
+    # una mesa guardada (§9.25) que no sirve a ningún escrito: en MESAS_DIR, que la captura tiene en su temporal.
+    # La leen `consulta.mesas` y `consulta.mesa` de verdad; aquí solo se escribe el YAML, que es lo que es.
+    mesas = Path(os.environ["MESAS_DIR"])
+    mesas.mkdir(parents=True, exist_ok=True)
+    (mesas / "normas-de-la-muestra.yml").write_text(
+        "mesa: normas-de-la-muestra\ntitulo: Normas del proyecto de ley de muestra\ncreada: '2026-12-01'\n"
+        "actualizada: '2026-12-01'\norigen: manifiesto\nescrito: ''\nobras:\n"
+        "- calibre_id: 9002\n  clave_bibtex: autora2026metodos\n  uso: 'artículo 4: el método que la norma exige'\n"
+        "- titulo: Reglamento de la muestra (sin catalogar todavía)\n  uso: la norma que desarrolla\n", encoding="utf-8")
 
 
 def preparar_muestra(carpeta: Path) -> dict:
@@ -213,8 +222,9 @@ def main() -> int:
     parser.add_argument("--libro", default="pdf", help="pdf · epub · md · ninguno (la biblioteca)")
     parser.add_argument("--sueltos", action="store_true", help="con --libro ninguno: un PDF de Descargas y uno borrado, en «Archivos sueltos»")
     parser.add_argument("--menu-fila", action="store_true", help="con --libro ninguno: abre el menú (clic derecho) de la primera fila")
-    parser.add_argument("--mesa", action="store_true", help="con --libro ninguno: la mesa de trabajo de un escrito (§2.18), "
-                                                            "sus fuentes en el orden del manifiesto y lo que le falta")
+    parser.add_argument("--mesa", nargs="?", const="escrito", default="",
+                        help="con --libro ninguno: las mesas de trabajo (§2.18 y §2.19). «escrito» (por omisión) elige "
+                             "la de un escrito; «guardada», la que el autor guardó él mismo")
     parser.add_argument("--definir", action="store_true", help="abre «Definir» con una palabra del PDF")
     parser.add_argument("--seleccion", action="store_true", help="deja un pasaje seleccionado (la barra de anotar a la vista)")
     parser.add_argument("--fichar", action="store_true", help="abre «Fichar…» con un pasaje, simulado")
@@ -263,6 +273,7 @@ def main() -> int:
                    LECTURA_DB=str(carpeta / "lectura" / "lectura.sqlite"), NAWINCHAY_DATOS=str(carpeta / "datos"),
                    PUERTA_RESPALDOS=str(carpeta / "respaldos"), NAWINCHAY_CAPTURA=str(carpeta),
                    WRITING_DIR=str(carpeta / "escritura"), REPASO_DB=str(carpeta / "repaso" / "repaso.sqlite"),
+                   MESAS_DIR=str(carpeta / "mesas"),          # nunca las mesas guardadas del autor: el repo es público
                    BIBLIOTECA=str(carpeta / "biblioteca"), QIR_BIBLIOTECA=str(carpeta / "biblioteca"),
                    CALIBRE_DB=str(carpeta / "biblioteca" / "metadata.db"),
                    GUI_COMUN_SIN_NOTIFICACIONES="1", QT_QPA_PLATFORM=os.environ.get("QT_QPA_PLATFORM", "offscreen"))
@@ -279,6 +290,8 @@ def main() -> int:
 
     app = Aplicacion(aplicacion.APP_ID, aplicacion.NOMBRE, version=aplicacion.APP_VERSION, nombre_ajustes=aplicacion.APP_NAME)
     libros = preparar_muestra(Path(os.environ["NAWINCHAY_CAPTURA"]))
+    if args.mesa:                                      # antes de construir, que es quien lanza la primera lectura
+        mesa_de_muestra(Path(os.environ["NAWINCHAY_CAPTURA"]))
     piezas = aplicacion.construir(app, motor_voz=_motor_de_muestra() if args.voz else None)
     lector, biblioteca = piezas["lector"], piezas["biblioteca"]
     # lo anotado «aquí» en la muestra: una cita y una duda en el PDF, un concepto en el EPUB (y se vuelca)
@@ -314,8 +327,6 @@ def main() -> int:
             shutil.copy2(libros["pdf"], ruta)
             apuntar_reciente(str(ruta), ruta.stem, "", "pdf", 0.2)
         (apuntes / "Informe del mes pasado.pdf").unlink()
-    if args.mesa:                                      # la mesa de trabajo (§2.18): el manifiesto y el índice de muestra
-        mesa_de_muestra(Path(os.environ["NAWINCHAY_CAPTURA"]))
     biblioteca.recargar()
     if args.libro in ("pdf", "epub", "md"):
         biblioteca.abrirRuta.emit(str(libros[args.libro]))
@@ -339,8 +350,8 @@ def main() -> int:
     def listo():
         if args.sueltos and not lector.abierto:
             biblioteca.fijarEstante("sueltos")
-        if args.mesa and not lector.abierto:
-            biblioteca.fijarMesa("informe de muestra")           # como `--mesa` en la línea de órdenes
+        if args.mesa and not lector.abierto:                      # como `--mesa` en la línea de órdenes
+            biblioteca.fijarMesa("normas-de-la-muestra" if args.mesa == "guardada" else "informe de muestra")
         if args.menu_fila and not lector.abierto and biblioteca.filas:
             from gui_comun.qt import QObject as _Q
             from PySide6.QtCore import Q_ARG

@@ -249,14 +249,20 @@ class Biblioteca(QObject):
             self._abrir_mesa()
 
     def _abrir_mesa(self) -> None:
+        """La mesa pedida, en cuanto se la pueda hallar. Lo pedido **no se descarta** porque una lectura no lo
+        encuentre: si queda otra en camino (la biblioteca se releyó mientras se leía), la mesa puede aparecer en ella,
+        y avisar aquí sería decir que no existe algo que sí existe."""
+        if not self._mesa_pedida:
+            return
+        estante = self._datos.estante_de_mesa(self._mesa_pedida)
+        if estante is None and (self._cargando or self._otra_vez):
+            return
         texto, self._mesa_pedida = self._mesa_pedida, ""
-        if not texto:
+        if estante is None:
+            self.aviso.emit(f"Ninguna mesa de trabajo dice «{texto}»: ni un escrito que declare fuentes ni una mesa "
+                            "guardada se llaman así (o se llaman así más de una).", "aviso")
             return
-        proyecto = self._datos.mesa_que_calza(texto)
-        if proyecto is None:
-            self.aviso.emit(f"Ninguna mesa de trabajo dice «{texto}»: ningún escrito con ese nombre declara fuentes.", "aviso")
-            return
-        self.fijarEstante(f"escrito:{proyecto}")
+        self.fijarEstante(estante)
 
     @Slot(str)
     def fijarOrden(self, clave: str) -> None:

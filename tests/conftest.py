@@ -22,6 +22,7 @@ def aislado(tmp_path, monkeypatch):
     for clave, sub in (("LECTURA_DB", "base/lectura.sqlite"), ("NAWINCHAY_DATOS", "datos"), ("PUERTA_RESPALDOS", "respaldos"),
                        ("XDG_CACHE_HOME", "cache"), ("XDG_CONFIG_HOME", "config"), ("XDG_STATE_HOME", "estado"),
                        ("REPASO_DB", "repaso/repaso.sqlite"), ("WRITING_DIR", "escritura"), ("BIBLIOTECA", "biblioteca"),
+                       ("MESAS_DIR", "mesas"),
                        ("CALIBRE_DB", "biblioteca/metadata.db"), ("NOTES_DIR", "notas"),
                        ("CLASS_DIR", "docencia"), ("DATAFW_DIR", "datafw")):
         destino = tmp_path / sub

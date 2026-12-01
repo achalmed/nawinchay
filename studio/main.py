@@ -8,9 +8,10 @@ de pip o de Anaconda no puede cargar los módulos QML de KDE.
 
 Uso:
     /usr/bin/python3 main.py [libro.pdf|libro.epub]     # ejecución normal; con un libro, lo abre
-    /usr/bin/python3 main.py --mesa <proyecto>          # abre en la mesa de trabajo de un escrito (sus fuentes en el
-                                                        # orden del manifiesto): «reports/2026-11-03-...» o lo que lo
-                                                        # nombre sin ambigüedad («senado»)
+    /usr/bin/python3 main.py --mesa <mesa>             # abre en una mesa de trabajo, con sus obras en el orden en que
+                                                        # se armó: el proyecto de un escrito («reports/2026-11-03-...»),
+                                                        # el nombre de una mesa guardada o lo que la nombre sin
+                                                        # ambigüedad («senado»)
     /usr/bin/python3 main.py --smoke                    # construye la interfaz y sale (prueba de humo)
     /usr/bin/python3 main.py --instalar-lanzador        # el acceso directo del menú de aplicaciones (-n simula)
 """

@@ -6,6 +6,19 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Added
 
+- 2026-12-01 · **Las mesas que el autor guarda él mismo** (`mesa:<nombre>`, grupo «Mesas guardadas»): las que arma a
+  mano para lo que estudia antes de que sea el manifiesto de ningún escrito (las normas de un proyecto de ley, por
+  ejemplo), con la misma fila que las de un escrito. Una mesa guardada que repite obra por obra lo que su escrito
+  declara **no** se lista aparte —sería la misma lista con dos nombres—; el escrito dice «con mesa guardada». Se
+  lista la que dice algo distinto, y entonces dice en qué («10 obras · 10 de las 18 fuentes de su escrito»). Una
+  mesa que no sirve a ningún escrito no habla de fichas: no hay dónde contarlas.
+
+### Fixed
+
+- 2026-12-01 · **La mesa pedida con `--mesa` se perdía si la biblioteca se releía mientras se leía**: se descartaba
+  con la primera lectura que no la tuviera —la vieja— y, encima, avisaba de que no existía. Ahora sobrevive mientras
+  quede otra lectura en camino, y el aviso solo sale cuando ya no viene ninguna.
+
 - 2026-12-01 · **La mesa de trabajo de un escrito** (`escrito:<proyecto>` en la columna de la izquierda): las fuentes
   que un escrito declara en su manifiesto, **en el orden en que se armó la mesa** —no alfabético ni por última
   lectura—, con el porqué de cada una delante del detalle, y cada una abriéndose en el lector con un clic: sin

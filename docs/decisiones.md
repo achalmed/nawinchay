@@ -687,3 +687,55 @@ por otro repo—. El contrato de `fuentes` se sustituye por sus claves (las que 
 prueba que Ñawinchay lo consume bien, y así ninguna prueba abre la biblioteca de Calibre real ni escribe en ninguna
 base. Y en la ventana de verdad, `capturar.py --libro ninguno --mesa`, que resuelve la mesa de muestra con el
 `consulta.py` de verdad: `docs/figuras/nawinchay-mesa-claro.png` y `-oscuro.png`.
+
+### §2.19 Las mesas que el autor guarda él mismo, sin repetir las que ya están (2026-12-01)
+
+El estante de §2.18 solo sabía de las mesas que **son** un escrito. Faltaba el otro nivel, que biblioteca-studio hizo
+el mismo día (su §9.25, `../biblioteca-studio/lib/mesas.py`): las mesas que el autor arma y guarda él, para lo que
+estudia antes de que sea el manifiesto de ningún escrito —su caso, las normas de un proyecto de ley—. Viven fuera de
+los repos
+(`$XDG_DATA_HOME/biblioteca/mesas/`, o `MESAS_DIR`) y se leen con dos órdenes nuevas, `mesas` y `mesa <nombre>`.
+
+**No hubo que tocar cómo se pinta una fila.** `mesa` sale del mismo resolvedor que `fuentes` y devuelve las mismas
+claves, así que el armador de filas de §2.18 pasó a ser uno solo (`_filas_de_obras`) para las dos clases de mesa, y
+`escrito:` y `mesa:` son dos nombres de estante con el mismo contenido detrás. Esa es la prueba de que el contrato de
+biblioteca-studio estaba bien puesto: el consumidor no se enteró.
+
+**El solapamiento, que es la decisión de verdad.** Las seis mesas guardadas del autor tienen hoy `origen: escrito` y
+apuntan a un escrito que la columna **ya muestra**. Listarlas sin más le daría la misma lista dos veces con dos
+nombres, que es peor que no tenerlas. Pero tampoco son una copia inútil: una mesa guardada es una copia **congelada y
+editable**, y puede divergir. Se midió antes de decidir, que es lo que evitó elegir mal: **cuatro de las seis repiten
+obra por obra lo que su escrito declara y dos no** —10 de 18 y 1 de 3, porque el autor les quitó justo las obras que
+el índice no tiene—. Una regla fija habría acertado en un caso y fallado en el otro.
+
+Así que la regla **se calcula, no se supone**: una mesa guardada entra en la columna cuando dice algo distinto de su
+escrito (las mismas obras, en el mismo orden y con el mismo porqué: si cambia cualquiera de las tres, es otra mesa),
+y entonces su entrada dice **en qué** se distingue («10 obras · 10 de las 18 fuentes de su escrito»). Cuando repite,
+no se lista, pero el escrito dice «con mesa guardada», para que el autor sepa que la copia existe y está en paz con
+su manifiesto. No se esconde nada que no sea, demostradamente, lo mismo.
+
+**Una mesa que no sirve a ningún escrito no habla de fichas.** `fichas` vale 0 ahí no porque no se haya fichado sino
+porque no hay escrito donde contar, así que la cifra «N sin fichar» no sale: diría una falsedad. En su lugar, la
+entrada dice de dónde salió («de un manifiesto de normas», «de un .bib», «del catálogo»), como un curso dice su
+modalidad.
+
+**`--mesa` sigue nombrando una sola cosa: una mesa.** Da igual que sea la de un escrito o una guardada; eso es un
+detalle de dónde vive, no del artefacto. Se busca el nombre exacto de una guardada, luego el proyecto exacto de un
+escrito y, si no, lo que la nombre sin ambigüedad **de entre las que están en la columna** —buscar entre todas haría
+ambigua cualquier mesa guardada que repite a su escrito, justo por el título que comparten—. Si dos se llaman igual,
+ninguna: no se adivina. Y el nombre exacto de una guardada que repite a su escrito lleva al estante del escrito, que
+es el que está en la columna con esa misma lista.
+
+**Un fallo que salió al capturar la ventana, y que no era de la captura.** La mesa pedida se descartaba con la primera
+lectura que no la tuviera, y encima avisaba de que no existía. Cuando la biblioteca se relee mientras se leía (lo que
+pasa si algo cambia entre que arranca la lectura y termina), esa primera lectura es la vieja: la mesa estaba, la
+ventana decía que no. Ahora lo pedido **sobrevive** a una lectura que no lo encuentra mientras quede otra en camino, y
+el aviso solo sale cuando ya no viene ninguna.
+
+Las pruebas y las capturas nunca leen el almacén del autor: `MESAS_DIR` va a un temporal en `tests/conftest.py` y en
+`capturar.py`, como la base de lectura y los datos. Importa más de lo que parece: sin eso, una figura de este repo
+—que es público— saldría con los títulos de sus mesas reales.
+
+Pruebas: `tests/test_mesas.py` (14), con el contrato de `mesas`/`mesa` sustituido por sus claves y una que comprueba
+la costura con el lector de verdad de biblioteca-studio sobre un `MESAS_DIR` de juguete. En la ventana,
+`capturar.py --libro ninguno --mesa guardada`: `docs/figuras/nawinchay-mesa-guardada-claro.png` y `-oscuro.png`.

@@ -129,8 +129,8 @@ def construir(app: Aplicacion, libro_inicial: str = "", motor_voz=None, mesa_ini
     """Crea controladores y acciones y los expone al QML. Devuelve lo creado (para las pruebas y las capturas).
 
     `motor_voz` sustituye el motor de la voz: lo usan las capturas, que necesitan la voz «andando» sin motor
-    instalado y sin que suene nada (`capturar.py --voz`). `mesa_inicial` abre la Biblioteca en la mesa de trabajo de un
-    escrito (`--mesa`), que se fija cuando la biblioteca termine de leerse."""
+    instalado y sin que suene nada (`capturar.py --voz`). `mesa_inicial` abre la Biblioteca en una mesa de trabajo —la de un
+    escrito o una guardada (`--mesa`)—, que se fija cuando la biblioteca termine de leerse."""
     consola = Consola()
     tareas = Tareas(consola)
     espacio = Espacio()
@@ -401,8 +401,8 @@ def _abrir_con(programa: str, *args: str) -> None:
 
 
 def argumentos(argv: list[str]) -> tuple[str, str]:
-    """(libro, mesa) de la línea de órdenes: el primer argumento posicional y el valor de «--mesa <proyecto>» (o
-    «--mesa=<proyecto>»). El valor de `--mesa` no es el libro, aunque no empiece por «-»."""
+    """(libro, mesa) de la línea de órdenes: el primer argumento posicional y el valor de «--mesa <mesa>» (o
+    «--mesa=<mesa>»). El valor de `--mesa` no es el libro, aunque no empiece por «-»."""
     libro, mesa, i = "", "", 0
     while i < len(argv):
         a = argv[i]
