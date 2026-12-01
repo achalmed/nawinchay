@@ -628,3 +628,62 @@ la hoja y el renglón donde estaban.
 Pruebas: `tests/test_raton.py` (la rueda desplaza la hoja y con Ctrl acerca), en la ventana de verdad y con
 eventos de rueda de verdad. Comprueba lo que el arreglo garantiza —que el gesto suelta el ancla—, porque el síntoma
 (la vista que vuelve) necesita un libro largo que la muestra no tiene.
+
+### §2.18 La mesa de trabajo de un escrito como estante (2026-12-01)
+
+Lo que el autor perdía: tiempo. Cada vez que quería leer las fuentes de un trabajo tenía que buscarlas en la
+biblioteca **una por una**, por número de Calibre o por autor, sin más guía que la memoria de qué obras eran.
+
+El artefacto que faltaba tiene nombre —la **mesa de trabajo**: el conjunto de obras que un trabajo tiene abiertas
+sobre el escritorio— y su nivel A ya estaba hecho aguas arriba (biblioteca-studio, decisiones §9.24): un escrito **ya
+es** una mesa, porque su manifiesto `fuentes.yml` declara qué obras usa y por qué, y `lib/consulta.py fuentes <carpeta>`
+la publica resuelta contra el índice compartido. Aquí no se inventa nada de eso: la mesa es **un estante más**,
+`escrito:<proyecto>`, al lado de `curso:`, `serie:` y `md:`. Ninguna base nueva, ninguna llamada nueva para el QML,
+ninguna escritura: lo que llega resuelto se muestra.
+
+**El orden del manifiesto es lo que la mesa aporta.** No es alfabético ni por última lectura: es el orden en que el
+autor puso las obras sobre la mesa. Por eso `escrito:` entra en la lista de estantes que `ordenar()` deja en paz,
+junto a «Por fichar», «Para repasar hoy» y los cursos. Se ve en la prueba: la última fuente de la mesa es la que se
+está leyendo, y por última lectura saltaría al principio. Si quien lee pide otro orden (título, autor, avance), se le
+obedece: lo que se conserva es el orden **por omisión**.
+
+**Lo que le falta a la mesa se muestra, atenuado; no se esconde**, porque saber qué le falta es parte de la mesa. Son
+tres situaciones distintas y el estado de la fila las dice con sus palabras: la obra **declarada que el índice ya no
+tiene**; la que **todavía no está catalogada** (la entrada no lleva `calibre_id`: es del paso 02 del Método
+Documental, no de la cita); y la que está **en la biblioteca sin archivo que abrir**. Y una cuarta que no es falta
+pero hay que saberla antes de citar: cuando la clave con que compila el escrito no es la de Better BibTeX
+(`discrepa_clave`), la fila lo avisa y muestra la del escrito, que es la que no rompe su `.bib`. Atenuarlas no costó
+QML: `FilaLibro.qml` ya baja la opacidad de una fila con `existe === false` —se hizo para los archivos que ya no están
+en su ruta—, y una fuente que falta es el mismo hecho: declarada y no está.
+
+**No todas las fuentes son un libro del catálogo.** `catalogo()` solo guarda lo que tiene PDF o EPUB, que es lo que
+aquí se lee; en un informe de seis fuentes, dos eran notas de prensa guardadas (`.zip`). Para esas, `fila()` sola
+diría «Sin título»: las arma `_fila_de_fuente` con lo que el manifiesto y el índice sí saben (título, autores, año,
+portada) y las marca `fuera`, el camino que ya usan las hojas de cálculo de un curso, así que se abren con su
+aplicación y la ventana lo dice. Sus cifras van vacías (`metricas: []`): fuera del catálogo no hay subrayados ni
+fichas que contar, y un «0 subrayados» sería un cero inventado.
+
+**La fila lleva la ruta que el manifiesto ya resolvió.** `fila()` solo conoce la ruta de un libro **abierto aquí**
+(la saca de los recientes o del diario), así que una fuente nunca leída llegaba sin ruta y había que volver a
+preguntarle al resolutor de Calibre al hacer clic. La mesa ya la trae del índice: se pone, y así la fuente se abre
+con un clic y se tiñe si es la que está abierta.
+
+**Qué escritos son mesas, y en qué orden.** Solo los que declaran fuentes: de 91 escritos, 25 (los demás no son una
+mesa, son una carpeta). Van de la mesa armada más recientemente a la más vieja, por la fecha del propio manifiesto.
+Leerlas todas cuesta 1,94 s medidos, en el mismo hilo que ya lee el catálogo, la base y los cursos; la cifra de cada
+estante es cuántas fuentes tiene, y su detalle, qué le pasa a la mesa: «6 fuentes · 2 faltan · 1 sin archivo · 4 sin
+fichar».
+
+**`--mesa <proyecto>`** arranca la ventana en una mesa: el proyecto exacto o lo que la nombre sin ambigüedad
+(«senado»), que es lo que se puede escribir a mano. No se adivina: si dos mesas calzan, ninguna. Y la biblioteca se
+lee en un hilo, así que la mesa pedida al arrancar se fija **cuando la lectura termina**, no antes.
+
+Degradación, como en el resto: sin biblioteca-studio, sin escritos o con un manifiesto roto, el grupo no aparece (y
+un manifiesto roto no se lleva las demás mesas) y la ventana sigue andando.
+
+Pruebas: `tests/test_mesas.py`, al estilo de `tests/test_cursos.py` —el precedente de un grupo de estantes alimentado
+por otro repo—. El contrato de `fuentes` se sustituye por sus claves (las que declara
+`../biblioteca-studio/docs/consumidores.md`): producirlo bien es asunto de ese repo y de sus siete pruebas; aquí se
+prueba que Ñawinchay lo consume bien, y así ninguna prueba abre la biblioteca de Calibre real ni escribe en ninguna
+base. Y en la ventana de verdad, `capturar.py --libro ninguno --mesa`, que resuelve la mesa de muestra con el
+`consulta.py` de verdad: `docs/figuras/nawinchay-mesa-claro.png` y `-oscuro.png`.

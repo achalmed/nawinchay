@@ -115,6 +115,7 @@ class Biblioteca(QObject):
         self._estantes: list[dict] = []
         self._hoy: list[dict] = []
         self._otra_vez = False          # se pidió releer mientras se leía: se relee al terminar (nada se pierde)
+        self._mesa_pedida = ""          # la mesa de trabajo de «--mesa», hasta que la biblioteca esté leída
 
     # ------------------------------------------------------------------------------------------------- lo que se ve
     @Property("QVariantList", notify=cambiado)
@@ -205,6 +206,7 @@ class Biblioteca(QObject):
         self._datos, self._cargando, self._leido = datos, False, True
         self._recientes = self._recientes_vistos()
         self._componer()
+        self._abrir_mesa()
         otra, self._otra_vez = self._otra_vez, False
         if otra:
             self.recargar()
@@ -237,6 +239,24 @@ class Biblioteca(QObject):
     def fijarEstante(self, clave: str) -> None:
         self._estante, self._busqueda = clave, ""
         self._componer()
+
+    @Slot(str)
+    def fijarMesa(self, texto: str) -> None:
+        """Abre la Biblioteca en la mesa de trabajo de un escrito (`--mesa <proyecto>`). Si la biblioteca aún no está
+        leída, se fija en cuanto lo esté."""
+        self._mesa_pedida = texto or ""
+        if self._leido:
+            self._abrir_mesa()
+
+    def _abrir_mesa(self) -> None:
+        texto, self._mesa_pedida = self._mesa_pedida, ""
+        if not texto:
+            return
+        proyecto = self._datos.mesa_que_calza(texto)
+        if proyecto is None:
+            self.aviso.emit(f"Ninguna mesa de trabajo dice «{texto}»: ningún escrito con ese nombre declara fuentes.", "aviso")
+            return
+        self.fijarEstante(f"escrito:{proyecto}")
 
     @Slot(str)
     def fijarOrden(self, clave: str) -> None:

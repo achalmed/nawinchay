@@ -59,6 +59,37 @@ def _motor_de_muestra():
     return MotorDeMuestra()
 
 
+def mesa_de_muestra(carpeta: Path) -> None:
+    """La mesa de trabajo del escrito de muestra (§2.18), para la captura: enriquece el índice con lo que
+    `consulta.fuentes` lee de él (formatos, carpeta, título, autores) y pone en el manifiesto las cuatro situaciones de
+    una mesa —una obra con archivo y una ficha, otra con archivo, una declarada que el índice ya no tiene y una todavía
+    sin catalogar—. La mesa la resuelve `lib/consulta.py` de verdad, no una copia."""
+    import json
+
+    indice = carpeta / "estado" / "biblioteca" / "indice.json"
+    libros = {
+        "9001": {"clave": "muestra2026capital", "titulo": "Capital humano: muestra de Ñawinchay", "autores": ["Muestra"],
+                 "carpeta": "Muestra/Capital humano (9001)",
+                 "formatos": ["Muestra/Capital humano (9001)/Capital humano - Muestra.pdf"]},
+        "9002": {"clave": "autora2026metodos", "titulo": "Métodos de muestra", "autores": ["Autora de Muestra"],
+                 "carpeta": "Autora de Muestra/Metodos de muestra (9002)",
+                 "formatos": ["Autora de Muestra/Metodos de muestra (9002)/Metodos de muestra - Autora de Muestra.epub"]},
+    }
+    indice.write_text(json.dumps({"biblioteca": str(carpeta / "biblioteca"), "libros": libros}), encoding="utf-8")
+    d = carpeta / "escritura" / "reports" / "2026-11-19-informe-de-muestra"
+    (d / "fuentes" / "fuentes.yml").write_text(
+        "proyecto: 2026-11-19-informe-de-muestra\nfuentes:\n"
+        "- calibre_id: 9001\n  clave_bibtex: muestra2026capital\n  uso: marco teórico de la inversión\n"
+        "  nota: la página impresa no es la hoja; se cita por la impresa\n"
+        "- calibre_id: 9002\n  clave_bibtex: autora2026metodos\n  uso: el método de la estimación\n"
+        "- calibre_id: 9777\n  clave_bibtex: muestra2024retirado\n  titulo: Un informe que el índice ya no tiene\n"
+        "  uso: antecedente de la serie\n"
+        "- titulo: Una obra que falta por adquirir\n  uso: dato de contexto\n", encoding="utf-8")
+    (d / "fuentes" / "fichas" / "2026-11-19-capital-humano-01.md").write_text(
+        "---\ntipo: textual\ncalibre_id: 9001\npagina: 46\n---\n\n> El costo de estudiar incluye los ingresos que se dejan de "
+        "percibir durante la formación.\n", encoding="utf-8")
+
+
 def preparar_muestra(carpeta: Path) -> dict:
     """Los libros de muestra en carpetas con forma de Calibre (`Autora/Título (9001)/`), y en la base de lectura de
     muestra (LECTURA_DB ya fijada) dos glosas y el progreso de otros lectores. Devuelve las rutas de los libros."""
@@ -182,6 +213,8 @@ def main() -> int:
     parser.add_argument("--libro", default="pdf", help="pdf · epub · md · ninguno (la biblioteca)")
     parser.add_argument("--sueltos", action="store_true", help="con --libro ninguno: un PDF de Descargas y uno borrado, en «Archivos sueltos»")
     parser.add_argument("--menu-fila", action="store_true", help="con --libro ninguno: abre el menú (clic derecho) de la primera fila")
+    parser.add_argument("--mesa", action="store_true", help="con --libro ninguno: la mesa de trabajo de un escrito (§2.18), "
+                                                            "sus fuentes en el orden del manifiesto y lo que le falta")
     parser.add_argument("--definir", action="store_true", help="abre «Definir» con una palabra del PDF")
     parser.add_argument("--seleccion", action="store_true", help="deja un pasaje seleccionado (la barra de anotar a la vista)")
     parser.add_argument("--fichar", action="store_true", help="abre «Fichar…» con un pasaje, simulado")
@@ -281,6 +314,8 @@ def main() -> int:
             shutil.copy2(libros["pdf"], ruta)
             apuntar_reciente(str(ruta), ruta.stem, "", "pdf", 0.2)
         (apuntes / "Informe del mes pasado.pdf").unlink()
+    if args.mesa:                                      # la mesa de trabajo (§2.18): el manifiesto y el índice de muestra
+        mesa_de_muestra(Path(os.environ["NAWINCHAY_CAPTURA"]))
     biblioteca.recargar()
     if args.libro in ("pdf", "epub", "md"):
         biblioteca.abrirRuta.emit(str(libros[args.libro]))
@@ -304,6 +339,8 @@ def main() -> int:
     def listo():
         if args.sueltos and not lector.abierto:
             biblioteca.fijarEstante("sueltos")
+        if args.mesa and not lector.abierto:
+            biblioteca.fijarMesa("informe de muestra")           # como `--mesa` en la línea de órdenes
         if args.menu_fila and not lector.abierto and biblioteca.filas:
             from gui_comun.qt import QObject as _Q
             from PySide6.QtCore import Q_ARG

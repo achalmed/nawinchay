@@ -4,6 +4,17 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- 2026-12-01 · **La mesa de trabajo de un escrito** (`escrito:<proyecto>` en la columna de la izquierda): las fuentes
+  que un escrito declara en su manifiesto, **en el orden en que se armó la mesa** —no alfabético ni por última
+  lectura—, con el porqué de cada una delante del detalle, y cada una abriéndose en el lector con un clic: sin
+  buscar libro por libro por número o por autor, y sin abrir Calibre ni Zotero. Lo que le falta a la mesa se ve,
+  atenuado: la obra declarada que el índice ya no tiene, la que todavía no está catalogada y la que está en la
+  biblioteca sin archivo; lo que aquí no se lee (una nota de prensa guardada en `.zip`) se abre con su aplicación.
+  La resuelve biblioteca-studio y solo se lee: ni una escritura en ninguna base. `--mesa <proyecto>` arranca la
+  ventana en una mesa, por su proyecto o por lo que la nombre sin ambigüedad.
+
 ### Fixed
 
 - 2026-11-30 · **La hoja del PDF volvía sola a su sitio al desplazarla** («el scroll del PDF es muy lento, debe tener

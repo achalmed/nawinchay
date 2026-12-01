@@ -125,11 +125,12 @@ class Espacio(QObject):
             self.resumenCambiado.emit()
 
 
-def construir(app: Aplicacion, libro_inicial: str = "", motor_voz=None) -> dict:
+def construir(app: Aplicacion, libro_inicial: str = "", motor_voz=None, mesa_inicial: str = "") -> dict:
     """Crea controladores y acciones y los expone al QML. Devuelve lo creado (para las pruebas y las capturas).
 
     `motor_voz` sustituye el motor de la voz: lo usan las capturas, que necesitan la voz «andando» sin motor
-    instalado y sin que suene nada (`capturar.py --voz`)."""
+    instalado y sin que suene nada (`capturar.py --voz`). `mesa_inicial` abre la Biblioteca en la mesa de trabajo de un
+    escrito (`--mesa`), que se fija cuando la biblioteca termine de leerse."""
     consola = Consola()
     tareas = Tareas(consola)
     espacio = Espacio()
@@ -386,6 +387,8 @@ def construir(app: Aplicacion, libro_inicial: str = "", motor_voz=None) -> dict:
     app.app.aboutToQuit.connect(_gu.vaciar_para_ia)           # los PDF por partes para la IA son de usar y tirar
     lector.cambiado.connect(lambda: None if lector.abierto else _gu.vaciar_para_ia())
     app._piezas = piezas
+    if mesa_inicial:
+        biblioteca.fijarMesa(mesa_inicial)
     if libro_inicial:
         abrir(libro_inicial)
     return piezas
@@ -397,12 +400,29 @@ def _abrir_con(programa: str, *args: str) -> None:
     QProcess.startDetached(programa, [a for a in args if a])
 
 
+def argumentos(argv: list[str]) -> tuple[str, str]:
+    """(libro, mesa) de la línea de órdenes: el primer argumento posicional y el valor de «--mesa <proyecto>» (o
+    «--mesa=<proyecto>»). El valor de `--mesa` no es el libro, aunque no empiece por «-»."""
+    libro, mesa, i = "", "", 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--mesa":
+            mesa, i = (argv[i + 1] if i + 1 < len(argv) else ""), i + 2
+            continue
+        if a.startswith("--mesa="):
+            mesa = a[len("--mesa="):]
+        elif not a.startswith("-") and not libro:
+            libro = a
+        i += 1
+    return libro, mesa
+
+
 def main(argv: list[str]) -> int:
     from gui_comun import lanzador
     atendido = lanzador.desde_main(argv, **datos_lanzador())         # --instalar-lanzador / --quitar-lanzador
     if atendido is not None:
         return atendido
     app = Aplicacion(APP_ID, NOMBRE, version=APP_VERSION, organizacion=ORG_NAME, nombre_ajustes=APP_NAME)
-    libro = next((a for a in argv if not a.startswith("-")), "")
-    construir(app, libro)
+    libro, mesa = argumentos(argv)
+    construir(app, libro, mesa_inicial=mesa)
     return app.ejecutar(QML_DIR / "Main.qml", humo="--smoke" in argv)

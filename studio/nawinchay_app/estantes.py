@@ -9,6 +9,10 @@ Método: SOLO LEE, de lo que ya existe: el catálogo de Calibre (`lib/indice.py 
   (`lib/consulta.py` de biblioteca-studio); el repaso (`lib/repaso.py para_hoy`); las muestras C14.3 (`registro/` de cada
   escrito); los diarios y los recientes de Ñawinchay. «Por fichar» es la regla de Biblioteca Studio (`inicio.por_fichar`):
   un subrayado de 12 caracteres o más que ninguna ficha de su libro contiene.
+La mesa de trabajo de un escrito (biblioteca-studio, decisiones §9.24) es un estante más, `escrito:<proyecto>`: las obras
+  que declara su `fuentes/fuentes.yml`, en el orden en que el autor las puso sobre el escritorio (no alfabético), con el
+  porqué de cada una. Lo que falta y lo que está sin archivo se muestra atenuado, no se esconde: saber qué le falta a la
+  mesa es parte de la mesa.
 Límite: lo que no se puede leer se omite con su aviso (sin base no hay horas; sin escritos no hay repaso); nada se inventa.
 «Leyendo ahora» no admite lo que está de paso (2026-11-22, pedido del autor): un archivo fuera de la biblioteca que ya no
   está en su ruta o que vive en Descargas o en una carpeta temporal va a «Archivos sueltos», y lo que el autor retiró
@@ -203,6 +207,34 @@ def fichas_de_escritos() -> tuple[list[dict], list[dict]]:
     return fichas, escritos
 
 
+def mesas_de_escritos(escritos: list[dict]) -> dict[str, dict]:
+    """{proyecto: {escrito, fuentes, cuando}}: la mesa de trabajo de cada escrito que declara obras en su
+    `fuentes/fuentes.yml` (`lib/consulta.py fuentes` de biblioteca-studio, decisiones §9.24), en el orden del manifiesto;
+    `cuando` es cuándo se armó la mesa. Solo lee —el manifiesto, el índice compartido y `metadata.db` en `mode=ro`—, y un
+    escrito sin fuentes no es una mesa. Sin biblioteca-studio no hay mesas y la Biblioteca sigue andando."""
+    if not escritos:
+        return {}
+    try:
+        from nawinchay_app import estudio
+        c = estudio._consulta()
+    except Exception:              # noqa: BLE001 — sin biblioteca-studio: sin mesas
+        return {}
+    salida = {}
+    for e in escritos:
+        try:
+            fuentes = c.fuentes(e["carpeta"])
+        except (SystemExit, Exception):            # noqa: BLE001 — un manifiesto roto no se lleva las demás mesas
+            continue
+        if not fuentes:
+            continue
+        try:
+            cuando = (Path(e["carpeta"]) / "fuentes" / "fuentes.yml").stat().st_mtime
+        except OSError:
+            cuando = 0.0
+        salida[e["proyecto"]] = {"escrito": e, "fuentes": fuentes, "cuando": cuando}
+    return salida
+
+
 def por_fichar(subrayados: dict[int, list[dict]], fichas: list[dict]) -> dict[int, list[dict]]:
     """{calibre_id: [subrayados sin ficha]} con la regla de Biblioteca Studio."""
     citas: dict[int, list[str]] = {}
@@ -298,13 +330,14 @@ class Datos:
     def __init__(self, cat: dict[int, dict] | None = None, carpeta: Path | None = None, lec: dict | None = None,
                  dia: dict[str, dict] | None = None, rec: list[dict] | None = None, fichas: list[dict] | None = None,
                  escritos: list[dict] | None = None, avisos: list[str] | None = None, ret: dict[str, str] | None = None,
-                 cursos: list[dict] | None = None):
+                 cursos: list[dict] | None = None, mesas: dict[str, dict] | None = None):
         self.cat, self.carpeta = cat or {}, carpeta
         self.cursos = cursos or []          # los cursos que se toman (`cursos.cargar`), cada uno con sus módulos
         self.ret = ret or {}
         self.lec = lec or {"progreso": {}, "subrayados": {}, "obra": {}, "sincronia": "", "libros": {}}
         self.dia, self.rec = dia or {}, rec or []
         self.fichas, self.escritos = fichas or [], escritos or []
+        self.mesas = mesas or {}            # las mesas de trabajo: {proyecto: {escrito, fuentes, cuando}}
         self.avisos = avisos or []
         self.pendientes = por_fichar(self.lec["subrayados"], self.fichas)
         self.repaso = repaso_de_hoy(self.fichas, {k for k in self.ids_leyendo() if not isinstance(k, tuple)})
@@ -327,12 +360,13 @@ class Datos:
             lec = None
             avisos.append(f"La base de lectura no se pudo leer ({e}).")
         fichas, escritos = fichas_de_escritos()
+        mesas = mesas_de_escritos(escritos)
         try:
             cursos = cursos_tomados.cargar((lec or {}).get("progreso"))
         except Exception as e:     # noqa: BLE001 — sin el registro de cursos, la Biblioteca sigue
             cursos = []
             avisos.append(f"Los cursos que toma no se pudieron leer ({e}).")
-        return cls(cat, carpeta, lec, diarios(), recientes(), fichas, escritos, avisos, retirados(), cursos)
+        return cls(cat, carpeta, lec, diarios(), recientes(), fichas, escritos, avisos, retirados(), cursos, mesas)
 
     # ------------------------------------------------------------------------------------------- un libro
     def _diario_de(self, cid: int | None, ruta: str = "") -> dict:
@@ -483,14 +517,32 @@ class Datos:
                 if any(g["estado"] == "complete" or (g["fraccion"] or 0) >= 0.999 for g in prog)]
 
     def estantes(self) -> list[dict]:
-        """La columna de la izquierda: cada estante con su cifra, las colecciones (series de Calibre) y las carpetas de
-        Markdown."""
+        """La columna de la izquierda: cada estante con su cifra, las mesas de trabajo de los escritos, los cursos que se
+        toman, las colecciones (series de Calibre) y las carpetas de Markdown. Cada grupo va de corrido: el ListView los
+        separa por `grupo` y una sección partida en dos saldría dos veces."""
         salida = [{"clave": k, "texto": t, "n": n, "grupo": ""} for k, t, n in (
             ("leyendo", "Leyendo ahora", len(self.ids_leyendo())), ("fichar", "Por fichar", sum(len(v) for v in self.pendientes.values())),
             ("repasar", "Para repasar hoy", sum(self.repaso.values())), ("leidos", "Leídos", len(self.ids_leidos())),
             ("todos", "Toda la biblioteca", len(self.cat)))]
         if self.sueltos():
             salida.append({"clave": "sueltos", "texto": "Archivos sueltos", "n": len(self.sueltos()), "grupo": ""})
+        for proyecto, m in sorted(self.mesas.items(), key=lambda kv: -kv[1]["cuando"]):
+            fuentes = m["fuentes"]
+            faltan = sum(1 for f in fuentes if f["falta"])
+            sin_archivo = sum(1 for f in fuentes if not f["falta"] and not f["archivo"])
+            sin_fichar = sum(1 for f in fuentes if not int(f["fichas"] or 0))
+            detalle = [f"{len(fuentes)} fuente" + ("s" if len(fuentes) != 1 else "")]
+            if faltan:
+                detalle.append(f"{faltan} falta" + ("n" if faltan != 1 else ""))
+            if sin_archivo:
+                detalle.append(f"{sin_archivo} sin archivo")
+            if sin_fichar:
+                detalle.append(f"{sin_fichar} sin fichar")
+            discrepan = sum(1 for f in fuentes if f["discrepa_clave"])
+            if discrepan:
+                detalle.append(f"{discrepan} con otra clave que Zotero")
+            salida.append({"clave": f"escrito:{proyecto}", "texto": m["escrito"].get("titulo") or proyecto,
+                           "n": len(fuentes), "grupo": "Mesas de trabajo", "detalle": " · ".join(detalle)})
         for c in self.cursos:
             r = c["resumen"]
             if r.get("estado") == "abandonado":
@@ -542,6 +594,68 @@ class Datos:
             filas += self._filas_de_evaluaciones(m.get("evaluaciones") or [], m["id"])
         filas += self._filas_de_evaluaciones(curso.get("sueltas") or [], "")
         return filas
+
+    def filas_de_escrito(self, proyecto: str) -> list[dict]:
+        """La mesa de trabajo de un escrito: una fila por fuente, en el orden del manifiesto —el orden en que el autor
+        armó la mesa, que es lo que la mesa aporta—. El porqué (`uso`) va delante del detalle; el estado dice primero lo
+        que hay que saber antes de citar (lo que falta, lo que no tiene archivo, la clave que no es la de Zotero) y
+        cuántas fichas lleva ya la obra en este escrito. Lo que falta se muestra atenuado; no se esconde."""
+        mesa = self.mesas.get(proyecto)
+        if mesa is None:
+            return []
+        filas = []
+        for fuente in mesa["fuentes"]:
+            cid = int(fuente["calibre_id"]) if fuente.get("calibre_id") is not None else None
+            f = self.fila(cid) if cid is not None and cid in self.cat else self._fila_de_fuente(proyecto, fuente)
+            if fuente["falta"]:
+                aviso = ("Declarada en el manifiesto y ya no está en el índice" if cid is not None
+                         else "Todavía sin catalogar: la entrada no tiene calibre_id")
+            elif not fuente["archivo"]:
+                aviso = "En la biblioteca, sin archivo que abrir"
+            elif fuente["discrepa_clave"]:
+                # sin escribir la clave: la fila no la lleva desde el 2026-11-22 (pedido del autor)
+                aviso = "la clave con que cita este escrito no es la de Zotero"
+            else:
+                aviso = ""
+            n = int(fuente["fichas"] or 0)
+            # las fichas, solo cuando hay: en una mesa de 120 obras, «sin fichas» en cada fila es ruido, y cuántas van
+            # sin fichar ya lo dice el estante
+            fichas = f"{n} ficha{'s' if n != 1 else ''} de este escrito" if n else ""
+            # el manifiesto ya resolvió el archivo contra el índice: la fila lo lleva aunque el libro no se haya
+            # abierto nunca aquí (así se abre con un clic y se tiñe si es el que está abierto, sin volver a Calibre)
+            f["ruta"] = f["ruta"] or fuente["archivo"]
+            if fuente["uso"]:
+                f["detalle"] = f"{fuente['uso']} · " + f["detalle"] if f["detalle"] else fuente["uso"]
+            f["estado"] = " · ".join(x for x in (aviso, f.get("estado") or "", fichas) if x)
+            if fuente["falta"] or not fuente["archivo"]:
+                f["existe"] = False            # atenuado (`FilaLibro.qml`): a la mesa le falta esa obra, y eso se ve
+            if fuente["archivo"] and not cursos_tomados.se_lee_aqui(fuente["archivo"]):
+                f["fuera"] = True              # una nota de prensa guardada, una hoja de cálculo: con su aplicación
+            f["orden"], f["uso"], f["nota"] = fuente["orden"], fuente["uso"], fuente["nota"]
+            filas.append(f)
+        return filas
+
+    def _fila_de_fuente(self, proyecto: str, fuente: dict) -> dict:
+        """Una fuente que el catálogo de PDF y EPUB no tiene (declarada y ya no está, todavía sin catalogar, o en un
+        formato que aquí no se lee) como fila, con lo que el manifiesto y el índice sí saben: nada se inventa."""
+        cid = fuente.get("calibre_id")
+        archivo = fuente.get("archivo") or ""
+        formato = Path(archivo).suffix.lstrip(".").lower()
+        if cid is not None:
+            f = self.fila(int(cid))
+        else:
+            f = self.fila(None, {"ruta": archivo, "titulo": fuente.get("titulo") or "", "formato": formato})
+            f["clave"] = f"fuente:{proyecto}:{fuente['orden']}"      # sin libro ni ruta, su sitio en la mesa la nombra
+        f["titulo"] = fuente.get("titulo") or f["titulo"]
+        f["ruta"], f["formato"] = archivo, formato
+        f["icono"] = {"pdf": "application-pdf", "epub": "application-epub+zip", "md": "text-markdown",
+                      "markdown": "text-markdown"}.get(formato, "application-x-generic")
+        f["detalle"] = " · ".join(x for x in (_y(fuente.get("autores") or []), fuente.get("anio") or "", formato.upper()) if x)
+        if cid is None or int(cid) not in self.lec["libros"]:
+            f["metricas"] = []          # de un libro que nadie conoce no se cuentan subrayados: no se inventan ceros
+        portada = Path(fuente.get("portada") or "")
+        f["portada"] = portada.as_uri() if fuente.get("portada") and portada.is_file() else ""
+        return f
 
     def _fila_archivo(self, ruta: str) -> dict:
         """Un archivo de la carpeta de un curso como fila: los que no se leen aquí (Excel, un cuaderno) se abren con la
@@ -599,6 +713,8 @@ class Datos:
             filas = [self.fila(cid) for cid in ids[:MAX_FILAS]]
         elif estante.startswith("curso:"):
             filas = self.filas_de_curso(estante[6:])
+        elif estante.startswith("escrito:"):
+            filas = self.filas_de_escrito(estante[8:])
         elif estante.startswith("serie:"):
             s = estante[6:]
             filas = [self.fila(cid) for cid, l in self.cat.items() if l["serie"] == s][:MAX_FILAS]
@@ -607,6 +723,19 @@ class Datos:
         else:
             filas = []
         return ordenar(filas, orden, estante)
+
+    def mesa_que_calza(self, texto: str) -> str | None:
+        """El `proyecto` de la mesa que nombra `texto` (`--mesa`): el proyecto exacto o, si no, la única mesa cuyo
+        proyecto o título contiene todas sus palabras. Si no hay una sola, None: no se adivina."""
+        texto = " ".join((texto or "").split())
+        if not texto:
+            return None
+        if texto in self.mesas:
+            return texto
+        palabras = normal(texto).split()
+        calzan = [p for p, m in self.mesas.items()
+                  if all(x in normal(p + " " + (m["escrito"].get("titulo") or "")) for x in palabras)]
+        return calzan[0] if len(calzan) == 1 else None
 
     # ------------------------------------------------------------------------------------------- buscar
     def buscar(self, texto: str, limite: int = 40) -> dict:
@@ -723,6 +852,6 @@ def ordenar(filas: list[dict], orden: str, estante: str = "") -> list[dict]:
         return sorted(filas, key=lambda f: (f["autor"] == "", f["autor"], normal(f["titulo"])))
     if orden == "avance":
         return sorted(filas, key=lambda f: -max(f["fraccion"], f["fraccionOtro"]))
-    if estante in ("fichar", "repasar") or estante.startswith("curso:"):   # por lo que más pide; un curso, en su orden
-        return filas
+    if estante in ("fichar", "repasar") or estante.startswith(("curso:", "escrito:")):   # por lo que más pide; un curso
+        return filas                                        # y una mesa de trabajo, en su orden (el del manifiesto)
     return sorted(filas, key=lambda f: f["ultima"] or "", reverse=True)
