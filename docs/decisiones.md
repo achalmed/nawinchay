@@ -739,3 +739,49 @@ Las pruebas y las capturas nunca leen el almacén del autor: `MESAS_DIR` va a un
 Pruebas: `tests/test_mesas.py` (14), con el contrato de `mesas`/`mesa` sustituido por sus claves y una que comprueba
 la costura con el lector de verdad de biblioteca-studio sobre un `MESAS_DIR` de juguete. En la ventana,
 `capturar.py --libro ninguno --mesa guardada`: `docs/figuras/nawinchay-mesa-guardada-claro.png` y `-oscuro.png`.
+
+### §2.20 Las mesas, agrupadas por tipo; y las dos columnas, ajustables (2026-12-02)
+
+Dos cosas que el autor pidió sobre una captura de la ventana: «esta sección de mesa de trabajo quiero poder agrupar
+por tipo, monografías, leyes, tesis… etc y no estoy viendo de las leyes, ya quiero ver las leyes en la mesa de
+trabajo», y «quiero poder ajustar estas dos columnas», señalando la de los estantes y la de «Para hoy».
+
+**El tipo lo declara el escrito; aquí solo se le pone nombre.** biblioteca-studio publica desde hoy `tipo` en
+`escritos` y en `mesas` (§9.26), con vocabulario cerrado: `tesis · monografia · ensayo · articulo · informe · libro ·
+normas · lectura`. No se deduce del prefijo de la carpeta (`monographs/…`): hoy coinciden, pero el que manda es el
+declarado, y deducirlo aquí sería tener el dato en dos sitios y que un día discrepen. Los rótulos sí son cosa de esta
+ventana, y se eligen con las palabras del autor: `normas` se rotula **«Leyes»**, que es como las llamó él.
+
+**Las dos clases de mesa van en el mismo grupo de tipo**, y no cada una en el suyo. Es forzoso y además es lo
+correcto: `normas` y `lectura` son tipos que **solo** puede tener una mesa guardada, así que las «Leyes» que el autor
+quería ver no existirían si las guardadas siguieran en un grupo aparte. Dentro de un grupo, una mesa guardada y su
+escrito se distinguen por el detalle que ya traían de §2.19 («10 obras · 10 de las 18 fuentes de su escrito»), y la
+que repite a su escrito sigue sin listarse.
+
+**Los grupos van por su mesa más reciente**, y dentro de cada uno, la más reciente primero. No hay una lista de
+preferencias escrita a mano: el tipo en el que se está trabajando sube solo. Hoy eso pone «Leyes» arriba, que es
+justo lo que el autor pedía ver, pero no porque se lo haya puesto ahí.
+
+**Un fallo que solo se vio con los datos de verdad.** Ordenar por «lo más reciente del grupo» con la fecha de primera
+clave **parte los grupos**: todas las mesas guardadas llevan la fecha del día en que se tocaron, así que dos grupos
+empatan, y con el empate la segunda clave intercala las entradas de uno con las del otro. En la columna salió
+«Leyes · Monografías · Leyes · Monografías», y como el ListView separa por `grupo`, el mismo rótulo habría aparecido
+dos veces. Se arregla ordenando los grupos **primero** y dándoles un número: la clave de grupo no puede ser algo que
+empate. La prueba que había no lo cazó porque sus grupos empatados tenían una sola entrada, y una entrada no se
+intercala consigo misma; ahora hay otra con dos y dos.
+
+**Las dos columnas, con el mismo mecanismo que los paneles de la lectura.** Las tres columnas de la Biblioteca pasan a
+una `SplitView`: el borde se arrastra y el ancho se guarda en los ajustes (`biblioteca.fijarAnchos`, como
+`lector.fijarAnchos`), así que la sesión siguiente lo encuentra. Los dos separadores que había a mano se van, porque
+el tirador lo pone la `SplitView` y dejarlos le robaría el sitio al arrastre. La columna de los estantes va de 8 a 30
+unidades de rejilla y «Para hoy», de 12 a 30; un 0 al guardar significa «esa columna no estaba a la vista» y no se
+guarda, para que esconder «Para hoy» no borre su ancho.
+
+Y, ya que la queja era que los títulos salen cortados, la entrada de un estante enseña en una ayuda emergente su
+título entero y su detalle, que si no solo se ve cuando está elegida. Lo que no se hizo: dar a elegir entre «ver
+todas las mesas» y «ocultar las que repiten», porque nadie lo pidió y la regla de §2.19 ya se calcula sola.
+
+Pruebas: `tests/test_mesas.py` (18) para el tipo declarado, el empate de grupos, la degradación sin `tipo` y el grupo
+que sube; `tests/test_fase5.py`, el ancho que se arrastra y se recuerda. En la ventana,
+`capturar.py --libro ninguno --mesa [--anchos 330,230]`: `docs/figuras/nawinchay-mesa-{claro,oscuro}.png` y
+`nawinchay-mesa-anchos-{claro,oscuro}.png`, donde se ve que con la columna ancha ya no se corta ningún título.

@@ -16,6 +16,8 @@ La mesa de trabajo de un escrito (biblioteca-studio, decisiones §9.24) es un es
 Las mesas que el autor guarda él mismo (§9.25, `lib/mesas.py`) son otro estante, `mesa:<nombre>`, con la misma forma de
   fila: salen del mismo resolvedor. Una mesa guardada que repite obra por obra a su escrito **no** se lista aparte (sería
   la misma lista con dos nombres); se lista cuando dice algo distinto, y entonces dice en qué se distingue.
+Unas y otras se agrupan en la columna por el **tipo que declaran** (§9.26: `tipo` en `escritos` y en `mesas`), con el
+  nombre que el autor les da («Leyes» para `normas`). El tipo no se deduce nunca de la carpeta del escrito.
 Límite: lo que no se puede leer se omite con su aviso (sin base no hay horas; sin escritos no hay repaso); nada se inventa.
 «Leyendo ahora» no admite lo que está de paso (2026-11-22, pedido del autor): un archivo fuera de la biblioteca que ya no
   está en su ruta o que vive en Descargas o en una carpeta temporal va a «Archivos sueltos», y lo que el autor retiró
@@ -40,7 +42,11 @@ ORDENES = (("ultima", "Última lectura"), ("titulo", "Título"), ("autor", "Auto
 NOMBRES = {"koreader": "KOReader", "zotero": "Zotero", "okular": "Okular", "yachay": "Yachay", "nawinchay": "aquí"}
 TITULOS_OBRA = {"pregunta": "Pregunta", "metodo": "Método", "datos": "Datos", "hallazgo": "Hallazgo", "limites": "Límites",
                 "uso": "Uso que le daré"}
-GRUPO_MESAS, GRUPO_GUARDADAS = "Mesas de trabajo", "Mesas guardadas"
+GRUPO_MESAS = "Mesas de trabajo"          # el grupo de las mesas sin tipo declarado (biblioteca-studio anterior a §9.26)
+# El tipo lo declara el escrito (`proyecto.yaml`) o la mesa, con vocabulario cerrado: aquí solo se le pone el nombre con
+# que el autor lo llama («leyes», no «normas»). Nunca se deduce de la carpeta en que vive el escrito.
+GRUPOS_TIPO = {"tesis": "Tesis", "monografia": "Monografías", "ensayo": "Ensayos", "articulo": "Artículos",
+               "informe": "Informes", "libro": "Libros", "normas": "Leyes", "lectura": "Lecturas"}
 ORIGENES_MESA = {"catalogo": "del catálogo", "bib": "de un .bib", "manifiesto": "de un manifiesto de normas",
                  "escrito": "de un escrito", "mano": "armada a mano"}
 MAX_FILAS = 200
@@ -268,8 +274,20 @@ def mesas_guardadas(escritos: list[dict], de_escritos: dict[str, dict] | None = 
         escrito = next((e for e in escritos if rel and Path(e["carpeta"]).as_posix().endswith("/" + rel.strip("/"))), None)
         declaradas = ((de_escritos or {}).get((escrito or {}).get("proyecto", "")) or {}).get("fuentes")
         salida[nombre] = {"ficha": ficha, "obras": obras, "escrito": escrito,
+                          "cuando": _cuando(ficha.get("actualizada")),
                           "igual": declaradas is not None and _mismas_obras(obras, declaradas)}
     return salida
+
+
+def _cuando(valor) -> float:
+    """Cuándo se tocó una mesa, como número comparable: el manifiesto da una marca de tiempo y una mesa guardada, una
+    fecha («2026-12-01»)."""
+    if isinstance(valor, (int, float)):
+        return float(valor)
+    try:
+        return datetime.fromisoformat(str(valor or "")).timestamp()
+    except ValueError:
+        return 0.0
 
 
 def _mismas_obras(unas: list[dict], otras: list[dict]) -> bool:
@@ -574,48 +592,7 @@ class Datos:
             ("todos", "Toda la biblioteca", len(self.cat)))]
         if self.sueltos():
             salida.append({"clave": "sueltos", "texto": "Archivos sueltos", "n": len(self.sueltos()), "grupo": ""})
-        for proyecto, m in sorted(self.mesas.items(), key=lambda kv: -kv[1]["cuando"]):
-            fuentes = m["fuentes"]
-            faltan = sum(1 for f in fuentes if f["falta"])
-            sin_archivo = sum(1 for f in fuentes if not f["falta"] and not f["archivo"])
-            sin_fichar = sum(1 for f in fuentes if not int(f["fichas"] or 0))
-            detalle = [f"{len(fuentes)} fuente" + ("s" if len(fuentes) != 1 else "")]
-            if faltan:
-                detalle.append(f"{faltan} falta" + ("n" if faltan != 1 else ""))
-            if sin_archivo:
-                detalle.append(f"{sin_archivo} sin archivo")
-            if sin_fichar:
-                detalle.append(f"{sin_fichar} sin fichar")
-            discrepan = sum(1 for f in fuentes if f["discrepa_clave"])
-            if discrepan:
-                detalle.append(f"{discrepan} con otra clave que Zotero")
-            if any(g["igual"] for g in self.guardadas.values()
-                   if (g["escrito"] or {}).get("proyecto") == proyecto):
-                detalle.append("con mesa guardada")       # la guardada repite a esta: no se lista aparte, pero existe
-            salida.append({"clave": f"escrito:{proyecto}", "texto": m["escrito"].get("titulo") or proyecto,
-                           "n": len(fuentes), "grupo": GRUPO_MESAS, "detalle": " · ".join(detalle)})
-        for nombre, g in self.guardadas.items():
-            if g["igual"]:
-                continue              # repite obra por obra a su escrito: sería la misma lista con dos nombres
-            obras, ficha = g["obras"], g["ficha"]
-            detalle = [f"{len(obras)} obra" + ("s" if len(obras) != 1 else "")]
-            declaradas = (self.mesas.get((g["escrito"] or {}).get("proyecto", "")) or {}).get("fuentes")
-            if declaradas is not None:            # sirve a un escrito que ya está en la columna: en qué se distingue
-                detalle.append(f"{len(obras)} de las {len(declaradas)} fuentes de su escrito")
-            else:
-                detalle.append(ORIGENES_MESA.get(str(ficha.get("origen") or ""), ""))
-            faltan = sum(1 for o in obras if o["falta"])
-            if faltan:
-                detalle.append(f"{faltan} falta" + ("n" if faltan != 1 else ""))
-            sin_archivo = sum(1 for o in obras if not o["falta"] and not o["archivo"])
-            if sin_archivo:
-                detalle.append(f"{sin_archivo} sin archivo")
-            if g["escrito"] is not None:          # sin escrito no hay dónde contar fichas: un cero aquí engañaría
-                sin_fichar = sum(1 for o in obras if not int(o["fichas"] or 0))
-                if sin_fichar:
-                    detalle.append(f"{sin_fichar} sin fichar")
-            salida.append({"clave": f"mesa:{nombre}", "texto": ficha.get("titulo") or nombre, "n": len(obras),
-                           "grupo": GRUPO_GUARDADAS, "detalle": " · ".join(x for x in detalle if x)})
+        salida += self._estantes_de_mesas()
         for c in self.cursos:
             r = c["resumen"]
             if r.get("estado") == "abandonado":
@@ -643,6 +620,72 @@ class Datos:
         for c, n in sorted(carpetas.items()):
             salida.append({"clave": f"md:{c}", "texto": c, "n": n, "grupo": "Markdown"})
         return salida
+
+    def _estantes_de_mesas(self) -> list[dict]:
+        """Las mesas de la columna, agrupadas por el tipo que declaran (pedido del autor, 2026-12-02: «quiero poder
+        agrupar por tipo, monografías, leyes, tesis»). El tipo lo declara el escrito o la mesa —nunca se deduce de la
+        carpeta en que vive—, y los grupos van de corrido, ordenados por su mesa más reciente, igual que las mesas
+        dentro de cada grupo: así el tipo en que se está trabajando queda arriba. Una mesa guardada que repite a su
+        escrito no entra (§2.19); la que dice algo distinto, sí, y su detalle dice en qué."""
+        entradas: list[tuple[str, float, dict]] = []
+        for proyecto, m in self.mesas.items():
+            fuentes = m["fuentes"]
+            detalle = [f"{len(fuentes)} fuente" + ("s" if len(fuentes) != 1 else "")]
+            faltan = sum(1 for f in fuentes if f["falta"])
+            if faltan:
+                detalle.append(f"{faltan} falta" + ("n" if faltan != 1 else ""))
+            sin_archivo = sum(1 for f in fuentes if not f["falta"] and not f["archivo"])
+            if sin_archivo:
+                detalle.append(f"{sin_archivo} sin archivo")
+            sin_fichar = sum(1 for f in fuentes if not int(f["fichas"] or 0))
+            if sin_fichar:
+                detalle.append(f"{sin_fichar} sin fichar")
+            discrepan = sum(1 for f in fuentes if f["discrepa_clave"])
+            if discrepan:
+                detalle.append(f"{discrepan} con otra clave que Zotero")
+            if any(g["igual"] for g in self.guardadas.values() if (g["escrito"] or {}).get("proyecto") == proyecto):
+                detalle.append("con mesa guardada")       # la guardada repite a esta: no se lista aparte, pero existe
+            entradas.append((self._grupo_de(m["escrito"].get("tipo")), m["cuando"],
+                             {"clave": f"escrito:{proyecto}", "texto": m["escrito"].get("titulo") or proyecto,
+                              "n": len(fuentes), "detalle": " · ".join(detalle)}))
+        for nombre, g in self.guardadas.items():
+            if g["igual"]:
+                continue              # repite obra por obra a su escrito: sería la misma lista con dos nombres
+            obras, ficha = g["obras"], g["ficha"]
+            detalle = [f"{len(obras)} obra" + ("s" if len(obras) != 1 else "")]
+            declaradas = (self.mesas.get((g["escrito"] or {}).get("proyecto", "")) or {}).get("fuentes")
+            if declaradas is not None:            # sirve a un escrito que ya está en la columna: en qué se distingue
+                detalle.append(f"{len(obras)} de las {len(declaradas)} fuentes de su escrito")
+            else:
+                detalle.append(ORIGENES_MESA.get(str(ficha.get("origen") or ""), ""))
+            faltan = sum(1 for o in obras if o["falta"])
+            if faltan:
+                detalle.append(f"{faltan} falta" + ("n" if faltan != 1 else ""))
+            sin_archivo = sum(1 for o in obras if not o["falta"] and not o["archivo"])
+            if sin_archivo:
+                detalle.append(f"{sin_archivo} sin archivo")
+            if g["escrito"] is not None:          # sin escrito no hay dónde contar fichas: un cero aquí engañaría
+                sin_fichar = sum(1 for o in obras if not int(o["fichas"] or 0))
+                if sin_fichar:
+                    detalle.append(f"{sin_fichar} sin fichar")
+            entradas.append((self._grupo_de(ficha.get("tipo")), g["cuando"],
+                             {"clave": f"mesa:{nombre}", "texto": ficha.get("titulo") or nombre, "n": len(obras),
+                              "detalle": " · ".join(x for x in detalle if x)}))
+        # Los grupos, por su mesa más reciente. Se ordenan primero y se les da un número, porque dos grupos pueden
+        # empatar en fecha (todas las mesas guardadas llevan la del día en que se tocaron): con la fecha de primera
+        # clave, un empate deja que la segunda intercale las entradas de un grupo con las del otro, y el ListView,
+        # que separa por `grupo`, sacaría el mismo rótulo dos veces.
+        cuando_grupo: dict[str, float] = {}
+        for grupo, cuando, _e in entradas:
+            cuando_grupo[grupo] = max(cuando_grupo.get(grupo, 0.0), cuando)
+        puesto = {g: i for i, g in enumerate(sorted(cuando_grupo, key=lambda g: (-cuando_grupo[g], normal(g))))}
+        return [dict(entrada, grupo=grupo) for grupo, _c, entrada in
+                sorted(entradas, key=lambda x: (puesto[x[0]], -x[1], normal(x[2]["texto"])))]
+
+    def _grupo_de(self, tipo) -> str:
+        """El rótulo del grupo de un tipo declarado. Se agrupa por el rótulo y no por el tipo: si dos tipos que no
+        conocemos cayeran en el mismo rótulo, agrupar por tipo los dejaría separados y el rótulo saldría dos veces."""
+        return GRUPOS_TIPO.get(str(tipo or "")) or GRUPO_MESAS
 
     def filas_de_curso(self, cid_curso: str) -> list[dict]:
         """Los módulos de un curso que se toma, en el orden del curso: los de Calibre como sus libros; los de la carpeta
@@ -822,7 +865,7 @@ class Datos:
         if texto in self.mesas:
             return f"escrito:{texto}"
         palabras = normal(texto).split()
-        calzan = [e["clave"] for e in self.estantes() if e.get("grupo") in (GRUPO_MESAS, GRUPO_GUARDADAS)
+        calzan = [e["clave"] for e in self.estantes() if e["clave"].startswith(("escrito:", "mesa:"))
                   and all(x in normal(e["clave"] + " " + e["texto"]) for x in palabras)]
         return calzan[0] if len(calzan) == 1 else None
 

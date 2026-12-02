@@ -111,18 +111,23 @@ Item {
         }
         Kirigami.Separator { Layout.fillWidth: true }
 
-        RowLayout {
+        // los bordes entre las tres columnas se arrastran y su ancho se recuerda (bib.fijarAnchos), como los paneles
+        // de la lectura; la SplitView pone el tirador, así que entre columnas ya no va un separador a mano
+        QQC2.SplitView {
+            id: columnas
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: 0
+            orientation: Qt.Horizontal
+            onResizingChanged: if (!resizing) raiz.bib.fijarAnchos(columnaEstantes.visible ? columnaEstantes.width : 0,
+                                                                   columnaHoy.visible ? columnaHoy.width : 0)
 
             // ------------------------------------------------------------ los estantes
             QQC2.ScrollView {
+                id: columnaEstantes
                 visible: !raiz.angosto
-                Layout.fillHeight: true
-                Layout.fillWidth: false
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 13
-                Layout.maximumWidth: Kirigami.Units.gridUnit * 13
+                QQC2.SplitView.preferredWidth: raiz.bib.anchoEstantes > 0 ? raiz.bib.anchoEstantes : Kirigami.Units.gridUnit * 13
+                QQC2.SplitView.minimumWidth: Kirigami.Units.gridUnit * 8
+                QQC2.SplitView.maximumWidth: Kirigami.Units.gridUnit * 30
                 QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
                 ListView {
                     id: estantes
@@ -151,20 +156,22 @@ Item {
                         background: FondoSeleccion { elegida: estante.elegido; sobre: estante.hovered; pulsada: estante.pressed; foco: estante.visualFocus }
                         onClicked: { buscador.text = ""; raiz.bib.fijarEstante(modelData.clave) }
                         Accessible.name: modelData.texto + ", " + modelData.n
+                        // con la columna estrecha el título se corta: la ayuda emergente lo dice entero, y con él su detalle
+                        QQC2.ToolTip.text: modelData.texto + (modelData.detalle ? " · " + modelData.detalle : "")
+                        QQC2.ToolTip.visible: estante.hovered && (rotulo.truncated || !!modelData.detalle)
+                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                         contentItem: RowLayout {
-                            QQC2.Label { text: modelData.texto; elide: Text.ElideRight; Layout.fillWidth: true; font.weight: estante.elegido ? Font.DemiBold : Font.Normal }
+                            QQC2.Label { id: rotulo; text: modelData.texto; elide: Text.ElideRight; Layout.fillWidth: true; font.weight: estante.elegido ? Font.DemiBold : Font.Normal }
                             QQC2.Label { text: modelData.n.toLocaleString(Qt.locale(), "f", 0); opacity: estante.elegido ? 0.9 : 0.6; font.features: { "tnum": 1 } }
                         }
                     }
                 }
             }
-            Kirigami.Separator { Layout.fillHeight: true; visible: !raiz.angosto }
-
             // ------------------------------------------------------------ la lista (y, angosto, «Para hoy» debajo)
             QQC2.ScrollView {
                 id: desplazable
-                Layout.fillWidth: true
-                Layout.fillHeight: true
+                QQC2.SplitView.fillWidth: true
+                QQC2.SplitView.minimumWidth: Math.min(Kirigami.Units.gridUnit * 16, columnas.width)
                 contentWidth: availableWidth
 
                 ColumnLayout {
@@ -264,14 +271,12 @@ Item {
             }
 
             // ------------------------------------------------------------ «Para hoy»
-            Kirigami.Separator { Layout.fillHeight: true; visible: !raiz.sinHoy }
             QQC2.ScrollView {
                 id: columnaHoy
                 visible: !raiz.sinHoy
-                Layout.fillHeight: true
-                Layout.fillWidth: false
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 17
-                Layout.maximumWidth: Kirigami.Units.gridUnit * 17
+                QQC2.SplitView.preferredWidth: raiz.bib.anchoHoy > 0 ? raiz.bib.anchoHoy : Kirigami.Units.gridUnit * 17
+                QQC2.SplitView.minimumWidth: Kirigami.Units.gridUnit * 12
+                QQC2.SplitView.maximumWidth: Kirigami.Units.gridUnit * 30
                 contentWidth: availableWidth
                 ParaHoy { width: columnaHoy.availableWidth }
             }

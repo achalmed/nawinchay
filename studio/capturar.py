@@ -94,9 +94,14 @@ def mesa_de_muestra(carpeta: Path) -> None:
     mesas.mkdir(parents=True, exist_ok=True)
     (mesas / "normas-de-la-muestra.yml").write_text(
         "mesa: normas-de-la-muestra\ntitulo: Normas del proyecto de ley de muestra\ncreada: '2026-12-01'\n"
-        "actualizada: '2026-12-01'\norigen: manifiesto\nescrito: ''\nobras:\n"
+        "actualizada: '2026-12-02'\norigen: manifiesto\ntipo: normas\nescrito: ''\nobras:\n"
         "- calibre_id: 9002\n  clave_bibtex: autora2026metodos\n  uso: 'artículo 4: el método que la norma exige'\n"
         "- titulo: Reglamento de la muestra (sin catalogar todavía)\n  uso: la norma que desarrolla\n", encoding="utf-8")
+    (mesas / "lo-que-leo-suelto.yml").write_text(
+        "mesa: lo-que-leo-suelto\ntitulo: Lo que leo suelto\ncreada: '2026-12-01'\nactualizada: '2026-12-01'\n"
+        "origen: catalogo\ntipo: lectura\nescrito: ''\nobras:\n"
+        "- calibre_id: 9001\n  clave_bibtex: muestra2026capital\n  uso: para entender la inversión en personas\n",
+        encoding="utf-8")
 
 
 def preparar_muestra(carpeta: Path) -> dict:
@@ -246,6 +251,8 @@ def main() -> int:
     parser.add_argument("--vista-ia", default="tarjetas", help="con --respuesta: tarjetas · texto · panel (la ventana cerrada: el plan en el panel)")
     parser.add_argument("--cuaderno", action="store_true", help="la Guía para un cuaderno de Gemini Notebook, con lo importado y su ventana "
                         "(con --vista-ia panel, sin la ventana)")
+    parser.add_argument("--anchos", default="", help="«estantes,hoy» en píxeles: deja las dos columnas de la Biblioteca "
+                                                     "a ese ancho, como si se hubiera arrastrado su borde (§2.20)")
     parser.add_argument("--ancho", type=int, default=1440)
     parser.add_argument("--alto", type=int, default=900)
     args = parser.parse_args()
@@ -294,6 +301,9 @@ def main() -> int:
         mesa_de_muestra(Path(os.environ["NAWINCHAY_CAPTURA"]))
     piezas = aplicacion.construir(app, motor_voz=_motor_de_muestra() if args.voz else None)
     lector, biblioteca = piezas["lector"], piezas["biblioteca"]
+    if args.anchos:                      # como si se hubiera arrastrado el borde de las dos columnas (§2.20)
+        ancho_e, ancho_h = (args.anchos.split(",") + ["0"])[:2]
+        biblioteca.fijarAnchos(float(ancho_e or 0), float(ancho_h or 0))
     # lo anotado «aquí» en la muestra: una cita y una duda en el PDF, un concepto en el EPUB (y se vuelca)
     lector.abrir(str(libros["pdf"]))
     for hoja, pasaje, intencion, nota in ((3, "el rendimiento llega después del gasto", "cita", "Definición para el marco teórico."),

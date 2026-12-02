@@ -6,6 +6,21 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Added
 
+- 2026-12-02 · **Las mesas de trabajo, agrupadas por tipo** («quiero poder agrupar por tipo, monografías, leyes,
+  tesis… y no estoy viendo de las leyes»): la columna separa Tesis, Monografías, Ensayos, Artículos, Informes,
+  Libros, **Leyes** y Lecturas según el tipo que declara cada escrito o cada mesa —no la carpeta en que vive—, y los
+  grupos van por su mesa más reciente, así que el tipo en que se está trabajando queda arriba.
+- 2026-12-02 · **Las dos columnas de la Biblioteca se ajustan** («quiero poder ajustar estas dos columnas»): la de
+  los estantes y la de «Para hoy» se arrastran por su borde y recuerdan su ancho entre sesiones, como los paneles de
+  la lectura. Y la entrada de un estante enseña en una ayuda emergente su título entero y su detalle, que con la
+  columna estrecha salían cortados.
+
+### Fixed
+
+- 2026-12-02 · **Los grupos de mesas salían partidos en dos** cuando dos empataban en fecha (todas las mesas
+  guardadas llevan la del día en que se tocaron): sus entradas se intercalaban («Leyes · Monografías · Leyes ·
+  Monografías») y el mismo rótulo aparecía dos veces. Los grupos se ordenan ahora antes que las entradas.
+
 - 2026-12-01 · **Las mesas que el autor guarda él mismo** (`mesa:<nombre>`, grupo «Mesas guardadas»): las que arma a
   mano para lo que estudia antes de que sea el manifiesto de ningún escrito (las normas de un proyecto de ley, por
   ejemplo), con la misma fila que las de un escrito. Una mesa guardada que repite obra por obra lo que su escrito

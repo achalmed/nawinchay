@@ -249,8 +249,8 @@ def test_una_mesa_guardada_que_repite_a_su_escrito_no_se_lista_dos_veces(aislado
                    guardadas=[_guardada("informe-de-muestra", list(declaradas), titulo="Informe de muestra",
                                         origen="escrito", escrito=f"escritura/{PROYECTO}")])
     assert datos.guardadas["informe-de-muestra"]["igual"] is True
-    escritos_col = [e for e in datos.estantes() if e["grupo"] == "Mesas de trabajo"]
-    assert [e for e in datos.estantes() if e["grupo"] == "Mesas guardadas"] == []
+    escritos_col = [e for e in datos.estantes() if e["clave"].startswith("escrito:")]
+    assert [e for e in datos.estantes() if e["clave"].startswith("mesa:")] == []
     assert len(escritos_col) == 1 and escritos_col[0]["detalle"].endswith("con mesa guardada")
     # y se llega a ella: su nombre exacto lleva al estante del escrito, que es el que está en la columna
     assert datos.estante_de_mesa("informe-de-muestra") == f"escrito:{PROYECTO}"
@@ -268,10 +268,10 @@ def test_una_mesa_guardada_que_dice_algo_distinto_se_lista_y_dice_en_que(aislado
                    guardadas=[_guardada("informe-de-muestra", [declaradas[0], declaradas[2]], titulo="Informe de muestra",
                                         origen="escrito", escrito=f"escritura/{PROYECTO}")])
     assert datos.guardadas["informe-de-muestra"]["igual"] is False
-    guardadas = [e for e in datos.estantes() if e["grupo"] == "Mesas guardadas"]
+    guardadas = [e for e in datos.estantes() if e["clave"].startswith("mesa:")]
     assert [e["clave"] for e in guardadas] == ["mesa:informe-de-muestra"] and guardadas[0]["n"] == 2
     assert guardadas[0]["detalle"] == "2 obras · 2 de las 3 fuentes de su escrito · 2 sin fichar"
-    escrito = [e for e in datos.estantes() if e["grupo"] == "Mesas de trabajo"][0]
+    escrito = [e for e in datos.estantes() if e["clave"].startswith("escrito:")][0]
     assert "con mesa guardada" not in escrito["detalle"]          # no hace falta: la guardada tiene su propia entrada
     filas = datos.filas("mesa:informe-de-muestra")
     # el título de una obra catalogada lo pone Calibre, que es quien manda en metadatos, no el manifiesto
@@ -287,7 +287,7 @@ def test_una_mesa_guardada_sin_escrito_no_habla_de_fichas(aislado, libros, monke
              _fuente(2, titulo="Una norma sin catalogar", falta=True)]
     datos = _datos(aislado, libros, monkeypatch, escritos=escritos, fuentes={},
                    guardadas=[_guardada("normas-del-pl", obras, titulo="Normas del PL de muestra", origen="manifiesto")])
-    guardada = [e for e in datos.estantes() if e["grupo"] == "Mesas guardadas"][0]
+    guardada = [e for e in datos.estantes() if e["clave"].startswith("mesa:")][0]
     assert guardada["detalle"] == "2 obras · de un manifiesto de normas · 1 falta"
     assert "sin fichar" not in guardada["detalle"] and datos.guardadas["normas-del-pl"]["escrito"] is None
     filas = datos.filas("mesa:normas-del-pl")
@@ -317,7 +317,7 @@ def test_sin_las_ordenes_nuevas_no_hay_mesas_guardadas_y_la_ventana_sigue(aislad
     obras = [_fuente(1, calibre_id=9001, titulo="Ley", archivo=str(libros["pdf"]))]
     datos = _datos(aislado, libros, monkeypatch, escritos=escritos, fuentes={},
                    guardadas=[_guardada("normas-del-pl", obras)], con_mesas=False)
-    assert datos.guardadas == {} and [e for e in datos.estantes() if e["grupo"] == "Mesas guardadas"] == []
+    assert datos.guardadas == {} and [e for e in datos.estantes() if e["clave"].startswith("mesa:")] == []
     assert datos.filas("mesa:normas-del-pl") == [] and datos.estante_de_mesa("normas-del-pl") is None
 
     from nawinchay_app import estudio
@@ -374,3 +374,80 @@ def test_la_mesa_pedida_sobrevive_a_una_lectura_que_no_la_tiene(aislado, libros,
     falso._datos = vieja                                     # y una mesa que de veras no existe sí avisa
     cb.Biblioteca.fijarMesa(falso, "no-existe")
     assert avisos and avisos[0][1] == "aviso" and "«no-existe»" in avisos[0][0]
+
+
+# ------------------------------------------------------------------- agrupadas por tipo (§9.26; pedido del autor)
+def test_las_mesas_se_agrupan_por_el_tipo_que_declaran(aislado, libros, monkeypatch):
+    """«Esta sección de mesa de trabajo quiero poder agrupar por tipo, monografías, leyes, tesis». El tipo lo declara el
+    escrito o la mesa; aquí solo se le pone el nombre con que el autor lo llama («Leyes» para `normas`)."""
+    una = [_fuente(1, calibre_id=9001, titulo="Capital humano", archivo=str(libros["pdf"]))]
+    escritos = [{"proyecto": "monographs/a", "carpeta": str(_carpeta(aislado, "monographs/a")), "titulo": "Una monografía",
+                 "tipo": "monografia"},
+                {"proyecto": "theses/b", "carpeta": str(_carpeta(aislado, "theses/b")), "titulo": "Una tesis", "tipo": "tesis"},
+                {"proyecto": "reports/c", "carpeta": str(_carpeta(aislado, "reports/c")), "titulo": "Un informe", "tipo": "informe"}]
+    datos = _datos(aislado, libros, monkeypatch, escritos=escritos,
+                   fuentes={e["carpeta"]: list(una) for e in escritos},
+                   guardadas=[_guardada("marco-legal", list(una), titulo="Marco legal", origen="manifiesto"),
+                              _guardada("del-catalogo", list(una), titulo="Lo que leo suelto", origen="catalogo")])
+    for n, ficha in (("marco-legal", "normas"), ("del-catalogo", "lectura")):
+        datos.guardadas[n]["ficha"]["tipo"] = ficha
+    mesas = [e for e in datos.estantes() if e["clave"].startswith(("escrito:", "mesa:"))]
+    grupos = [e["grupo"] for e in mesas]
+    assert set(grupos) == {"Monografías", "Tesis", "Informes", "Leyes", "Lecturas"}
+    assert grupos == sorted(grupos, key=grupos.index)        # cada grupo, de corrido: el ListView los separa por él
+    assert dict(zip([e["texto"] for e in mesas], grupos))["Marco legal"] == "Leyes"
+    assert dict(zip([e["texto"] for e in mesas], grupos))["Lo que leo suelto"] == "Lecturas"
+    # y el tipo no sale de la carpeta: un escrito que vive en monographs/ pero se declara informe es un informe
+    escritos[0]["tipo"] = "informe"
+    datos2 = _datos(aislado, libros, monkeypatch, escritos=escritos, fuentes={e["carpeta"]: list(una) for e in escritos},
+                    guardadas=[])
+    por_clave = {e["clave"]: e["grupo"] for e in datos2.estantes() if e["clave"].startswith("escrito:")}
+    assert por_clave["escrito:monographs/a"] == "Informes"
+
+
+def test_sin_tipo_declarado_las_mesas_siguen_en_un_solo_grupo(aislado, libros, monkeypatch):
+    """Degradación: un biblioteca-studio anterior a §9.26 no publica `tipo`. No se inventa ninguno (ni se deduce de la
+    carpeta): todas quedan en «Mesas de trabajo», como antes."""
+    una = [_fuente(1, calibre_id=9001, titulo="Capital humano", archivo=str(libros["pdf"]))]
+    escritos = [{"proyecto": "monographs/a", "carpeta": str(_carpeta(aislado, "monographs/a")), "titulo": "Una monografía"},
+                {"proyecto": "theses/b", "carpeta": str(_carpeta(aislado, "theses/b")), "titulo": "Una tesis"}]
+    datos = _datos(aislado, libros, monkeypatch, escritos=escritos,
+                   fuentes={e["carpeta"]: list(una) for e in escritos})
+    grupos = {e["grupo"] for e in datos.estantes() if e["clave"].startswith("escrito:")}
+    assert grupos == {"Mesas de trabajo"}
+
+
+def test_dos_grupos_con_la_misma_fecha_no_se_intercalan(aislado, libros, monkeypatch):
+    """Lo destapó la columna de verdad: todas las mesas guardadas llevan la fecha del día en que se tocaron, así que
+    dos grupos empatan, y con la fecha de primera clave sus entradas se intercalaban («Leyes, Monografías, Leyes,
+    Monografías»). El ListView separa por grupo: el rótulo habría salido dos veces."""
+    una = [_fuente(1, calibre_id=9001, titulo="Capital humano", archivo=str(libros["pdf"]))]
+    guardadas = [_guardada("delegacion", list(una), titulo="Delegación de facultades", origen="manifiesto"),
+                 _guardada("marco-legal", list(una), titulo="Marco legal", origen="manifiesto"),
+                 _guardada("una-lectura", list(una), titulo="Algo que leo", origen="catalogo"),
+                 _guardada("otra-lectura", list(una), titulo="Zutano, lo último", origen="bib")]
+    datos = _datos(aislado, libros, monkeypatch, escritos=[], fuentes={}, guardadas=guardadas)
+    for n in ("delegacion", "marco-legal"):
+        datos.guardadas[n]["ficha"]["tipo"] = "normas"
+    for n in ("una-lectura", "otra-lectura"):
+        datos.guardadas[n]["ficha"]["tipo"] = "lectura"
+    grupos = [e["grupo"] for e in datos.estantes() if e["clave"].startswith("mesa:")]
+    assert len(grupos) == 4 and len(set(grupos)) == 2
+    assert grupos == sorted(grupos, key=grupos.index)        # cada rótulo, una sola vez
+    assert grupos in ([["Leyes"] * 2 + ["Lecturas"] * 2][0], ["Lecturas"] * 2 + ["Leyes"] * 2)
+
+
+def test_el_grupo_en_que_se_trabaja_queda_arriba(aislado, libros, monkeypatch):
+    """Los grupos van por su mesa más reciente, y dentro de cada uno la más reciente primero: el tipo que se está
+    tocando sube solo, sin una lista de preferencias escrita a mano."""
+    import os
+    una = [_fuente(1, calibre_id=9001, titulo="Capital humano", archivo=str(libros["pdf"]))]
+    vieja = _carpeta(aislado, "monographs/vieja")
+    nueva = _carpeta(aislado, "theses/nueva")
+    os.utime(vieja / "fuentes" / "fuentes.yml", (1_700_000_000, 1_700_000_000))
+    os.utime(nueva / "fuentes" / "fuentes.yml", (1_800_000_000, 1_800_000_000))
+    escritos = [{"proyecto": "monographs/vieja", "carpeta": str(vieja), "titulo": "La vieja", "tipo": "monografia"},
+                {"proyecto": "theses/nueva", "carpeta": str(nueva), "titulo": "La nueva", "tipo": "tesis"}]
+    datos = _datos(aislado, libros, monkeypatch, escritos=escritos,
+                   fuentes={str(vieja): list(una), str(nueva): list(una)})
+    assert [e["grupo"] for e in datos.estantes() if e["clave"].startswith("escrito:")] == ["Tesis", "Monografías"]

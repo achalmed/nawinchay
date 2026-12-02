@@ -13,7 +13,7 @@ import json
 import os
 from pathlib import Path
 
-from gui_comun.qt import Property, QObject, Signal, Slot
+from gui_comun.qt import Property, QObject, QSettings, Signal, Slot
 
 from nawinchay_app import entorno, estantes
 from nawinchay_app.anotaciones import ahora
@@ -116,6 +116,9 @@ class Biblioteca(QObject):
         self._hoy: list[dict] = []
         self._otra_vez = False          # se pidió releer mientras se leía: se relee al terminar (nada se pierde)
         self._mesa_pedida = ""          # la mesa de trabajo de «--mesa», hasta que la biblioteca esté leída
+        self._ajustes = QSettings()     # el ancho de las dos columnas, como los paneles de la lectura
+        self._ancho_estantes = float(self._ajustes.value("biblioteca/anchoEstantes", 0) or 0)
+        self._ancho_hoy = float(self._ajustes.value("biblioteca/anchoHoy", 0) or 0)
 
     # ------------------------------------------------------------------------------------------------- lo que se ve
     @Property("QVariantList", notify=cambiado)
@@ -134,6 +137,27 @@ class Biblioteca(QObject):
         if e and e.get("detalle"):                     # un curso que se toma: su modalidad y su avance por módulos
             return f"{e['texto']} · {e['detalle']}"
         return e["texto"] if e else ""
+
+    @Property(float, notify=cambiado)
+    def anchoEstantes(self):
+        """Lo que mide la columna de los estantes; 0 es la de siempre (pedido del autor, 2026-12-02)."""
+        return self._ancho_estantes
+
+    @Property(float, notify=cambiado)
+    def anchoHoy(self):
+        """Lo que mide la columna de «Para hoy»; 0 es la de siempre."""
+        return self._ancho_hoy
+
+    @Slot(float, float)
+    def fijarAnchos(self, estantes_: float, hoy: float) -> None:
+        """Lo que el autor arrastró en los bordes de las dos columnas; se recuerda entre sesiones, como los paneles de
+        la lectura (`lector.fijarAnchos`). Un 0 es «esa columna no estaba a la vista»: no se guarda."""
+        if estantes_ > 0:
+            self._ancho_estantes = round(estantes_)
+            self._ajustes.setValue("biblioteca/anchoEstantes", self._ancho_estantes)
+        if hoy > 0:
+            self._ancho_hoy = round(hoy)
+            self._ajustes.setValue("biblioteca/anchoHoy", self._ancho_hoy)
 
     @Property("QVariantList", constant=True)
     def ordenes(self):

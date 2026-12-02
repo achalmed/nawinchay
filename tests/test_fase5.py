@@ -251,3 +251,17 @@ def test_leyendo_ahora_sin_lo_de_paso_y_lo_retirado_vuelve_al_leerlo(mundo, tmp_
     b.fijarEstante("sueltos")
     b.mostrarEnCarpeta(next(f["clave"] for f in b.filas if f["titulo"] == "Criterios-2025"))
     assert fuera == [("dolphin", str(descargas / "Criterios-2025.pdf"))]
+
+
+def test_el_ancho_de_las_dos_columnas_se_arrastra_y_se_recuerda(mundo):
+    """Pedido del autor sobre una captura (2026-12-02): «quiero poder ajustar estas dos columnas» —la de los estantes y
+    la de «Para hoy»—. Lo que se arrastra se guarda en los ajustes y la ventana siguiente lo encuentra, como los
+    paneles de la lectura. Un 0 es «esa columna no estaba a la vista»: no se guarda."""
+    from nawinchay_app.controladores.biblioteca import Biblioteca
+    b = Biblioteca()
+    assert b.anchoEstantes == 0 and b.anchoHoy == 0          # sin arrastrar: el ancho de siempre lo pone el QML
+    b.fijarAnchos(330.4, 230.0)
+    assert b.anchoEstantes == 330 and b.anchoHoy == 230
+    b.fijarAnchos(0, 260)                                    # «Para hoy» escondido: solo cambia la otra
+    assert b.anchoEstantes == 330 and b.anchoHoy == 260
+    assert Biblioteca().anchoEstantes == 330 and Biblioteca().anchoHoy == 260   # la sesión siguiente lo encuentra
