@@ -20,6 +20,8 @@ Item {
     // ---------------------------------------------------------------- el menú de una fila (se crea al primer uso: no
     // retrasa la carga de la ventana)
     property var menuFila: null
+    signal pedirMesaNueva(var fila)         // lo atiende Main.qml, donde viven los diálogos
+
     function abrirMenuFila(fila) {
         if (!raiz.menuFila)
             raiz.menuFila = componenteMenuFila.createObject(raiz)
@@ -50,6 +52,33 @@ Item {
                 visible: !menuFila.f.enBiblioteca && !!menuFila.f.ruta
                 height: visible ? implicitHeight : 0
                 onTriggered: raiz.bib.olvidarFila(menuFila.f.clave)
+            }
+            QQC2.MenuSeparator {}
+            QQC2.Menu {
+                title: "Añadir a una mesa"
+                icon.name: "folder-add"
+                enabled: !!menuFila.f.enBiblioteca          // una mesa guarda obras de la biblioteca, no archivos sueltos
+                Repeater {
+                    model: raiz.bib.mesasGuardadas
+                    QQC2.MenuItem {
+                        required property var modelData
+                        text: modelData.texto + " (" + modelData.obras + ")"
+                        onTriggered: raiz.bib.anadirAMesa(menuFila.f.clave, modelData.nombre)
+                    }
+                }
+                QQC2.MenuSeparator { visible: raiz.bib.mesasGuardadas.length > 0 }
+                QQC2.MenuItem {
+                    text: "Nueva mesa con este libro…"
+                    icon.name: "folder-new"
+                    onTriggered: raiz.pedirMesaNueva(menuFila.f)
+                }
+            }
+            QQC2.MenuItem {
+                text: "Quitar de esta mesa"
+                icon.name: "list-remove"
+                visible: raiz.bib.mesaAbierta !== "" && !!menuFila.f.enBiblioteca
+                height: visible ? implicitHeight : 0
+                onTriggered: raiz.bib.quitarDeMesa(menuFila.f.clave)
             }
             QQC2.MenuSeparator {}
             QQC2.MenuItem {

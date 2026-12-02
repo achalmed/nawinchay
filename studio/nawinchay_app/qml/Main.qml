@@ -40,6 +40,7 @@ VentanaBase {
             switch (nombre) {
             case "abrir": elegir.abrir(""); break
             case "nota": dialogoNota.abrir(); break
+            case "mesa": dialogoMesa.abrir(""); break
             case "ir": dialogoIr.open(); break
             case "copiar": copiador.copiar(lector.pasajeConPagina()); break
             case "paleta": ventana.paleta.abrir(datos.texto || ""); break
@@ -113,7 +114,10 @@ VentanaBase {
     StackLayout {
         anchors.fill: parent
         currentIndex: espacio.indiceVista
-        Biblioteca {}
+        Biblioteca {
+            // «Nueva mesa con este libro…», desde el menú de una fila: el diálogo vive aquí, con los demás
+            onPedirMesaNueva: (fila) => dialogoMesa.abrir(fila.clave, fila.titulo)
+        }
         // La lectura se arma con el primer libro: es media ventana (la hoja, su texto, el índice, el margen con sus
         // paneles y la cinta) y sin libro abierto no enseña nada. Quien entra a la Biblioteca y se queda mirando no
         // la paga.
@@ -173,6 +177,7 @@ VentanaBase {
     }
 
     DialogoNota { id: dialogoNota }
+    DialogoMesa { id: dialogoMesa }
     DialogoFichar {}
     DialogoDefinicion {}
     DialogoIr { id: dialogoIr }

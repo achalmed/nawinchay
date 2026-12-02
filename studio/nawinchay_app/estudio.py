@@ -206,6 +206,12 @@ def repaso():
     return _modulo("nawinchay_bs_repaso", _bs() / "lib" / "repaso.py")
 
 
+def mesas():
+    """`lib/mesas.py` de biblioteca-studio: la ÚNICA puerta de escritura de las mesas guardadas (su §9.25). Aquí no se
+    escribe un YAML de mesa a mano, igual que lo anotado solo entra a la base de lectura por `base.importar`."""
+    return _modulo("nawinchay_bs_mesas", _bs() / "lib" / "mesas.py")
+
+
 def _consulta():
     return _modulo("nawinchay_bs_consulta", _bs() / "lib" / "consulta.py")
 

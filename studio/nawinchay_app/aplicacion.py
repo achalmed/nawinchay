@@ -176,6 +176,14 @@ def construir(app: Aplicacion, libro_inicial: str = "", motor_voz=None, mesa_ini
     # --- Archivo
     acciones.registrar("archivo.abrir", "&Abrir…", "document-open", StandardKey.Open, "Archivo", al_disparar=pedir("abrir"),
                        descripcion="Un PDF, un EPUB o un Markdown, con el diálogo de archivos del escritorio")
+    acciones.registrar("archivo.mesa_nueva", "&Nueva mesa de trabajo…", "folder-new", None, "Archivo",
+                       al_disparar=pedir("mesa"),
+                       descripcion="Una mesa de trabajo nueva: el puñado de obras que un trabajo tiene sobre el escritorio")
+    acciones.registrar("archivo.mesa_borrar", "&Borrar esta mesa de trabajo…", "edit-delete", None, "Archivo",
+                       habilitada=False, operacion="eliminacion", confirmar=True,
+                       consecuencias=biblioteca.consecuencias_borrar_mesa,
+                       al_disparar=lambda *_: biblioteca.borrarMesa(biblioteca.mesaAbierta),
+                       descripcion="Borra la mesa de trabajo que se está mirando; los libros no se tocan")
     acciones.registrar("archivo.cerrar", "&Cerrar el libro", "document-close", StandardKey.Close, "Archivo", habilitada=False,
                        al_disparar=lambda *_: (lector.cerrar(), espacio.fijarVista("biblioteca"), biblioteca.recargar()),
                        descripcion="Guarda dónde quedó y vuelca lo pendiente a la base de lectura")
@@ -322,6 +330,7 @@ def construir(app: Aplicacion, libro_inicial: str = "", motor_voz=None, mesa_ini
         acciones.habilitar("guia.copiar", abierto)
         acciones.habilitar("guia.pegar", abierto)
         acciones.habilitar("base.volcar", abierto and lector.pendiente)
+        acciones.habilitar("archivo.mesa_borrar", bool(biblioteca.mesaAbierta))
         for nombre in ("voz.alternar", "voz.detener", "voz.anterior", "voz.siguiente"):
             acciones.habilitar(nombre, voz.utilizable)      # solo con motor y un libro de flujo abierto
         acciones.habilitar("voz.desde", voz.utilizable and lector.haySeleccion)
@@ -358,7 +367,7 @@ def construir(app: Aplicacion, libro_inicial: str = "", motor_voz=None, mesa_ini
             espacio.fijarResumen(biblioteca.resumen)
 
     for senal in (lector.cambiado, lector.seleccionCambiada, lector.glosasCambiadas, lector.baseCambiada, lector.ajustesCambiados, lector.vistaCambiada, espacio.vistaCambiada,
-                  espacio.panelCambiado, voz.estadoCambiado, voz.ajustesCambiados):
+                  espacio.panelCambiado, voz.estadoCambiado, voz.ajustesCambiados, biblioteca.cambiado):
         senal.connect(disponibilidad)
     for senal in (lector.cambiado, lector.posicionCambiada, lector.baseCambiada, biblioteca.cambiado):
         senal.connect(resumen)

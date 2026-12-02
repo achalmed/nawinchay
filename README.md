@@ -62,7 +62,7 @@ de aplicaciones como «Ñawinchay» y en «Abrir con» de los PDF, EPUB y Markdo
 - **Biblioteca** (Ctrl+1), la de la maqueta aprobada por el autor: a la izquierda, los **estantes** con su cifra (Leyendo
   ahora, Por fichar, Para repasar hoy, Leídos, Toda la biblioteca), las **mesas de trabajo** agrupadas por tipo (Tesis,
   Monografías, Informes, Leyes…) —las obras que un escrito declara y las que uno guarda a mano, siempre en el orden en
-  que se armó la mesa—, los **cursos** que se toman, las **colecciones** de Calibre (sus series) y las carpetas de
+  que se armó la mesa, y que se crean y se editan desde aquí—, los **cursos** que se toman, las **colecciones** de Calibre (sus series) y las carpetas de
   **Markdown**; el borde de esta columna y el de «Para hoy» se arrastran y su ancho se recuerda; al centro, cada libro con su tapa, «autores · año · formato · clave», la barra de avance (aquí
   y la marca del lector que va delante), dónde quedó cada lector («Aquí, p. 45 (hoja 3) · KOReader, hoja 4 · pasada 2 en
   curso»; si otro va delante, **Seguir ahí**), sus horas, sus subrayados y cuántos siguen sin ficha; a la derecha, **Para

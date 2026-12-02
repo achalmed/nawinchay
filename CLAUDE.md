@@ -10,10 +10,10 @@ y, para la ventana, `studio/README.md` y `gui-comun/CLAUDE.md`.
 
 ## Reglas que no se negocian
 
-- **La base de lectura es la fuente única** de subrayados, notas, progreso y horas, y es de biblioteca-studio: aquí se
-  escribe **solo por `base.importar`** (cargado por ruta con `entorno.lectura_base()`), con el origen `nawinchay`. Nada
-  de SQL de escritura sobre `lectura.sqlite`, nada de una base propia de anotaciones. Un cambio del esquema o de
-  `ORIGENES` se hace en biblioteca-studio, con esa sesión o con su acuerdo (decisiones §1.3).
+- **Lo de biblioteca-studio se escribe solo por su puerta**, cargada por ruta y simulando antes de aplicar: la base de
+  lectura (subrayados, notas, progreso, horas) **solo por `base.importar`** (`entorno.lectura_base()`, con el origen
+  `nawinchay`) y las mesas guardadas **solo por `../biblioteca-studio/lib/mesas.py`** (`estudio.mesas()`, §2.21). Ni SQL
+  sobre `lectura.sqlite`, ni base propia de anotaciones, ni YAML de mesa armado aquí; su esquema se cambia allá (§1.3).
 - **Calibre y Zotero, nunca**: ni se escriben ni se abren para escribir; la ruta de un libro sale de
   `core/py-common/biblioteca.py` (solo lectura). Lo anotado llega a Zotero y KOReader por la vuelta de la base.
 - **Nunca se escribe en el libro** (PDF o EPUB). Lo propio va al diario (`<datos>/diario/`), fuera de los repos.

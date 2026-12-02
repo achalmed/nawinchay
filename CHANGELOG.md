@@ -6,6 +6,12 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Added
 
+- 2026-12-02 · **Crear y editar una mesa de trabajo desde el lector**: «Nueva mesa de trabajo…» (Archivo), «Añadir a
+  una mesa» y «Quitar de esta mesa» en el menú de cada libro, y borrar una mesa con su confirmación, que dice que los
+  libros, las fichas y lo subrayado no se tocan. Escribe solo por `lib/mesas.py` de biblioteca-studio —su única
+  puerta— y simula antes de aplicar: si el plan no sale limpio no se escribe nada y se dice por qué. El tipo se elige
+  al crearla, que es lo que decide en qué grupo de la columna cae.
+
 - 2026-12-02 · **Las mesas de trabajo, agrupadas por tipo** («quiero poder agrupar por tipo, monografías, leyes,
   tesis… y no estoy viendo de las leyes»): la columna separa Tesis, Monografías, Ensayos, Artículos, Informes,
   Libros, **Leyes** y Lecturas según el tipo que declara cada escrito o cada mesa —no la carpeta en que vive—, y los

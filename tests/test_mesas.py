@@ -451,3 +451,94 @@ def test_el_grupo_en_que_se_trabaja_queda_arriba(aislado, libros, monkeypatch):
     datos = _datos(aislado, libros, monkeypatch, escritos=escritos,
                    fuentes={str(vieja): list(una), str(nueva): list(una)})
     assert [e["grupo"] for e in datos.estantes() if e["clave"].startswith("escrito:")] == ["Tesis", "Monografías"]
+
+
+# ------------------------------------------------------- crear y editar una mesa desde la ventana (pedido del autor)
+def _indice_de_muestra(aislado, libros) -> None:
+    """El Calibre de muestra y el índice compartido que `lib/mesas.py` lee para resolver un `calibre_id` (ambos en
+    carpetas temporales: nunca la biblioteca real)."""
+    import json
+
+    from nawinchay_app import muestra
+    muestra.calibre(aislado / "biblioteca" / "metadata.db")
+    carpeta = aislado / "biblioteca" / "Muestra" / "Capital humano (9001)"
+    carpeta.mkdir(parents=True, exist_ok=True)
+    (carpeta / "Capital humano - Muestra.pdf").write_bytes(libros["pdf"].read_bytes())
+    indice = aislado / "estado" / "biblioteca" / "indice.json"
+    indice.parent.mkdir(parents=True, exist_ok=True)
+    indice.write_text(json.dumps({"biblioteca": str(aislado / "biblioteca"), "libros": {
+        "9001": {"clave": "muestra2026capital", "titulo": "Capital humano", "autores": ["Muestra"],
+                 "carpeta": "Muestra/Capital humano (9001)",
+                 "formatos": ["Muestra/Capital humano (9001)/Capital humano - Muestra.pdf"]}}}), encoding="utf-8")
+
+
+def test_la_ventana_crea_y_edita_una_mesa_por_la_puerta_de_mesas_py(aislado, libros, app):
+    """«Sí, agrégalo» (2026-12-02): crear una mesa, poner una obra, quitarla y borrar la mesa, desde la Biblioteca.
+    Con la puerta de verdad (`lib/mesas.py`), no con una copia: se comprueba el YAML que ella escribe en MESAS_DIR."""
+    import yaml
+
+    from nawinchay_app.controladores.biblioteca import Biblioteca
+    _indice_de_muestra(aislado, libros)
+    b = Biblioteca()                                   # sin tareas: lee en el acto
+    b.recargar()
+    avisos = []
+    b.aviso.connect(lambda t, n: avisos.append((t, n)))
+
+    b.crearMesaCon("Normas del PL de muestra", "normas", "")          # vacía: sin fila
+    mesa = aislado / "mesas" / "normas-del-pl-de-muestra.yml"
+    assert mesa.is_file() and b.mesaAbierta == "normas-del-pl-de-muestra"
+    d = yaml.safe_load(mesa.read_text(encoding="utf-8"))
+    assert d["titulo"] == "Normas del PL de muestra" and d["tipo"] == "normas" and d["origen"] == "catalogo"
+    assert not d.get("obras") and [m["nombre"] for m in b.mesasGuardadas] == ["normas-del-pl-de-muestra"]
+
+    b.fijarEstante("todos")                                            # la obra sale de una fila de la biblioteca
+    clave = next((f["clave"] for f in b.filas if f["calibre_id"] == 9001), "")
+    assert clave, f"la muestra no trajo el libro 9001: {[f['calibre_id'] for f in b.filas]}"
+    b.anadirAMesa(clave, "normas-del-pl-de-muestra")
+    d = yaml.safe_load(mesa.read_text(encoding="utf-8"))
+    assert [o["calibre_id"] for o in d["obras"]] == [9001]
+    assert d["obras"][0]["clave_bibtex"] == "muestra2026capital"       # la clave la pone el índice, no la ventana
+    assert "ninguna ruta" or "archivo" not in d["obras"][0]            # una mesa guarda referencias, no rutas
+
+    b.anadirAMesa(clave, "normas-del-pl-de-muestra")                   # dos veces: ni se duplica ni se avisa de error
+    assert [o["calibre_id"] for o in yaml.safe_load(mesa.read_text(encoding="utf-8"))["obras"]] == [9001]
+    assert avisos[-1] == ("Esa obra ya estaba en la mesa.", "pista")
+
+    b.fijarEstante("mesa:normas-del-pl-de-muestra")                    # quitar, desde la mesa que se está mirando
+    assert [f["calibre_id"] for f in b.filas] == [9001]
+    b.quitarDeMesa(b.filas[0]["clave"])
+    assert yaml.safe_load(mesa.read_text(encoding="utf-8")).get("obras") in (None, [])
+
+    b.borrarMesa("normas-del-pl-de-muestra")
+    assert not mesa.exists() and b.estante == "leyendo" and b.mesasGuardadas == []
+
+
+def test_lo_que_no_se_puede_poner_en_una_mesa_se_dice_y_no_escribe_nada(aislado, libros, app):
+    """Nada se inventa: un archivo suelto no es una obra de la biblioteca, una mesa sin nombre no se crea y una que ya
+    existe no se pisa (`crear` manda a «anadir»). En ninguno de los tres casos se escribe."""
+    from nawinchay_app.controladores.biblioteca import apuntar_reciente
+    from nawinchay_app.controladores.biblioteca import Biblioteca
+    _indice_de_muestra(aislado, libros)
+    suelto = aislado / "apuntes" / "Un apunte suelto.pdf"
+    suelto.parent.mkdir(parents=True, exist_ok=True)
+    suelto.write_bytes(libros["pdf"].read_bytes())
+    apuntar_reciente(str(suelto), suelto.stem, "", "pdf", 0.1)
+    b = Biblioteca()
+    b.recargar()
+    avisos = []
+    b.aviso.connect(lambda t, n: avisos.append((t, n)))
+
+    b.crearMesaCon("   ", "lectura", "")
+    assert not list((aislado / "mesas").glob("*.yml")) and "necesita un nombre" in avisos[-1][0]
+
+    b.crearMesaCon("La mía", "lectura", "")
+    assert (aislado / "mesas" / "la-mia.yml").is_file()
+    antes = (aislado / "mesas" / "la-mia.yml").read_text(encoding="utf-8")
+    b.crearMesaCon("La mía", "lectura", "")                            # ya existe: no se pisa
+    assert (aislado / "mesas" / "la-mia.yml").read_text(encoding="utf-8") == antes
+    assert "ya existe" in avisos[-1][0] and avisos[-1][1] == "aviso"
+
+    b.fijarEstante("sueltos")
+    b.anadirAMesa(next(f["clave"] for f in b.filas), "la-mia")
+    assert (aislado / "mesas" / "la-mia.yml").read_text(encoding="utf-8") == antes
+    assert "archivo suelto no se puede poner" in avisos[-1][0]

@@ -785,3 +785,42 @@ Pruebas: `tests/test_mesas.py` (18) para el tipo declarado, el empate de grupos,
 que sube; `tests/test_fase5.py`, el ancho que se arrastra y se recuerda. En la ventana,
 `capturar.py --libro ninguno --mesa [--anchos 330,230]`: `docs/figuras/nawinchay-mesa-{claro,oscuro}.png` y
 `nawinchay-mesa-anchos-{claro,oscuro}.png`, donde se ve que con la columna ancha ya no se corta ningún título.
+
+### §2.21 Crear y editar una mesa desde la ventana, por la puerta de `mesas.py` (2026-12-02)
+
+El autor preguntó si las mesas se crean solas o a mano. Se crean de las dos maneras —la de un escrito sale sola de su
+manifiesto; las guardadas se arman con una orden— y, como él no corre órdenes, las guardadas se las tenía que crear
+una sesión. Pidió poder hacerlo desde el lector: «Sí, agrégalo».
+
+**Una sola puerta, y no es esta ventana.** `../biblioteca-studio/lib/mesas.py` de biblioteca-studio es el único escritor de
+`<datos>/biblioteca/mesas/` y así se queda: Ñawinchay lo carga por ruta (`estudio.mesas()`, como `consulta.py`) y le
+pide `crear`, `anadir`, `quitar` o `borrar`. Aquí **no se arma ningún YAML de mesa**, igual que lo anotado solo entra
+a la base de lectura por `base.importar`. La clave para citar la pone el índice, no la ventana, y en el archivo no
+entra ninguna ruta física: una mesa guarda referencias.
+
+**Simular antes de escribir, como el volcado.** Cada operación llama a la orden dos veces: la primera sin aplicar, que
+devuelve el plan, y solo si el plan sale limpio, la segunda aplicando. Si no sale limpio no se escribe nada y se dice
+por qué, con las palabras de la puerta: una mesa que ya existe manda a «añadir» (`crear` no la pisa), una obra que ya
+estaba se dice y no toca la fecha de la mesa, y una obra que el índice no tiene no entra.
+
+**Lo que no puede ir en una mesa se dice, no se intenta.** Un archivo suelto —uno de Descargas, un Markdown— no es una
+obra de la biblioteca y no tiene `calibre_id`: el menú de su fila lo deja deshabilitado y, si se fuerza, la ventana lo
+explica en vez de escribir media mesa.
+
+**Borrar usa la maquinaria que ya existe**, no un diálogo propio: la acción se registra con `operacion="eliminacion"`,
+`confirmar=True` y sus `consecuencias`, que es lo mismo que hace el volcado a la base (§2.4) y lo que gui-comun sabe
+enseñar. El texto dice lo único que importa: se pierde la lista y el porqué de cada obra, y **los libros, las fichas y
+lo subrayado no se tocan**, porque una mesa solo guarda referencias. Se habilita solo cuando hay una mesa guardada a
+la vista.
+
+**El tipo se elige al crearla** porque es lo que decide su grupo en la columna (§2.20), y el vocabulario llega de
+Python: el QML no inventa ni los tipos ni sus rótulos. El origen que se guarda es `catalogo`, que es la verdad —las
+obras salen de la biblioteca, que es lo único que esta ventana sabe ofrecer—, y no `mano`.
+
+**Solo se editan las guardadas.** La mesa de un escrito es su `fuentes.yml`: se edita donde se escribe, en el escrito,
+no en el lector. Si alguna vez conviene lo contrario, es una decisión de escritura, no de lectura.
+
+Pruebas: `tests/test_mesas.py` (20), dos de ellas con la **puerta de verdad** sobre un `MESAS_DIR` temporal y el
+Calibre de muestra —crear, añadir, no duplicar, quitar y borrar, comprobando el YAML que escribe `mesas.py`—, y una
+que comprueba que lo que no se puede poner se dice y no escribe nada. En la ventana, el menú de una fila:
+`docs/figuras/nawinchay-mesa-menu-{claro,oscuro}.png`.

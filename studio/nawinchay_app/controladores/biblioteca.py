@@ -4,6 +4,9 @@ Solo lee: todo sale de `estantes.Datos` (en un hilo, por las tareas de gui-comun
 resolutor único `core/py-common/biblioteca.py`; los recientes, de `<datos>/recientes.json` (lo único que escribe, al abrir).
 El menú de una fila (clic derecho, 2026-11-22) retira un libro de «Leyendo ahora» (`<datos>/leyendo.json`: vuelve cuando se lo
 lee de nuevo), olvida un archivo suelto de los recientes, lo muestra en Dolphin o lo abre en Okular.
+Lo único que escribe fuera de `<datos>/`: las mesas guardadas (2026-12-02, pedido del autor), y **solo** por
+`lib/mesas.py` de biblioteca-studio, que es su única puerta; aquí no se arma ningún YAML de mesa. Toda escritura simula
+primero y solo aplica si el plan sale limpio (normativa 5.10).
 """
 
 from __future__ import annotations
@@ -137,6 +140,24 @@ class Biblioteca(QObject):
         if e and e.get("detalle"):                     # un curso que se toma: su modalidad y su avance por módulos
             return f"{e['texto']} · {e['detalle']}"
         return e["texto"] if e else ""
+
+    @Property("QVariantList", notify=cambiado)
+    def mesasGuardadas(self):
+        """Las mesas que se pueden editar desde aquí: las guardadas. La mesa de un escrito es su `fuentes.yml` y se
+        edita donde se escribe, en el escrito, no en el lector."""
+        return [{"nombre": n, "texto": g["ficha"].get("titulo") or n, "obras": len(g["obras"])}
+                for n, g in self._datos.guardadas.items()]
+
+    @Property("QVariantList", constant=True)
+    def tiposDeMesa(self):
+        """El vocabulario de tipos con su rótulo, para elegir al crear una mesa; lo declara biblioteca-studio y aquí
+        solo se le pone nombre (`estantes.GRUPOS_TIPO`)."""
+        return [{"clave": k, "texto": v} for k, v in estantes.GRUPOS_TIPO.items()]
+
+    @Property(str, notify=cambiado)
+    def mesaAbierta(self):
+        """El nombre de la mesa guardada que se está mirando, o vacío si el estante es otra cosa."""
+        return self._estante[5:] if self._estante.startswith("mesa:") else ""
 
     @Property(float, notify=cambiado)
     def anchoEstantes(self):
@@ -287,6 +308,107 @@ class Biblioteca(QObject):
                             "guardada se llaman así (o se llaman así más de una).", "aviso")
             return
         self.fijarEstante(estante)
+
+    # --------------------------------------------------------------------------------------- escribir una mesa
+    def _escribir_mesa(self, hacer, bien: str) -> bool:
+        """Simula la orden y, si el plan sale limpio, la aplica. `hacer(aplicar)` es una orden de `lib/mesas.py`: la
+        única que escribe. Lo que la mesa no pueda resolver se dice y no se escribe nada."""
+        try:
+            plan = hacer(False)
+        except Exception as e:            # noqa: BLE001 — lo que diga la puerta se le enseña a quien lee
+            self.aviso.emit(str(e), "aviso")
+            return False
+        sin = plan.get("sin_resolver") or []
+        if sin and not plan.get("anadidas"):
+            self.aviso.emit(sin[0].get("porque", "esa obra no está en el índice de la biblioteca") + ".", "aviso")
+            return False
+        if plan.get("ya_estaban") and not plan.get("anadidas"):
+            self.aviso.emit("Esa obra ya estaba en la mesa.", "pista")
+            return False
+        try:
+            hacer(True)
+        except Exception as e:            # noqa: BLE001
+            self.aviso.emit(f"La mesa no se pudo escribir: {e}", "error")
+            return False
+        self.aviso.emit(bien, "pista")
+        self.recargar()
+        return True
+
+    def _obra_de(self, clave: str):
+        """(la puerta, las obras resueltas, lo que no se resolvió, el título) de la fila; None si no es un libro de la
+        biblioteca: una mesa guarda referencias, no archivos sueltos."""
+        from nawinchay_app import estudio
+        fila = self._fila(clave)
+        if fila is None or int(fila.get("calibre_id", -1)) < 0:
+            self.aviso.emit("Una mesa de trabajo guarda obras de la biblioteca; un archivo suelto no se puede poner en "
+                            "ella.", "aviso")
+            return None
+        puerta = estudio.mesas()
+        dentro, fuera = puerta.desde_ids([int(fila["calibre_id"])])
+        return puerta, dentro, fuera, fila.get("titulo") or "Esa obra"
+
+    @Slot(str, str)
+    def anadirAMesa(self, clave: str, nombre: str) -> None:
+        """Pone la obra de esa fila en una mesa guardada que ya existe."""
+        que = self._obra_de(clave)
+        if que is None:
+            return
+        puerta, dentro, fuera, titulo = que
+        self._escribir_mesa(lambda ap: puerta.anadir(nombre, nuevas=dentro, sin_resolver=fuera, aplicar=ap),
+                            f"«{titulo}» está ahora en la mesa.")
+
+    @Slot(str, str, str)
+    def crearMesaCon(self, titulo: str, tipo: str, clave: str) -> None:
+        """Una mesa nueva, con la obra de esa fila si se da una. El origen es `catalogo`: las obras salen de la
+        biblioteca, que es lo único que esta ventana sabe ofrecer."""
+        from nawinchay_app import estudio
+        titulo = " ".join((titulo or "").split())
+        if not titulo:
+            self.aviso.emit("Una mesa necesita un nombre para poder volver a ella.", "aviso")
+            return
+        dentro, fuera = [], []
+        if clave:
+            que = self._obra_de(clave)
+            if que is None:
+                return
+            _p, dentro, fuera, _t = que
+        puerta = estudio.mesas()
+        nombre = puerta.slug(titulo)
+        cuantas = f" con «{dentro[0]['titulo'] or titulo}»" if dentro else " (vacía: añádale obras desde su fila)"
+        if self._escribir_mesa(lambda ap: puerta.crear(nombre, titulo=titulo, nuevas=dentro, sin_resolver=fuera,
+                                                       origen="catalogo", tipo=tipo, aplicar=ap),
+                               f"Mesa «{titulo}» creada{cuantas}."):
+            self.fijarMesa(nombre)
+
+    @Slot(str)
+    def quitarDeMesa(self, clave: str) -> None:
+        """Quita la obra de esa fila de la mesa que se está mirando."""
+        from nawinchay_app import estudio
+        fila, nombre = self._fila(clave), self.mesaAbierta
+        if fila is None or not nombre or int(fila.get("calibre_id", -1)) < 0:
+            return
+        puerta = estudio.mesas()
+        self._escribir_mesa(lambda ap: puerta.quitar(nombre, [int(fila["calibre_id"])], aplicar=ap),
+                            f"«{fila.get('titulo') or 'Esa obra'}» ya no está en la mesa.")
+
+    def consecuencias_borrar_mesa(self) -> str:
+        """Lo que se pierde al borrar la mesa que se está mirando (lo lee el diálogo de confirmación de gui-comun)."""
+        g = self._datos.guardadas.get(self.mesaAbierta) or {}
+        titulo = (g.get("ficha") or {}).get("titulo") or self.mesaAbierta or "esta mesa"
+        n = len(g.get("obras") or [])
+        return (f"Se borrará la mesa «{titulo}» y con ella la lista de sus {n} obra{'s' if n != 1 else ''} y el porqué de "
+                "cada una. Los libros, las fichas y lo subrayado no se tocan: una mesa solo guarda referencias. No hay "
+                "respaldo junto a la mesa; se rehace volviéndola a armar.")
+
+    @Slot(str)
+    def borrarMesa(self, nombre: str) -> None:
+        """Borra una mesa guardada entera. La confirma el QML, que dice cuántas obras se van; el libro no se toca."""
+        from nawinchay_app import estudio
+        if not nombre:
+            return
+        puerta = estudio.mesas()
+        if self._escribir_mesa(lambda ap: puerta.borrar(nombre, aplicar=ap), "La mesa se borró; los libros siguen donde estaban."):
+            self.fijarEstante("leyendo")
 
     @Slot(str)
     def fijarOrden(self, clave: str) -> None:
