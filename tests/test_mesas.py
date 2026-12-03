@@ -571,6 +571,10 @@ def test_un_porque_heredado_de_otro_trabajo_se_dice_en_la_fila(aislado, libros, 
     assert "el porqué es de «Anomalías genéticas»" in filas[2]["estado"]      # por el título, no por la ruta
     assert "el porqué es de" not in filas[3]["estado"]                        # lo escribió quien armó la mesa
     assert filas[1]["detalle"].startswith("Art. 79 · ")                       # el porqué se sigue mostrando
+    # lo que compara es el escrito al que la mesa sirve, NO la procedencia mayoritaria: esta mesa se armó del catálogo
+    # y no sirve a ninguno, así que lleva marca TODO porqué heredado, venga de donde venga
+    heredados = [f for f in filas.values() if f["uso"] and f["orden"] != 3]
+    assert len(heredados) == 2 and all("el porqué es de" in f["estado"] for f in heredados)
 
     # si la mesa sirve a ese mismo escrito, el porqué es suyo y decirlo sería ruido
     datos2 = _datos(aislado, libros, monkeypatch, escritos=escritos, fuentes={},

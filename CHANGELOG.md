@@ -6,10 +6,11 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Added
 
-- 2026-12-02 · **La fila dice cuándo el porqué de una obra es de otro trabajo**: una mesa hereda el porqué que ya
-  estaba escrito en el manifiesto de algún escrito, y cuando viene de un trabajo distinto al que la mesa sirve, la
-  fila lo dice con su título. Sin eso, «Art. 79» (escrito para un informe de presupuesto) se lee como el porqué de
-  una mesa de derechos de estudiantes.
+- 2026-12-02 · **La fila dice de qué trabajo salió el porqué de una obra**: una mesa hereda el porqué que ya estaba
+  escrito en el manifiesto de algún escrito, y cuando viene de un trabajo distinto de aquel al que la mesa sirve, la
+  fila lo dice con su título. Sin eso, «apartados 8» —escrito en una monografía de genética— se lee como el porqué de
+  una mesa de derechos de estudiantes. Una mesa armada del catálogo no sirve a ningún escrito, así que marca todos
+  los porqués que heredó.
 - 2026-12-02 · **Una mesa que no se puede leer se muestra rota** en vez de desaparecer de la columna: con cero obras
   y su error en el detalle, igual que la obra que le falta a una mesa.
 

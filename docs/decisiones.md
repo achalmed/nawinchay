@@ -832,14 +832,22 @@ biblioteca-studio hace que una mesa **herede** el porqué que el autor ya escrib
 `mesa` y `error` en `mesas`— cambian algo aquí, y las dos por la misma razón: lo que no es de esta mesa no puede
 parecerlo.
 
-**Un porqué heredado de otro trabajo se dice en la fila.** No es un adorno: se ve en los datos del autor. Su mesa de
-derechos de estudiantes heredó, para la Constitución, «Art. 79» —el porqué que él escribió en un informe de
-presupuesto, sobre iniciativa de gasto— y para la Ley General de la Persona con Discapacidad, «apartados 8», escrito
-en una monografía de anomalías genéticas. En una fila, delante del detalle y sin más, los dos se leen como el porqué
-**de esta mesa**, y uno de ellos ni siquiera es del tema. Así que la fila dice «el porqué es de «<el escrito>»», con
-su título y no con su ruta. Solo cuando viene de **otro** trabajo: si la mesa sirve a ese mismo escrito, el porqué es
-suyo y decirlo sería ruido. De 13 porqués heredados en esa mesa, 11 son del informe al que se los pidió y 2 de otros
-trabajos: son esos 2 los que había que marcar.
+**Un porqué heredado se dice en la fila, con el trabajo de donde salió.** No es un adorno: se ve en los datos del
+autor. Su mesa de derechos de estudiantes heredó 13 porqués, y uno de ellos —«apartados 8», para la Ley General de la
+Persona con Discapacidad— viene de su monografía de anomalías genéticas, que no tiene nada que ver con el tema. Otro,
+«Art. 79» para la Constitución, salió del informe del PAE y es correcto de origen pero escrito para otro propósito: la
+iniciativa de gasto, cuando en una mesa de derechos pesan los arts. 13 a 17. En una fila, delante del detalle y sin
+más, los dos se leen como el porqué **de esta mesa**. Así que la fila dice «el porqué es de «<el escrito>»», con su
+título y no con su ruta.
+
+**Qué compara exactamente, porque no es lo que parece.** La marca sale cuando el escrito del que se heredó no es
+**aquel al que la mesa sirve** (`escrito` de la mesa). No se mira de dónde vienen las demás: no hay ninguna regla de
+mayoría. La consecuencia es la que se ve en esa mesa: como el autor la armó del catálogo, **no sirve a ningún
+escrito**, así que las 13 llevan la marca —las 12 del informe del PAE incluidas—, y solo quedan sin ella las obras sin
+porqué y las que lo tienen escrito a mano. Es repetitivo y es la verdad: en una mesa sin escrito propio, cada porqué
+que se enseña se escribió para otro trabajo. Se descartó marcar solo «la excepción» —la procedencia distinta de la
+mayoría— porque eso sí sería adivinar: acierta con 12 contra 1 y falla con 7 contra 6, y en una mesa repartida en dos
+mitades marcaría la mitad equivocada sin que nada avise.
 
 **Una mesa que no se puede leer se muestra rota.** Antes desaparecía de la columna: `mesa <slug>` lanzaba y aquí se la
 saltaba. Desaparecer es la peor respuesta —el autor creería que nunca la armó— y además el caso es real: una mesa es
@@ -851,6 +859,7 @@ obras que comparar, no hay nada que repetir.
 Lo que no se hizo: enseñar la ruta del escrito del que se heredó (el título dice más y cabe), ni distinguir en la fila
 un porqué heredado del escrito al que la mesa sirve (es el suyo), ni dar a elegir entre ver o no la procedencia.
 
-Pruebas: `tests/test_mesas.py` (21), con el caso de los datos del autor —dos porqués de otros trabajos y uno propio— y
-con la mesa rota, que ahora se comprueba presente en vez de ausente. En la ventana,
+Pruebas: `tests/test_mesas.py` (21), con el caso de los datos del autor —una mesa sin escrito propio, donde se marcan
+todos los heredados y no el escrito a mano, y otra que sí sirve a un escrito, donde el suyo no se marca— y con la mesa
+rota, que ahora se comprueba presente en vez de ausente. En la ventana,
 `docs/figuras/nawinchay-mesa-guardada-{claro,oscuro}.png`.
