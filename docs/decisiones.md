@@ -863,3 +863,42 @@ Pruebas: `tests/test_mesas.py` (21), con el caso de los datos del autor —una m
 todos los heredados y no el escrito a mano, y otra que sí sirve a un escrito, donde el suyo no se marca— y con la mesa
 rota, que ahora se comprueba presente en vez de ausente. En la ventana,
 `docs/figuras/nawinchay-mesa-guardada-{claro,oscuro}.png`.
+
+### §2.23 Escribir el porqué de una obra desde la ventana (2026-12-02)
+
+Lo pidió el autor después de ver que seis de las diecinueve obras de su mesa de derechos de estudiantes no tenían
+porqué y no podían heredarlo de ninguna parte: son justo las del núcleo del tema —la Ley 30512 y su reglamento, el
+D.S. 011-2012-ED, la Ley 32304, el Código de los Niños y Adolescentes y la Convención sobre los derechos del niño—, y
+ningún escrito suyo las declara porque ese trabajo todavía no existe como escrito. Ahí no hay nada que heredar: el
+porqué lo tiene que escribir él.
+
+**No se pudo hacer hasta que hubo puerta.** Desde §2.21 esta ventana escribe las mesas solo por `mesas.py`, y esa orden
+no tenía forma de cambiar el `uso` de una obra ya puesta: `anadir` no pisa una obra que ya está (y hace bien: protege
+el porqué que el autor escribió) y `crear --rehacer` rehace la mesa y se lleva todos los porqués. Se pidió, y
+biblioteca-studio la hizo (`editar <mesa> <calibre_id> --uso …`, su §9.28). Montar antes un diálogo que no pudiera
+guardar habría sido fingir que estaba hecho.
+
+**El diálogo abre con el porqué que ya hay** —heredado o escrito a mano— y lo deja seleccionado, porque reescribir es
+lo normal y empezar de cero, la excepción. Guardarlo vacío quita el porqué, que es una operación legítima («esta obra
+está aquí y todavía no sé para qué»). Pedir lo mismo que ya estaba no se envía: la puerta no lo tomaría por cambio y
+la fecha de la mesa no tiene por qué moverse.
+
+**La marca de prestado se borra sola, y eso es del contrato.** `editar --uso` borra `heredado`, así que en cuanto el
+autor reescribe el porqué de una fila, el aviso «el porqué es de «…»» (§2.22) desaparece de ella. Es lo correcto:
+sería falso decirle que viene de otro escrito una frase que acaba de escribir él. De paso resuelve por su cuenta lo
+repetitivo de esa marca en su mesa —doce filas con el mismo aviso—: cada porqué que reescriba se queda sin él.
+
+**De qué trabajo venía se pasa como campo de la fila** (`prestado`), no leyendo el texto del estado. La primera versión
+lo sacaba partiendo esa cadena, que es frágil y ata el diálogo a cómo se redacta un aviso; el QML lee un campo, como
+hace con el `uso`.
+
+Lo que no se hizo: editar la `nota` (la puerta la admite, pero en la fila no se enseña y no habría dónde verla), ni
+editar el porqué de la mesa de un escrito, que es su `fuentes.yml` y se edita en el escrito (§2.21).
+
+Pruebas: `tests/test_mesas.py` (22), con la puerta de verdad sobre un `MESAS_DIR` temporal: el porqué se escribe y
+`heredado` se va, pedir lo mismo no escribe, vaciarlo lo quita, y fuera de una mesa guardada no se escribe nada. En la
+ventana, `capturar.py --libro ninguno --mesa guardada --porque`:
+`docs/figuras/nawinchay-mesa-porque-{claro,oscuro}.png`.
+
+Un aviso que no es de este cambio: `Kirigami.Dialog` informa de un «binding loop» en `y` al abrirse. Sale también con
+`DialogoFichar`, que es anterior, así que es del componente y no de estos diálogos; se comprobó abriendo los dos.

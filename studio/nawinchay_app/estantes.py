@@ -780,6 +780,7 @@ class Datos:
             if fuente["archivo"] and not cursos_tomados.se_lee_aqui(fuente["archivo"]):
                 f["fuera"] = True              # una nota de prensa guardada, una hoja de cálculo: con su aplicación
             f["orden"], f["uso"], f["nota"] = fuente["orden"], fuente["uso"], fuente["nota"]
+            f["prestado"] = otro        # de qué trabajo viene el porqué, para el diálogo que lo reescribe
             filas.append(f)
         return filas
 

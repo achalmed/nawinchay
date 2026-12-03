@@ -400,6 +400,22 @@ class Biblioteca(QObject):
                 "cada una. Los libros, las fichas y lo subrayado no se tocan: una mesa solo guarda referencias. No hay "
                 "respaldo junto a la mesa; se rehace volviéndola a armar.")
 
+    @Slot(str, str)
+    def escribirPorque(self, clave: str, uso: str) -> None:
+        """El porqué de una obra de la mesa que se está mirando, escrito a mano (`mesas.py editar`, §9.28). Un porqué
+        escrito aquí deja de ser prestado: la puerta borra `heredado`, así que el aviso «el porqué es de …» desaparece
+        solo de esa fila. Dejar el campo vacío quita el porqué."""
+        from nawinchay_app import estudio
+        fila, nombre = self._fila(clave), self.mesaAbierta
+        if fila is None or not nombre or int(fila.get("calibre_id", -1)) < 0:
+            return
+        if (fila.get("uso") or "") == (uso or ""):
+            return                        # lo mismo que ya estaba: la puerta no lo tomaría por cambio
+        puerta = estudio.mesas()
+        titulo = fila.get("titulo") or "esa obra"
+        bien = f"El porqué de «{titulo}» quedó escrito." if uso else f"«{titulo}» se quedó sin porqué."
+        self._escribir_mesa(lambda ap: puerta.editar(nombre, int(fila["calibre_id"]), uso=uso, aplicar=ap), bien)
+
     @Slot(str)
     def borrarMesa(self, nombre: str) -> None:
         """Borra una mesa guardada entera. La confirma el QML, que dice cuántas obras se van; el libro no se toca."""

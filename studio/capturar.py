@@ -252,6 +252,8 @@ def main() -> int:
     parser.add_argument("--vista-ia", default="tarjetas", help="con --respuesta: tarjetas · texto · panel (la ventana cerrada: el plan en el panel)")
     parser.add_argument("--cuaderno", action="store_true", help="la Guía para un cuaderno de Gemini Notebook, con lo importado y su ventana "
                         "(con --vista-ia panel, sin la ventana)")
+    parser.add_argument("--porque", action="store_true", help="con --mesa guardada: abre «Escribir el porqué…» de la "
+                                                             "primera obra (§2.23)")
     parser.add_argument("--anchos", default="", help="«estantes,hoy» en píxeles: deja las dos columnas de la Biblioteca "
                                                      "a ese ancho, como si se hubiera arrastrado su borde (§2.20)")
     parser.add_argument("--ancho", type=int, default=1440)
@@ -363,6 +365,10 @@ def main() -> int:
             biblioteca.fijarEstante("sueltos")
         if args.mesa and not lector.abierto:                      # como `--mesa` en la línea de órdenes
             biblioteca.fijarMesa("normas-de-la-muestra" if args.mesa == "guardada" else "informe de muestra")
+        if args.porque and biblioteca.filas:
+            from gui_comun.qt import QObject as _Q
+            from PySide6.QtCore import Q_ARG
+            QMetaObject.invokeMethod(raiz.findChild(_Q, "biblioteca"), "pedirPorque", Q_ARG("QVariant", biblioteca.filas[0]))
         if args.menu_fila and not lector.abierto and biblioteca.filas:
             from gui_comun.qt import QObject as _Q
             from PySide6.QtCore import Q_ARG

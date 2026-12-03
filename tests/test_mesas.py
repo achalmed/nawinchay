@@ -583,3 +583,46 @@ def test_un_porque_heredado_de_otro_trabajo_se_dice_en_la_fila(aislado, libros, 
     filas2 = {f["orden"]: f for f in datos2.filas("mesa:del-pae")}
     assert "el porqué es de" not in filas2[1]["estado"]                        # heredado de su propio escrito
     assert "el porqué es de «Anomalías genéticas»" in filas2[2]["estado"]      # de otro, sí
+
+
+def test_el_porque_se_escribe_a_mano_y_deja_de_ser_prestado(aislado, libros, app):
+    """§9.28 dio la última puerta que faltaba (`editar`). Con ella, el autor escribe el porqué de una obra desde la
+    ventana; y como `editar --uso` borra `heredado`, la marca «el porqué es de …» se va sola de esa fila: sería falso
+    decirle que es de otro escrito una frase que acaba de escribir él."""
+    import yaml
+
+    from nawinchay_app.controladores.biblioteca import Biblioteca
+    _indice_de_muestra(aislado, libros)
+    (aislado / "mesas").mkdir(parents=True, exist_ok=True)
+    mesa = aislado / "mesas" / "la-mesa.yml"
+    mesa.write_text("mesa: la-mesa\ntitulo: La mesa\ncreada: '2026-12-02'\nactualizada: '2026-12-02'\norigen: catalogo\n"
+                    "tipo: normas\nescrito: ''\nobras:\n- calibre_id: 9001\n  clave_bibtex: muestra2026capital\n"
+                    "  titulo: Capital humano\n  uso: apartados 8\n  heredado: monographs/otra-cosa\n", encoding="utf-8")
+    b = Biblioteca()
+    b.recargar()
+    avisos = []
+    b.aviso.connect(lambda t, n: avisos.append((t, n)))
+    b.fijarEstante("mesa:la-mesa")
+    fila = b.filas[0]
+    assert fila["uso"] == "apartados 8" and fila["prestado"] == "monographs/otra-cosa"
+    assert "el porqué es de «monographs/otra-cosa»" in fila["estado"]     # sin escrito conocido, la ruta
+
+    b.escribirPorque(fila["clave"], "Arts. 13 a 17: derecho a la educación")
+    d = yaml.safe_load(mesa.read_text(encoding="utf-8"))
+    assert d["obras"][0]["uso"] == "Arts. 13 a 17: derecho a la educación"
+    assert not d["obras"][0].get("heredado")                   # escrito a mano: deja de ser prestado
+    assert b.filas[0]["prestado"] == "" and "el porqué es de" not in b.filas[0]["estado"]
+    assert b.filas[0]["detalle"].startswith("Arts. 13 a 17: derecho a la educación · ")
+
+    antes = mesa.read_text(encoding="utf-8")
+    b.escribirPorque(b.filas[0]["clave"], "Arts. 13 a 17: derecho a la educación")   # lo mismo: no es un cambio
+    assert mesa.read_text(encoding="utf-8") == antes
+
+    b.escribirPorque(b.filas[0]["clave"], "")                  # vacío: se queda sin porqué
+    assert not yaml.safe_load(mesa.read_text(encoding="utf-8"))["obras"][0].get("uso")
+    assert avisos[-1][0].endswith("se quedó sin porqué.") and avisos[-1][1] == "pista"
+
+    b.fijarEstante("todos")                                    # fuera de una mesa guardada no se escribe nada
+    antes = mesa.read_text(encoding="utf-8")
+    b.escribirPorque(next(f["clave"] for f in b.filas if f["calibre_id"] == 9001), "desde otro estante")
+    assert mesa.read_text(encoding="utf-8") == antes and b.mesaAbierta == ""

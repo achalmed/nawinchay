@@ -21,6 +21,7 @@ Item {
     // retrasa la carga de la ventana)
     property var menuFila: null
     signal pedirMesaNueva(var fila)         // lo atiende Main.qml, donde viven los diálogos
+    signal pedirPorque(var fila)
 
     function abrirMenuFila(fila) {
         if (!raiz.menuFila)
@@ -72,6 +73,13 @@ Item {
                     icon.name: "folder-new"
                     onTriggered: raiz.pedirMesaNueva(menuFila.f)
                 }
+            }
+            QQC2.MenuItem {
+                text: "Escribir el porqué…"
+                icon.name: "document-edit"
+                visible: raiz.bib.mesaAbierta !== "" && !!menuFila.f.enBiblioteca
+                height: visible ? implicitHeight : 0
+                onTriggered: raiz.pedirPorque(menuFila.f)
             }
             QQC2.MenuItem {
                 text: "Quitar de esta mesa"

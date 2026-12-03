@@ -117,6 +117,7 @@ VentanaBase {
         Biblioteca {
             // «Nueva mesa con este libro…», desde el menú de una fila: el diálogo vive aquí, con los demás
             onPedirMesaNueva: (fila) => dialogoMesa.abrir(fila.clave, fila.titulo)
+            onPedirPorque: (fila) => dialogoPorque.abrir(fila)
         }
         // La lectura se arma con el primer libro: es media ventana (la hoja, su texto, el índice, el margen con sus
         // paneles y la cinta) y sin libro abierto no enseña nada. Quien entra a la Biblioteca y se queda mirando no
@@ -178,6 +179,7 @@ VentanaBase {
 
     DialogoNota { id: dialogoNota }
     DialogoMesa { id: dialogoMesa }
+    DialogoPorque { id: dialogoPorque }
     DialogoFichar {}
     DialogoDefinicion {}
     DialogoIr { id: dialogoIr }

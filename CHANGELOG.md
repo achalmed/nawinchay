@@ -6,6 +6,11 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Added
 
+- 2026-12-02 · **Escribir a mano el porqué de una obra de la mesa** («Escribir el porqué…», en el menú de cada libro):
+  el diálogo abre con el porqué que ya tiene —heredado o propio—, y guardarlo vacío lo quita. Hacía falta para las
+  obras que ningún escrito declara todavía, que no tienen de dónde heredarlo. Un porqué escrito a mano deja de ser
+  prestado, así que el aviso de procedencia desaparece de esa fila.
+
 - 2026-12-02 · **La fila dice de qué trabajo salió el porqué de una obra**: una mesa hereda el porqué que ya estaba
   escrito en el manifiesto de algún escrito, y cuando viene de un trabajo distinto de aquel al que la mesa sirve, la
   fila lo dice con su título. Sin eso, «apartados 8» —escrito en una monografía de genética— se lee como el porqué de
