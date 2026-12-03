@@ -824,3 +824,33 @@ Pruebas: `tests/test_mesas.py` (20), dos de ellas con la **puerta de verdad** so
 Calibre de muestra —crear, añadir, no duplicar, quitar y borrar, comprobando el YAML que escribe `mesas.py`—, y una
 que comprueba que lo que no se puede poner se dice y no escribe nada. En la ventana, el menú de una fila:
 `docs/figuras/nawinchay-mesa-menu-{claro,oscuro}.png`.
+
+### §2.22 El porqué prestado se dice, y una mesa rota se ve rota (2026-12-02)
+
+biblioteca-studio hace que una mesa **herede** el porqué que el autor ya escribió para esa obra en algún escrito suyo
+(su §9.27), y lo marca con `heredado`: de qué escrito se copió. Las dos claves nuevas de su contrato —`heredado` en
+`mesa` y `error` en `mesas`— cambian algo aquí, y las dos por la misma razón: lo que no es de esta mesa no puede
+parecerlo.
+
+**Un porqué heredado de otro trabajo se dice en la fila.** No es un adorno: se ve en los datos del autor. Su mesa de
+derechos de estudiantes heredó, para la Constitución, «Art. 79» —el porqué que él escribió en un informe de
+presupuesto, sobre iniciativa de gasto— y para la Ley General de la Persona con Discapacidad, «apartados 8», escrito
+en una monografía de anomalías genéticas. En una fila, delante del detalle y sin más, los dos se leen como el porqué
+**de esta mesa**, y uno de ellos ni siquiera es del tema. Así que la fila dice «el porqué es de «<el escrito>»», con
+su título y no con su ruta. Solo cuando viene de **otro** trabajo: si la mesa sirve a ese mismo escrito, el porqué es
+suyo y decirlo sería ruido. De 13 porqués heredados en esa mesa, 11 son del informe al que se los pidió y 2 de otros
+trabajos: son esos 2 los que había que marcar.
+
+**Una mesa que no se puede leer se muestra rota.** Antes desaparecía de la columna: `mesa <slug>` lanzaba y aquí se la
+saltaba. Desaparecer es la peor respuesta —el autor creería que nunca la armó— y además el caso es real: una mesa es
+un YAML pensado para editarse a mano, y lo que se edita a mano se rompe a mano (lo encontré rompiendo el mío al
+preparar una captura, §2.19). Ahora entra en la columna con cero obras y su error en el detalle, que es lo mismo que se
+hace con la obra que le falta a una mesa (§2.18). Una mesa rota tampoco se da nunca por repetida de su escrito: sin
+obras que comparar, no hay nada que repetir.
+
+Lo que no se hizo: enseñar la ruta del escrito del que se heredó (el título dice más y cabe), ni distinguir en la fila
+un porqué heredado del escrito al que la mesa sirve (es el suyo), ni dar a elegir entre ver o no la procedencia.
+
+Pruebas: `tests/test_mesas.py` (21), con el caso de los datos del autor —dos porqués de otros trabajos y uno propio— y
+con la mesa rota, que ahora se comprueba presente en vez de ausente. En la ventana,
+`docs/figuras/nawinchay-mesa-guardada-{claro,oscuro}.png`.

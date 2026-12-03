@@ -6,6 +6,13 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Added
 
+- 2026-12-02 · **La fila dice cuándo el porqué de una obra es de otro trabajo**: una mesa hereda el porqué que ya
+  estaba escrito en el manifiesto de algún escrito, y cuando viene de un trabajo distinto al que la mesa sirve, la
+  fila lo dice con su título. Sin eso, «Art. 79» (escrito para un informe de presupuesto) se lee como el porqué de
+  una mesa de derechos de estudiantes.
+- 2026-12-02 · **Una mesa que no se puede leer se muestra rota** en vez de desaparecer de la columna: con cero obras
+  y su error en el detalle, igual que la obra que le falta a una mesa.
+
 - 2026-12-02 · **Crear y editar una mesa de trabajo desde el lector**: «Nueva mesa de trabajo…» (Archivo), «Añadir a
   una mesa» y «Quitar de esta mesa» en el menú de cada libro, y borrar una mesa con su confirmación, que dice que los
   libros, las fichas y lo subrayado no se tocan. Escribe solo por `lib/mesas.py` de biblioteca-studio —su única

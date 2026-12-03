@@ -312,7 +312,8 @@ def test_mesa_nombra_una_sola_cosa_y_no_adivina(aislado, libros, monkeypatch):
 
 
 def test_sin_las_ordenes_nuevas_no_hay_mesas_guardadas_y_la_ventana_sigue(aislado, libros, monkeypatch):
-    """Degradación: un biblioteca-studio anterior a §9.25 no tiene `mesas`; y una mesa rota no se lleva las demás."""
+    """Degradación: un biblioteca-studio anterior a §9.25 no tiene `mesas`; y una mesa rota ni se lleva las demás ni se
+    esconde: sale en la columna con su error y sin obras, como la obra que le falta a una mesa."""
     escritos = _dos_escritos(aislado)
     obras = [_fuente(1, calibre_id=9001, titulo="Ley", archivo=str(libros["pdf"]))]
     datos = _datos(aislado, libros, monkeypatch, escritos=escritos, fuentes={},
@@ -326,7 +327,12 @@ def test_sin_las_ordenes_nuevas_no_hay_mesas_guardadas_y_la_ventana_sigue(aislad
         mesas=lambda: [{"mesa": "la-rota", "titulo": "Rota", "obras": 1, "origen": "mano", "nota": "", "escrito": "",
                         "creada": "", "actualizada": ""}, buena[0]],
         mesa=lambda n: buena[1] if n == "la-buena" else (_ for _ in ()).throw(LookupError("rota"))))
-    assert list(estantes.mesas_guardadas(escritos, {})) == ["la-buena"]
+    mesas = estantes.mesas_guardadas(escritos, {})
+    assert sorted(mesas) == ["la-buena", "la-rota"]       # ni se lleva las demás ni desaparece: sale rota (§9.27)
+    assert mesas["la-rota"]["error"] and mesas["la-rota"]["obras"] == [] and mesas["la-rota"]["igual"] is False
+    assert not mesas["la-buena"]["error"] and mesas["la-buena"]["obras"]
+    rota = [e for e in estantes.Datos(guardadas=mesas).estantes() if e["clave"] == "mesa:la-rota"]
+    assert rota and rota[0]["n"] == 0 and rota[0]["detalle"].startswith("no se pudo leer: ")
 
 
 def test_las_pruebas_leen_el_almacen_temporal_y_nunca_el_del_autor(aislado):
@@ -542,3 +548,34 @@ def test_lo_que_no_se_puede_poner_en_una_mesa_se_dice_y_no_escribe_nada(aislado,
     b.anadirAMesa(next(f["clave"] for f in b.filas), "la-mia")
     assert (aislado / "mesas" / "la-mia.yml").read_text(encoding="utf-8") == antes
     assert "archivo suelto no se puede poner" in avisos[-1][0]
+
+
+def test_un_porque_heredado_de_otro_trabajo_se_dice_en_la_fila(aislado, libros, monkeypatch):
+    """§9.27 hereda el porqué ya escrito, y con él `heredado`. Hay que decirlo: en los datos del autor, la Constitución
+    llegó a su mesa de derechos de estudiantes con «Art. 79» —el porqué de un informe de presupuesto— y la Ley 29973
+    con «apartados 8», escrito en una monografía de genética. En la fila se leerían como el porqué de esta mesa."""
+    escritos = [{"proyecto": "reports/pae", "carpeta": str(_carpeta(aislado, "reports/pae")),
+                 "titulo": "Análisis normativo del PAE", "tipo": "informe"},
+                {"proyecto": "monographs/genetica", "carpeta": str(_carpeta(aislado, "monographs/genetica")),
+                 "titulo": "Anomalías genéticas", "tipo": "monografia"}]
+    obras = [_fuente(1, calibre_id=9001, titulo="Constitución", uso="Art. 79", archivo=str(libros["pdf"])),
+             _fuente(2, calibre_id=9003, titulo="Ley 29973", uso="apartados 8", archivo=str(libros["pdf"])),
+             _fuente(3, calibre_id=9002, titulo="Lo propio", uso="lo que escribí aquí", archivo=str(libros["pdf"]))]
+    obras[0]["heredado"] = "reports/pae"
+    obras[1]["heredado"] = "monographs/genetica"
+    obras[2]["heredado"] = ""
+    datos = _datos(aislado, libros, monkeypatch, escritos=escritos, fuentes={},
+                   guardadas=[_guardada("estudiantes", obras, titulo="Derechos de los estudiantes", origen="catalogo")])
+    filas = {f["orden"]: f for f in datos.filas("mesa:estudiantes")}
+    assert "el porqué es de «Análisis normativo del PAE»" in filas[1]["estado"]
+    assert "el porqué es de «Anomalías genéticas»" in filas[2]["estado"]      # por el título, no por la ruta
+    assert "el porqué es de" not in filas[3]["estado"]                        # lo escribió quien armó la mesa
+    assert filas[1]["detalle"].startswith("Art. 79 · ")                       # el porqué se sigue mostrando
+
+    # si la mesa sirve a ese mismo escrito, el porqué es suyo y decirlo sería ruido
+    datos2 = _datos(aislado, libros, monkeypatch, escritos=escritos, fuentes={},
+                    guardadas=[_guardada("del-pae", obras, titulo="La del PAE", origen="escrito",
+                                         escrito="escritura/reports/pae")])
+    filas2 = {f["orden"]: f for f in datos2.filas("mesa:del-pae")}
+    assert "el porqué es de" not in filas2[1]["estado"]                        # heredado de su propio escrito
+    assert "el porqué es de «Anomalías genéticas»" in filas2[2]["estado"]      # de otro, sí

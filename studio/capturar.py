@@ -96,6 +96,7 @@ def mesa_de_muestra(carpeta: Path) -> None:
         "mesa: normas-de-la-muestra\ntitulo: Normas del proyecto de ley de muestra\ncreada: '2026-12-01'\n"
         "actualizada: '2026-12-02'\norigen: manifiesto\ntipo: normas\nescrito: ''\nobras:\n"
         "- calibre_id: 9002\n  clave_bibtex: autora2026metodos\n  uso: 'artículo 4: el método que la norma exige'\n"
+        "  heredado: reports/2026-11-19-informe-de-muestra\n"    # §9.27: el porqué viene de otro trabajo, y se dice
         "- titulo: Reglamento de la muestra (sin catalogar todavía)\n  uso: la norma que desarrolla\n", encoding="utf-8")
     (mesas / "lo-que-leo-suelto.yml").write_text(
         "mesa: lo-que-leo-suelto\ntitulo: Lo que leo suelto\ncreada: '2026-12-01'\nactualizada: '2026-12-01'\n"

@@ -253,7 +253,10 @@ def mesas_guardadas(escritos: list[dict], de_escritos: dict[str, dict] | None = 
 
     `escrito` es el escrito al que sirve (el de `escritos`, o None) e `igual` dice si repite obra por obra —y con el
     mismo porqué— lo que ese escrito declara: si lo repite, la columna no la lista aparte. Se leen todas aquí, en el
-    hilo, y no en el clic, porque `filas()` no vuelve al disco (1,03 s las seis del autor). Solo lee."""
+    hilo, y no en el clic, porque `filas()` no vuelve al disco (1,03 s las seis del autor). Solo lee.
+
+    Una mesa que no se pudo leer (`error` de `mesas`, §9.27) entra igual, sin obras y con su error: se muestra rota, que
+    es lo mismo que se hace con la obra que le falta a una mesa. Esconderla haría creer que el autor nunca la armó."""
     try:
         from nawinchay_app import estudio
         c = estudio._consulta()
@@ -265,17 +268,18 @@ def mesas_guardadas(escritos: list[dict], de_escritos: dict[str, dict] | None = 
         nombre = str(ficha.get("mesa") or "")
         if not nombre:
             continue
+        error = str(ficha.get("error") or "")
         try:
-            obras = c.mesa(nombre)
-        except (SystemExit, Exception):            # noqa: BLE001 — una mesa rota no se lleva las demás
-            continue
+            obras = [] if error else c.mesa(nombre)
+        except (SystemExit, Exception) as e:       # noqa: BLE001 — una mesa rota no se lleva las demás
+            obras, error = [], str(e)
         rel = str(ficha.get("escrito") or "")
         # `escrito` viene relativo a DOCS_ROOT y la carpeta del escrito es absoluta: basta con el final de la ruta
         escrito = next((e for e in escritos if rel and Path(e["carpeta"]).as_posix().endswith("/" + rel.strip("/"))), None)
         declaradas = ((de_escritos or {}).get((escrito or {}).get("proyecto", "")) or {}).get("fuentes")
-        salida[nombre] = {"ficha": ficha, "obras": obras, "escrito": escrito,
+        salida[nombre] = {"ficha": ficha, "obras": obras, "escrito": escrito, "error": error,
                           "cuando": _cuando(ficha.get("actualizada")),
-                          "igual": declaradas is not None and _mismas_obras(obras, declaradas)}
+                          "igual": not error and declaradas is not None and _mismas_obras(obras, declaradas)}
     return salida
 
 
@@ -652,6 +656,11 @@ class Datos:
             if g["igual"]:
                 continue              # repite obra por obra a su escrito: sería la misma lista con dos nombres
             obras, ficha = g["obras"], g["ficha"]
+            if g.get("error"):
+                entradas.append((self._grupo_de(ficha.get("tipo")), g["cuando"],
+                                 {"clave": f"mesa:{nombre}", "texto": ficha.get("titulo") or nombre, "n": 0,
+                                  "detalle": f"no se pudo leer: {g['error']}"}))
+                continue
             detalle = [f"{len(obras)} obra" + ("s" if len(obras) != 1 else "")]
             declaradas = (self.mesas.get((g["escrito"] or {}).get("proyecto", "")) or {}).get("fuentes")
             if declaradas is not None:            # sirve a un escrito que ya está en la columna: en qué se distingue
@@ -722,6 +731,19 @@ class Datos:
         g = self.guardadas.get(nombre)
         return [] if g is None else self._filas_de_obras(nombre, g["obras"])
 
+    def _de_otro_trabajo(self, clave: str, fuente: dict) -> str:
+        """El título del escrito del que se heredó el porqué de una obra (§9.27), si no es el escrito al que la mesa
+        sirve. Importa: «Art. 79» en la Constitución es el porqué de un informe de presupuesto, y en una mesa de
+        derechos de estudiantes se leería como el de esta mesa."""
+        heredado = str(fuente.get("heredado") or "")
+        if not heredado:
+            return ""
+        propio = ((self.guardadas.get(clave) or {}).get("escrito") or {}).get("proyecto", "")
+        if heredado == propio:
+            return ""                      # es el porqué de su propio escrito: decirlo sería ruido
+        titulo = next((e.get("titulo") for e in self.escritos if e.get("proyecto") == heredado), "")
+        return titulo or heredado
+
     def _filas_de_obras(self, clave: str, obras: list[dict]) -> list[dict]:
         """Las obras de una mesa como filas, en el orden en que el autor la armó —no alfabético ni por última lectura,
         que es lo que la mesa aporta—. El porqué (`uso`) va delante del detalle; el estado dice primero lo que hay que
@@ -745,12 +767,14 @@ class Datos:
             # las fichas, solo cuando hay: en una mesa de 120 obras, «sin fichas» en cada fila es ruido, y cuántas van
             # sin fichar ya lo dice el estante
             fichas = f"{n} ficha{'s' if n != 1 else ''} de este escrito" if n else ""
+            otro = self._de_otro_trabajo(clave, fuente)
+            prestado = f"el porqué es de «{otro}»" if otro else ""
             # el manifiesto ya resolvió el archivo contra el índice: la fila lo lleva aunque el libro no se haya
             # abierto nunca aquí (así se abre con un clic y se tiñe si es el que está abierto, sin volver a Calibre)
             f["ruta"] = f["ruta"] or fuente["archivo"]
             if fuente["uso"]:
                 f["detalle"] = f"{fuente['uso']} · " + f["detalle"] if f["detalle"] else fuente["uso"]
-            f["estado"] = " · ".join(x for x in (aviso, f.get("estado") or "", fichas) if x)
+            f["estado"] = " · ".join(x for x in (aviso, prestado, f.get("estado") or "", fichas) if x)
             if fuente["falta"] or not fuente["archivo"]:
                 f["existe"] = False            # atenuado (`FilaLibro.qml`): a la mesa le falta esa obra, y eso se ve
             if fuente["archivo"] and not cursos_tomados.se_lee_aqui(fuente["archivo"]):
