@@ -189,3 +189,7 @@ tests/run.sh                                                     # 81 pruebas, s
   `SCRIPTS_BIBLIOTECA` de `../core/env.py`.
 - **core**: `../core/env.py` (rutas) y `../core/py-common/biblioteca.py` (la ruta de un libro de Calibre, solo lectura).
 - **gui-comun**: la ventana (`VentanaBase`, `BarraEstado`, `BotonAccion`, `ElegirArchivos`, acciones, lanzador).
+
+## Licencia
+
+[MIT](LICENSE).
