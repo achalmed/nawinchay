@@ -20,7 +20,9 @@ Por qué Ñawinchay es como es, con fecha. Lo pendiente vive en [../estado.md](.
 - **Capa L2, dominio E** (el de biblioteca-studio), un studio de escritorio en QML + Kirigami sobre gui-comun 4.x con
   `/usr/bin/python3`. No es un módulo de Tiqsi: leer no depende de Qillqa ni de la red. Yachay sigue siendo el lector
   web (celular, otros equipos).
-- **Repo privado y sin remoto** hasta que el autor lo pida.
+- **Repo público** (`achalmed/nawinchay`) desde el 2026-12-06, por decisión del autor; hasta entonces fue
+  privado y sin remoto. Queda pendiente del autor el `LICENSE` («como gui-comun si un día se publica»,
+  `docs/propuesta.md` §Dónde vive), que la norma pide en un repo público.
 - Aprobado por el asistente con la delegación expresa del autor, para su revisión (propuesta §7).
 
 ### §1.2 La metáfora: el margen de las glosas
