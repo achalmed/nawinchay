@@ -32,6 +32,8 @@ de subrayados, notas, progreso y horas, y desde ella vuelve a los demás lectore
 
 ![La lectura guiada: el documento, la técnica, la unidad y lo que escribe quien lee](docs/figuras/nawinchay-guia.png)
 
+Todas las capturas del proyecto, en [docs/capturas.md](docs/capturas.md).
+
 ## Uso
 
 ### Abrirlo
