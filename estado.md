@@ -60,6 +60,54 @@ Nada.
 
 ## Por hacer
 
+- 2026-12-03 · dueño: la sesión del PL de derogatoria (lo causó) y quien toque la conciliación de la base ·
+  **Cambiar la NOTA de una glosa no llega a la base, y forzarlo duplica el pasaje**. Medido hoy sobre el libro
+  10126 (Código Tributario): una nota mía estaba equivocada, `Diario.cambiar(id, nota=…)` la corrigió en el
+  diario y `volcar(aplicar=True)` devolvió `cambios: 0` **sin avisar de nada**; la base conservó la nota vieja.
+  La causa no es un defecto de la base: esa anotación vive en **cuatro orígenes** (nawinchay, zotero, okular y
+  yachay, tabla `presencias`), y la nota del conjunto no es de un origen para sobrescribirla. Lo que falta es el
+  **aviso**: un volcado que no aplica lo que se le pidió debe decirlo, porque hoy se lee como que se aplicó.
+  Y lo que NO hay que hacer, porque lo intenté y salió peor: `quitar` + `anotar` no reemplaza la glosa, **crea
+  otra anotación** (la presencia ausente no se reactiva), así que el pasaje queda duplicado. Estado que dejé, para
+  quien lo reúna: libro 10126, pasaje «se entenderá otorgado por un plazo máximo de tres (3) años», hoja 6, con la
+  anotación **639** (tres orígenes vivos: zotero, okular, yachay) y la **664** (solo nawinchay), las dos con la
+  misma nota, así que no se perdió información. `lectura_base/main.py` no tiene orden para unir dos anotaciones:
+  si la conciliación no las reúne sola en el próximo ciclo, hace falta esa puerta.
+  **Para quien la construya, dos datos medidos el mismo día.** (1) La consulta tiene que agrupar por el **pasaje**
+  (`texto_normal`), no por la **huella**: la huella incluye la posición, así que no ve el mismo pasaje leído sobre dos
+  ediciones del documento. Agrupando por huella salen 3 grupos; por pasaje, **5** (de 369 anotaciones vivas). (2) No
+  todos piden lo mismo: el par 639/664 del libro 10126 y los pares 11/129 del 1052 y 563/570 del 11285 tienen **una
+  sola huella**, el mismo texto y la misma nota, así que **no hay nada editorial que decidir** y basta quedarse con la
+  que más orígenes vivos tiene; en cambio los pares 571/564 y 573/566 del 11285 tienen **huellas distintas** porque son
+  el mismo pasaje anclado en dos documentos (el sistematizado del SPIJ, de 28 páginas, y la publicación oficial de El
+  Peruano, de 11), y ahí sí hay que decidir cuál lectura sobrevive, porque citar la del documento que no quedó daría
+  una página falsa. Esa segunda mitad es de la sesión que trajo las normas del PL-2026-010 y está en §9.30 de
+  biblioteca-studio.
+  **Trampa al consultar esa base**: `borrada` es una marca de tiempo, no un booleano (NULL mientras la anotación vive),
+  así que un `where borrada = 0` devuelve cero y parece que la base está vacía. **`ausente` de `presencias` es igual**,
+  y falla al revés: `where ausente is not 1` devuelve las 1 646 presencias, es decir **no filtra nada**, y se lee como
+  que todas viven (hoy son 301 ausentes y 1 345 vivas). Las dos columnas se consultan con `is null` / `is not null`.
+  **Y nada deshace la exportación de una lectura retirada**, que es el mecanismo que agrava esto: cuando una lectura
+  vieja se sustituye, la cadena marca `ausente` la presencia del lector de origen pero **deja vivas las que ya exportó**
+  a Okular, Yachay y Zotero. Lo midió la sesión de las normas del PL-2026-010 en el caso del 11285 (sus cuatro
+  presencias de `nawinchay` quedaron ausentes a las 22:55:20 del 30 de noviembre, justo al entrar el volcado del texto
+  oficial, y siguen vivas 4 en Okular, 4 en Yachay y 2 en Zotero, ancladas a páginas que el PDF del libro no tiene).
+  Para el par 639/664 de aquí significa que las tres presencias nuevas de la 664 (`okular-c6a242eb…`, Yachay 352,
+  Zotero `G5I6WW84`) **no se van a deshacer solas**: hay que retirarlas por la puerta de cada herramienta.
+  **Y creció solo, que es la parte que hay que arreglar primero** (medido a las 19:52 del mismo día): el ciclo de
+  exportación de las 19:50 **propagó el duplicado a los otros tres lectores**. La anotación 664 tiene ya cuatro
+  presencias vivas —`nawinchay` nw-f300bc07b0b0, `okular` okular-c6a242eb…, `yachay` 352 y `zotero` G5I6WW84— mientras
+  la 639 conserva las originales (`okular` okular-6677d7a6…, `yachay` 337, `zotero` 8GB5PDPM) con mi presencia ausente.
+  O sea que el pasaje existe **dos veces en Zotero, dos veces en Okular y dos veces en Yachay**, y retirar una fila de
+  esta base ya no basta: hay que quitar también las tres anotaciones nuevas en sus herramientas, cada una por su
+  puerta. Un duplicado en esta base **no espera**: se exporta en el siguiente ciclo, que corre cada 30 minutos.
+  **Dos consecuencias para el criterio de cuál se queda.** (1) «La que más orígenes vivos tiene» **no sirve**: ahora la
+  664, que es el artefacto, tiene cuatro y la 639, que es la original, tres. El criterio bueno aquí es la **más
+  antigua**, porque la otra nació de un `quitar` + `anotar`. (2) Antes que la antigüedad va la **página cotejada**,
+  como midió la sesión de las normas del PL-2026-010 en el par 563/570 del 11285 (la 563 trae `pagina` «1», su hoja sin
+  cotejar, y la 570 «4», la impresa del texto oficial, así que se queda la 570 aunque empaten en lo demás). En mi par
+  639/664 las dos están en la hoja 6 con `pagina` «6», así que ahí decide la antigüedad.
+
 - 2026-12-01 · dueño: **el autor** · abrir una mesa de trabajo suya y decir si la columna de la izquierda dice lo que
   necesita (decisiones §2.18 y §2.19): hoy la entrada lleva el título y, al elegirla, «6 fuentes · 2 faltan · 1 sin
   archivo · 4 sin fichar». Tres cosas que solo él puede juzgar: si 25 mesas en la columna son demasiadas (van de la
